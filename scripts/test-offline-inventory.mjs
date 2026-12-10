@@ -11,6 +11,7 @@ const manifestUrl=`${scope}data/manifest.json`;
 const bootUrl=`${scope}data/course-boot.json`;
 const markerUrl=`${scope}__jp_study_offline_ready__`;
 const privateUrl='https://example.test/__local/asset/private-pdf';
+const readerUrl='https://japanese-study-sync-readers.web.app/lesson-05.json';
 const otherScope='https://example.test/other/';
 const otherCacheName=`jp-study-offline-package-${encodeURIComponent(otherScope)}-1`;
 const messages=[];
@@ -60,7 +61,8 @@ async function fetch(request){
         pauseStarted?.();
       });
     }
-    return new Response(payloads.get(request.url)??`online ${request.url}`);
+    return new Response(payloads.get(request.url)??`online ${request.url}`,request.url===readerUrl
+      ?{headers:{'Content-Type':'application/json'}}:undefined);
   }finally{inFlight--;}
 }
 
@@ -74,7 +76,7 @@ function worker(source=workerSource){
     async skipWaiting(){}
   };
   const workerInfo=runInNewContext(`${source}\n;({version:CACHE_VERSION,core:CORE_ASSETS,estimate:ESTIMATED_BYTES})`,{
-    self,caches,URL,Request,Response,fetch,AbortController,crypto:{randomUUID}
+    self,caches,URL,Request,Response,fetch,AbortController,crypto:{randomUUID},setTimeout,clearTimeout
   });
   async function dispatch(type,event={}){
     const tasks=[];
@@ -110,7 +112,9 @@ const currentUrls=first.core.map(asset=>new URL(asset,scope).href);
 for(const asset of [...first.core,'./app.js','./styles.css',...legacyLessonAssets]){
   payloads.set(new URL(asset,scope).href,await readFile(resolve(root,asset==='./'?'index.html':asset)));
 }
-const payloadBytes=currentUrls.reduce((sum,url)=>sum+payloads.get(url).byteLength,0);
+const readerFixture=Buffer.from(JSON.stringify({version:1,reader:{sourcePageId:'y4-intermediate-1-l05-p-11',blocks:[{text:'試験。'}]}}));
+payloads.set(readerUrl,readerFixture);
+const payloadBytes=currentUrls.reduce((sum,url)=>sum+payloads.get(url).byteLength,readerFixture.byteLength);
 assert.ok(Math.abs(first.estimate-payloadBytes)/payloadBytes<0.05,'the displayed estimate tracks the public inventory');
 
 await first.dispatch('install');
@@ -133,14 +137,20 @@ assert.equal((await first.status()).error,'network');
 assert.ok(!(await caches.keys()).some(name=>name.includes(first.version)),'failed first attempts remove staging data');
 unavailableUrl=undefined;
 
+unavailableUrl=readerUrl;
+await first.send('DOWNLOAD_OFFLINE');
+assert.equal((await first.status()).ready,true,'an unreachable public reader leaves core lessons available');
+assert.equal((await first.status()).readerMissing,true,'a failed public reader download can be retried');
+unavailableUrl=undefined;
 await first.send('DOWNLOAD_OFFLINE');
 const downloaded=await first.status();
 assert.equal(downloaded.ready,true);
 assert.equal(downloaded.version,first.version);
 assert.equal(downloaded.bytes,payloadBytes);
-assert.equal(downloaded.completed,currentUrls.length);
-assert.equal(downloaded.total,currentUrls.length);
+assert.equal(downloaded.completed,currentUrls.length+1);
+assert.equal(downloaded.total,currentUrls.length+1);
 assert.equal(downloaded.updateAvailable,false);
+assert.equal(downloaded.readerMissing,false);
 assert.ok(maxInFlight>1&&maxInFlight<=4,'the full inventory downloads at bounded concurrency');
 assert.ok(messages.some(message=>message.downloading&&message.completed>0&&message.completed<message.total));
 assert.ok(messages.every(message=>!message.downloading||message.completed<=message.total));
@@ -148,6 +158,12 @@ assert.deepEqual(otherMessages,[],'other scopes do not receive progress or activ
 
 const originalCacheName=(await caches.keys()).find(name=>name.includes(first.version));
 const originalCache=await caches.open(originalCacheName);
+const readerResponse=await originalCache.match(readerUrl);
+assert.equal(await readerResponse.clone().text(),readerFixture.toString());
+await originalCache.delete(readerUrl);
+assert.equal((await first.status()).ready,true,'losing the optional reader leaves the core pack intact');
+assert.equal((await first.status()).readerMissing,true);
+await originalCache.put(readerUrl,readerResponse);
 const manifestResponse=await originalCache.match(manifestUrl);
 assert.ok(await originalCache.match(markerUrl));
 await originalCache.delete(manifestUrl);
@@ -204,18 +220,24 @@ assert.equal(await (await next.request(`${appScript}?release=new`)).text(),`onli
 offline=true;
 assert.equal(await (await next.request(`${appScript}?release=old`)).text(),originalScript.toString(),'offline requests read the selected package');
 assert.equal(await (await next.request(`${scope}index.html#/review`,{mode:'navigate'})).text(),payloads.get(scope).toString(),'offline navigation with a hash reads the original app shell');
+assert.equal(await (await next.request(readerUrl,{mode:'cors'})).text(),readerFixture.toString(),'the opted-in public reader opens offline');
+assert.equal(await next.request(`${readerUrl}?other=1`,{mode:'cors'}),undefined,'the worker only handles the exact reader URL');
 offline=false;
 
+unavailableUrl=readerUrl;
 await next.send('DOWNLOAD_OFFLINE');
 assert.equal((await next.status()).version,next.version,'a complete replacement is selected after verification');
+assert.equal((await next.status()).readerMissing,false,'an unreachable reader preserves the previous downloaded reader');
 assert.equal(await caches.has(originalCacheName),false);
 offline=true;
 assert.equal(await (await next.request(appScript)).text(),'updated script');
+assert.equal(await (await next.request(readerUrl,{mode:'cors'})).text(),readerFixture.toString());
 await next.send('REMOVE_OFFLINE');
 assert.equal((await next.status()).state,'removed');
 assert.equal((await next.status()).ready,false);
 assert.equal((await caches.keys()).some(name=>name.includes(encodeURIComponent(scope))&&name.startsWith('jp-study-offline-package-')),false);
 await assert.rejects(next.request(appScript),/Network unavailable/);
+assert.equal((await next.request(readerUrl,{mode:'cors'})).type,'error','removal deletes the opted-in reader');
 const privateResponse=await next.request(privateUrl,{headers:{Range:'bytes=0-6'}});
 assert.equal(privateResponse.status,206);
 assert.equal(await privateResponse.text(),'private');

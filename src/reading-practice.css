@@ -340,9 +340,116 @@ html[data-theme="dark"] .reading-practice {
   margin: 0;
 }
 
+.reading-practice[data-practice-embedded] {
+  margin: 0;
+}
+
+.reading-practice[data-practice-embedded] .rp-workspace {
+  margin: 0;
+}
+
+.reading-practice[data-practice-embedded] .rp-panel {
+  padding: clamp(14px, 2.4cqw, 24px);
+}
+
+.reading-practice[data-practice-embedded] .rp-panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 10px;
+}
+
+.reading-practice[data-practice-embedded] .rp-panel-heading h4 {
+  margin: 0;
+}
+
+.reading-practice[data-practice-embedded] :is(.rp-panel-heading h4, .rp-evidence-option) {
+  scroll-margin-top: 10rem;
+}
+
+.reading-practice[data-practice-embedded] .rp-assessment {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'task' 'source';
+}
+
+.reading-practice[data-practice-embedded] .rp-assessment > :first-child {
+  grid-area: task;
+}
+
+.reading-practice[data-practice-embedded] .rp-source {
+  grid-area: source;
+}
+
+.reading-practice[data-practice-embedded] .rp-paragraphs li {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 6px 0;
+}
+
+.reading-practice[data-practice-embedded] .rp-paragraphs li:has(.rp-evidence-option) {
+  padding: 0;
+}
+
+.reading-practice[data-practice-embedded] .rp-jump {
+  padding-inline: 11px;
+  color: var(--purple-strong);
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.reading-practice .rp-source-end {
+  margin-top: 12px;
+}
+
+.reading-practice .rp-paragraph-prompt {
+  font-size: 1.12rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.reading-practice button.rp-evidence-option {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 11px 13px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.reading-practice .rp-evidence-option:not([aria-disabled]):hover {
+  border-color: var(--purple-strong);
+  background: var(--purple-soft);
+}
+
+.reading-practice .rp-evidence-option[aria-disabled] {
+  cursor: default;
+}
+
+.reading-practice .rp-evidence-option[data-correct] {
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--green) 12%, var(--paper));
+}
+
+.reading-practice .rp-evidence-option[data-incorrect] {
+  border-color: var(--purple-strong);
+  background: var(--purple-soft);
+}
+
 @container (min-width: 760px) {
   .reading-practice .rp-assessment {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 640px) {
+  .reading-practice[data-practice-embedded] .rp-assessment {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-areas: 'source task';
+  }
+
+  .reading-practice[data-practice-embedded] :is(.rp-jump, .rp-source-end) {
+    display: none;
   }
 }
 

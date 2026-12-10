@@ -1,13 +1,16 @@
-export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges = []) {
+export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges = [], { sharedAudio } = {}) {
   const doc = root.ownerDocument;
-  const audio = doc.createElement('audio');
-  audio.hidden = true;
-  audio.preload = 'none';
-  audio.src = source;
+  const audio = sharedAudio || doc.createElement('audio');
+  if (!sharedAudio) {
+    audio.hidden = true;
+    audio.preload = 'none';
+    audio.src = source;
+    root.append(audio);
+  }
   const status = doc.createElement('p');
   status.className = 'paragraph-audio-status';
   status.setAttribute('role', 'status');
-  root.append(status, audio);
+  root.append(status);
   let active;
   let timer;
   const paragraphButtons = [];
@@ -21,12 +24,18 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
     }
   }
 
-  function stop() {
+  function release() {
     clearTimeout(timer);
     const previous = active;
     active = undefined;
-    if (!audio.paused) audio.pause();
     if (previous) resetButton(previous);
+    return previous;
+  }
+
+  function stop() {
+    const previous = release();
+    if (!audio.paused && (previous || !sharedAudio)) audio.pause();
+    if (previous) audio.muted = previous.muted;
   }
 
   function tick() {
@@ -35,7 +44,7 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
       stop();
       return;
     }
-    if (!audio.paused && !audio.seeking && audio.currentTime >= active.range.start - 0.05) audio.muted = false;
+    if (!audio.paused && !audio.seeking && audio.currentTime >= active.range.start - 0.05) audio.muted = active.muted;
     clearTimeout(timer);
     timer = setTimeout(tick, 25);
   }
@@ -54,14 +63,19 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
     if (active.range.end > audio.duration + 0.05) fail(active);
     else if (Math.abs(audio.currentTime - active.range.start) > 0.06) audio.currentTime = active.range.start;
   });
-  audio.addEventListener('seeked', tick);
+  audio.addEventListener('seeked', () => {
+    if (sharedAudio && active && (audio.currentTime < active.range.start - 0.08 || audio.currentTime > active.range.end + 0.08)) {
+      audio.muted = release().muted;
+    }
+    tick();
+  });
 
   function play(request) {
     const { button, range } = request;
     if (active?.button === button && request.label) return stop();
     if (active) resetButton(active);
     clearTimeout(timer);
-    const attempt = { ...request };
+    const attempt = { ...request, muted: active?.muted ?? audio.muted };
     active = attempt;
     status.textContent = '';
     button.setAttribute('aria-pressed', 'true');
@@ -107,10 +121,10 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
   }
   return {
     stop,
-    showSentenceControls(show) {
+    showSentenceControls(show, { keepParagraphs = false } = {}) {
       stop();
       status.textContent = '';
-      paragraphButtons.forEach(button => { button.hidden = show && sentenceControls.length > 0; });
+      paragraphButtons.forEach(button => { button.hidden = !keepParagraphs && show && sentenceControls.length > 0; });
       for (const sentence of sentenceControls) {
         if (show) {
           sentence.setAttribute('role', 'button');

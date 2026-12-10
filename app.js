@@ -1,4 +1,4 @@
-import {initialiseCourseApp} from './src/course-app.mjs?v=fast-study-1';
+import {initialiseCourseApp,prepareLesson5Reader} from './src/course-app.mjs?v=fast-study-1';
 import {filterReviewDeck,normalizeReviewProgress,resetReviewStatuses,reviewCounts,reviewKeyFor,reviewRecordFor,sequenceForReviewMode,setReviewStatus,toggleReviewBookmark} from './src/flashcard-review.mjs?v=flashcard-mode-reset-1';
 import {orderCurriculumLessons} from './src/curriculum-order.mjs?v=curriculum-order-1';
 import {initialisePwa} from './src/pwa-client.mjs?v=pwa-1';
@@ -75,7 +75,7 @@ async function loadData(){
     if(bundle)state.references=manifest.lessons.flatMap(lesson=>lesson.reference?bundle.groups[lesson.reference]:[]);
     initialiseFilters();resetDeck();renderLibrary();$('#edit-deck').disabled=false;
     await initialiseCourseApp({
-      manifest,items:state.all,references:state.references,switchView,localPreview,
+      manifest,items:state.all,references:state.references,switchView,localPreview,lesson5Reader,
       getReviewProgress:()=>state.reviewProgress,openReview:openLessonReview,
       getAccountId:()=>accountId,restoreLibrary:restoreLibraryNavigation,speak:speakJapanese,
       getReading:path=>bundle?.groups[path],
@@ -481,7 +481,7 @@ function updateViewHeading(lesson){
   $('#course-lesson').textContent=`第 ${lesson.lesson} 課`;
   $('#course-inventory').textContent=`${vocabularyCount} 個生字 · ${grammarCount} 項文法`;
 }
-async function switchView(view,{route=true,lesson}={}){
+async function switchView(view,{route=true,lesson,preserveScroll=false}={}){
   if(!['review','library','conjugation','courses','lesson','remedial'].includes(view))return;
   if(route&&location.hash!==`#/${view}`&&view!=='lesson'){
     saveLibraryPosition();
@@ -499,8 +499,10 @@ async function switchView(view,{route=true,lesson}={}){
   });
   updateViewHeading(view==='review'?selectedLessonMeta():lesson);
   if(view==='conjugation')await loadConjugation();
-  if(!Object.hasOwn(viewScroll,view))window.scrollTo(0,0);
-  else if(previous!==view&&state.view===view)requestAnimationFrame(()=>{if(state.view===view){window.scrollTo(0,viewScroll[view]);if(view==='conjugation')revealSelectedForm();}});
+  if(!preserveScroll){
+    if(!Object.hasOwn(viewScroll,view))window.scrollTo(0,0);
+    else if(previous!==view&&state.view===view)requestAnimationFrame(()=>{if(state.view===view){window.scrollTo(0,viewScroll[view]);if(view==='conjugation')revealSelectedForm();}});
+  }
 }
 
 const conjugationState={forms:[],verbs:[],keigo:null,quick:null,plain:null,derived:null,quickVerb:'待ちます',plainType:'verb',formId:'dictionary',section:'basic',group:'ALL',query:'',revealed:false,loaded:false};
@@ -566,10 +568,10 @@ function applyTheme(theme){document.documentElement.dataset.theme=theme;writeSto
 
 $$('.nav-item').forEach(item=>item.addEventListener('click',()=>switchView(item.dataset.view)));
 const toolsDialog=$('#tools-dialog');
-$('#tools-button').addEventListener('click',()=>{
+$$('#tools-button,[data-lesson5-tools]').forEach(button=>button.addEventListener('click',()=>{
   toolsDialog.showModal();
   window.dispatchEvent(new Event('jp-study-tools-opened'));
-});
+}));
 // The install instructions use their own modal outside the native tools dialog.
 $('#install-app-button').addEventListener('click',()=>toolsDialog.close());
 $('#theme-toggle').addEventListener('click',()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
@@ -713,4 +715,5 @@ if(!localPreview)progressSync=createProgressSync({
   onError:error=>console.warn('Progress sync:',error)
 });
 window.addEventListener('online',async()=>{try{await progressSync?.retry();await progressSync?.flush();}catch(error){console.warn('Progress sync:',error);}});
+const lesson5Reader=prepareLesson5Reader(localPreview,()=>accountId);
 renderAccount();applyTheme(document.documentElement.dataset.theme||'light');updateToday();initialisePwa();initialiseInstallApp();if(localPreview){$('#google-login-button').disabled=true;$('#account-guest-state p').textContent='本機預覽：帳戶同步已停用';}else progressSync.initialise();loadData();

@@ -86,22 +86,25 @@ export function renderReaderBlocks(root, blocks) {
   fillReaderBody(body, blocks);
 }
 
-export function renderReaderStudy(root, study, { storage } = {}) {
+export function renderReaderStudy(root, study, { storage, toggle, onFuriganaChange } = {}) {
   const document = root.ownerDocument;
   const body = root.querySelector('.reader-body');
   root.querySelector('.reader-annotation-controls')?.remove();
 
-  const settings = document.createElement('div');
-  settings.className = 'reader-annotation-controls';
-  const controls = document.createElement('div');
-  controls.className = 'reader-controls reader-furigana-controls';
-  controls.setAttribute('role', 'group');
-  controls.setAttribute('aria-label', '假名註音');
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  controls.append(toggle);
-  settings.append(controls);
-  body.before(settings);
+  const external = Boolean(toggle);
+  if (!external) {
+    const settings = document.createElement('div');
+    settings.className = 'reader-annotation-controls';
+    const controls = document.createElement('div');
+    controls.className = 'reader-controls reader-furigana-controls';
+    controls.setAttribute('role', 'group');
+    controls.setAttribute('aria-label', '假名註音');
+    toggle = document.createElement('button');
+    toggle.type = 'button';
+    controls.append(toggle);
+    settings.append(controls);
+    body.before(settings);
+  }
 
   let visible = true;
   try {
@@ -129,8 +132,10 @@ export function renderReaderStudy(root, study, { storage } = {}) {
 
   const setRubyMode = () => {
     body.dataset.furiganaMode = visible ? 'show' : 'hide';
-    toggle.textContent = visible ? '隱藏平假名' : '顯示平假名';
+    if (external) toggle.setAttribute('aria-pressed', String(visible));
+    else toggle.textContent = visible ? '隱藏平假名' : '顯示平假名';
     for (const reading of annotations) reading.hidden = !visible;
+    onFuriganaChange?.(visible);
   };
 
   toggle.addEventListener('click', () => {
@@ -139,4 +144,21 @@ export function renderReaderStudy(root, study, { storage } = {}) {
     try { storage?.setItem(FURIGANA_KEY, visible ? 'show' : 'hide'); } catch {}
   });
   setRubyMode();
+}
+
+export async function verifiedRanges(entries, cues, expectedHash) {
+  if (cues?.length !== entries.length || !globalThis.crypto?.subtle) return [];
+  const text = new TextEncoder().encode(JSON.stringify(entries.map(entry => entry.text.normalize('NFC').trim())));
+  const digest = await crypto.subtle.digest('SHA-256', text);
+  const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  if (hash !== expectedHash) return [];
+  return cues.map(([start, end], index) => ({ id: entries[index].id, start, end }));
+}
+
+export function sentenceRanges(cues, study) {
+  const sentences = study.blocks.flatMap(block => block.sentences.map(sentence => ({
+    id: sentence.id,
+    text: sentence.tokens.map(token => typeof token === 'string' ? token : token.text).join('')
+  })));
+  return verifiedRanges(sentences, cues.sentences, cues.sentenceHash);
 }

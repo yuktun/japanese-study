@@ -1,8 +1,9 @@
-import { buildCatalog, courseUrl, lessonKey, lessonUrl, MODULES, moduleStatus, parseCourseRoute, readerBlocks, statusLabel } from './course-catalog.mjs';
+import { buildCatalog, courseUrl, LESSON5_KEY, lessonKey, lessonUrl, MODULES, moduleStatus, parseCourseRoute, readerBlocks, statusLabel } from './course-catalog.mjs';
 import { buildQuestionBank, REMEDIAL_KEY, normalizeRemedial, startSession, submitAnswer, nextQuestion } from './remedial.mjs';
 import { escapeHtml as html, studyDetailsHtml } from './study-content.mjs';
 import { readNavigation, recentLessonStore, saveNavigation } from './navigation-state.mjs';
-import { hiraganaReading, renderReaderBlocks, renderReaderStudy, validateReaderStudy } from './lesson-reader.mjs';
+import { renderReaderBlocks, renderReaderStudy, validateReaderStudy } from './lesson-reader.mjs';
+import { initialiseLesson5Reader, textbookPractice } from './lesson5-reader.mjs';
 import { renderReadingPractice, validateReadingPractice } from './reading-practice.mjs';
 import { mountParagraphAudio } from './paragraph-audio.mjs';
 
@@ -50,6 +51,42 @@ async function privateFetch(url, type) {
     if (cached?.headers.get('Content-Type')?.startsWith(type)) return cached;
     throw error;
   }
+}
+
+export function prepareLesson5Reader(localPreview, getAccountId) {
+  let metadata;
+  const loadMetadata = () => {
+    if (!localPreview) return undefined;
+    metadata ??= privateFetch(META_URL, 'application/json').then(response => response.json()).catch(() => undefined);
+    return metadata;
+  };
+  const getLesson = async () => (await loadMetadata())?.lessons?.[LESSON5_KEY];
+  const reader = initialiseLesson5Reader({
+    local: localPreview,
+    async loadLocalReader() {
+      const module = (await getLesson())?.reading;
+      const page = module?.pages?.find(entry => entry.page === 11);
+      if (!page?.readerId) return null;
+      const [prepared, activities] = await Promise.all([
+        fetchReaderPage(page),
+        module.learningId && privateFetch(assetUrl(module.learningId), 'application/json')
+          .then(response => response.json()).then(value => value?.key === LESSON5_KEY && value.version === 1 ? value : null)
+          .catch(() => null)
+      ]);
+      return { ...prepared, activities };
+    },
+    async getLocalAudio() {
+      const audioId = (await getLesson())?.listening?.audioId;
+      return audioId && assetUrl(audioId);
+    },
+    applyRate(entry, audio) {
+      audio.after(document.createRange().createContextualFragment(narrationRateControl('lesson5-narration-rate')));
+      initialiseNarrationRate(entry, audio);
+    },
+    getRate: savedNarrationRate,
+    getAccountId
+  });
+  return { ...reader, loadMetadata };
 }
 
 function initialisePrivateTools(lessons) {
@@ -158,7 +195,7 @@ async function fetchReaderPage(page) {
   return { blocks, study };
 }
 
-async function loadReader(root, page, isCurrent, extras, audioId, pageData, showScan, onlineSource) {
+async function loadReader(root, page, isCurrent, extras, audioId, pageData, showScan) {
   const pageView = root.querySelector('#page-view');
   const readerView = root.querySelector('#reader-view');
   const showReader = root.querySelector('#show-reader');
@@ -186,12 +223,7 @@ async function loadReader(root, page, isCurrent, extras, audioId, pageData, show
       ? '正文及註音已對照原頁。圖像及附註可在「原頁」查看。'
       : '此處顯示已核對的日文正文。註音、圖像及附註可在「原頁」查看。', activities);
     const ranges = paragraphRanges(activities?.audio, page, blocks, audioId);
-    if (onlineSource?.paragraphAudio && study && ranges.length) {
-      const sentenceCues = await sentenceRanges(onlineSource.paragraphAudio, study).catch(() => []);
-      if (!isCurrent()) return;
-      mountTextbookModes(readerView, blocks.map(block => activities?.translations?.[block.id]),
-        ranges, sentenceCues, assetUrl(audioId));
-    } else if (ranges.length) {
+    if (ranges.length) {
       mountParagraphAudio(readerView.querySelector('.reader-body'), ranges, assetUrl(audioId), savedNarrationRate);
     }
   } catch {
@@ -243,29 +275,6 @@ function renderReaderView(view, blocks, study, note, activities) {
   view.querySelector('#reader-larger').addEventListener('click', () => resize(0.2));
 }
 
-function textbookPractice(activities, preparedPages, lesson) {
-  if (!activities?.translations || !Array.isArray(activities.questions)) return null;
-  const paragraphs = preparedPages.flatMap(({ study, blocks }) => blocks.map((block, index) => {
-    const notes = study?.blocks[index];
-    const speaker = block.speaker ? `${block.speaker}：` : '';
-    const tokens = notes ? [
-      ...(speaker ? [...(notes.speakerTokens || [block.speaker]), '：'] : []),
-      ...notes.sentences.flatMap(sentence => sentence.tokens)
-    ].map(token => typeof token === 'string' ? token : { ...token, reading: hiraganaReading(token.reading) }) : undefined;
-    return { id: block.id, ja: speaker + block.text, zh: activities.translations[block.id], tokens };
-  }));
-  return validateReadingPractice({
-    key: lesson.key,
-    title: activities.title,
-    titleTokens: activities.titleTokens,
-    guide: activities.guide,
-    paragraphs,
-    questions: activities.questions.map((question, index) => ({
-      ...question, id: `textbook-reading-${index + 1}`, evidence: paragraphs.findIndex(block => block.id === question.evidence)
-    }))
-  }, lesson.key);
-}
-
 async function loadPageImage(root, page, media) {
   const frame = root.querySelector('#source-page-frame');
   let zoom = 100;
@@ -291,79 +300,25 @@ async function renderOnlineReading(content, lesson, pageId, media) {
   const { pages } = lesson.modules.reading.online;
   const page = pages.find(entry => `p-${entry.page}` === pageId) || pages[0];
   const narration = lesson.modules.listening;
-  const textbookModes = Boolean(narration.online?.paragraphAudio);
-  const compact = textbookModes && !media.getAccountId();
-  content.innerHTML = `<section class="original-section online-material${compact ? ' reader-access-row' : ''}">
-    ${compact ? '' : `<p class="content-origin">原課本 · ${textbookModes ? '' : '文字版 · '}原書第 ${page.printedPage} 頁</p>
-    <h3 lang="ja">${textbookModes ? '<ruby>地図<rt>ちず</rt></ruby>' : '読みましょう'}</h3>`}
+  content.innerHTML = `<section class="original-section online-material">
+    <p class="content-origin">原課本 · 文字版 · 原書第 ${page.printedPage} 頁</p>
+    <h3 lang="ja">読みましょう</h3>
     ${pages.length > 1 ? `<nav class="reader-pages" aria-label="本篇閱讀頁">
       ${pages.map(entry => `<a href="${lessonUrl(lesson.key, 'reading', `p-${entry.page}`)}"
         ${entry === page ? 'aria-current="page"' : ''}>原書第 ${entry.printedPage} 頁</a>`).join('')}
       </nav>` : ''}
     <div class="online-reading-text"></div>
-    ${narration.available && !media.earlyNarration ? '<div class="online-reading-player"></div>' : ''}
+    ${narration.available ? '<div class="online-reading-player"></div>' : ''}
   </section>`;
   const player = content.querySelector('.online-reading-player');
   if (player && !narration.audioId) renderOnlineNarration(player, narration.online);
   await Promise.all([
-    loadOnlineReader(content.querySelector('.online-reading-text'), `${lesson.key}-p-${page.page}`, media, narration.online),
+    loadOnlineReader(content.querySelector('.online-reading-text'), `${lesson.key}-p-${page.page}`, media),
     player && narration.audioId ? renderNarration(player, narration, media) : undefined
   ]);
 }
 
-async function verifiedRanges(entries, cues, expectedHash) {
-  if (cues?.length !== entries.length || !globalThis.crypto?.subtle) return [];
-  const text = new TextEncoder().encode(JSON.stringify(entries.map(entry => entry.text.normalize('NFC').trim())));
-  const digest = await crypto.subtle.digest('SHA-256', text);
-  const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-  if (hash !== expectedHash) return [];
-  return cues.map(([start, end], index) => ({ id: entries[index].id, start, end }));
-}
-
-function sentenceRanges(cues, study) {
-  const sentences = study.blocks.flatMap(block => block.sentences.map(sentence => ({
-    id: sentence.id,
-    text: sentence.tokens.map(token => typeof token === 'string' ? token : token.text).join('')
-  })));
-  return verifiedRanges(sentences, cues.sentences, cues.sentenceHash);
-}
-
-function mountTextbookModes(view, translations, ranges, sentenceCues, source) {
-  const body = view.querySelector('.reader-body');
-  const blocks = [...body.querySelectorAll('[data-block-id]')];
-  const bilingual = Array.isArray(translations) && translations.length === blocks.length
-    && translations.every(text => typeof text === 'string' && text.trim().length);
-  const playback = (ranges.length || sentenceCues.length)
-    ? mountParagraphAudio(body, ranges, source, savedNarrationRate, sentenceCues) : null;
-  if (!bilingual && !sentenceCues.length) return;
-  const chinese = bilingual ? blocks.map((block, index) => {
-    const line = view.ownerDocument.createElement('p');
-    line.className = 'reader-translation';
-    line.lang = 'zh-Hant';
-    line.hidden = true;
-    line.textContent = translations[index];
-    block.querySelector('p').before(line);
-    return line;
-  }) : [];
-  const toolbar = view.ownerDocument.createElement('div');
-  toolbar.className = 'reader-text-modes';
-  toolbar.setAttribute('role', 'group');
-  toolbar.setAttribute('aria-label', '課文顯示方式');
-  toolbar.innerHTML = `<button type="button" aria-pressed="true">原文</button>
-    <button type="button" aria-pressed="false">${bilingual ? '繁中翻譯' : '逐句跟讀'}</button>`;
-  body.before(toolbar);
-  const [original, translation] = toolbar.querySelectorAll('button');
-  function select(show) {
-    original.setAttribute('aria-pressed', String(!show));
-    translation.setAttribute('aria-pressed', String(show));
-    chinese.forEach(line => { line.hidden = !show; });
-    playback?.showSentenceControls(show);
-  }
-  original.addEventListener('click', () => select(false));
-  translation.addEventListener('click', () => select(true));
-}
-
-async function loadOnlineReader(view, id, media, source) {
+async function loadOnlineReader(view, id, media) {
   const { onlineReader, getAccountId } = media;
   const uid = getAccountId();
   if (!onlineReader) {
@@ -371,9 +326,7 @@ async function loadOnlineReader(view, id, media, source) {
     return;
   }
   if (!uid) {
-    view.innerHTML = source?.paragraphAudio
-      ? '<div class="reader-access-action"><span>《地図》課文</span><button type="button">登入閱讀 →</button></div><p class="course-note reader-access-status" role="status"></p>'
-      : '<p>用你的 Google 帳戶登入即可閱讀全文。</p><button type="button" class="course-primary">用 Google 登入</button><p class="course-note" role="status"></p>';
+    view.innerHTML = '<p>用你的 Google 帳戶登入即可閱讀全文。</p><button type="button" class="course-primary">用 Google 登入</button><p class="course-note" role="status"></p>';
     const button = view.querySelector('button');
     button.addEventListener('click', async () => {
       button.disabled = true;
@@ -397,19 +350,12 @@ async function loadOnlineReader(view, id, media, source) {
     const blocks = data.version === 1 && readerBlocks(JSON.parse(data.readerJson), page);
     const study = blocks && validateReaderStudy(JSON.parse(data.studyJson), page, blocks);
     if (!study) throw new Error('Invalid reader');
-    const cues = source?.paragraphAudio;
-    const [ranges, sentences] = cues ? await Promise.all([
-      verifiedRanges(blocks, cues.ranges, cues.textHash).catch(() => []),
-      sentenceRanges(cues, study).catch(() => [])
-    ]) : [[], []];
-    if (!isCurrent()) return;
     renderReaderView(view, blocks, study, '正文及假名讀音已對照原書。');
-    if (cues) mountTextbookModes(view, ranges.length ? data.translations : null, ranges, sentences, source.url);
   } catch {
     if (!isCurrent()) return;
     view.innerHTML = `<p role="status">暫時載入唔到全文，請檢查連線後重試。</p>
       <button type="button">重試</button>`;
-    view.querySelector('button').addEventListener('click', () => loadOnlineReader(view, id, media, source), { once: true });
+    view.querySelector('button').addEventListener('click', () => loadOnlineReader(view, id, media), { once: true });
   }
 }
 
@@ -442,7 +388,7 @@ async function renderReading(content, lesson, media, pageId) {
       </nav>` : ''}
     ${pageId && !requested && page ? '<p class="course-note" role="status">找不到指定閱讀頁，已開啟本篇第一頁。</p>' : ''}
     ${page ? readerLayout(page) : '<p>原文尚待核對。</p>'}
-    ${module.learningId ? `<details class="official-learning"><summary>${narration.online?.paragraphAudio ? '課文理解練習' : '課文繁中翻譯同理解練習'}</summary><div></div></details>` : ''}
+    ${module.learningId ? '<details class="official-learning"><summary>課文繁中翻譯同理解練習</summary><div></div></details>' : ''}
     <div class="private-source-actions"><button type="button" id="download-private">準備本課閱讀離線副本</button></div>
     <p class="private-offline-status" id="private-offline-status" role="status">正在檢查閱讀離線副本…</p>
     ${referenceLinks(lesson, pdf)}
@@ -458,7 +404,7 @@ async function renderReading(content, lesson, media, pageId) {
       const practice = textbookPractice(await activities, prepared, lesson);
       if (!practice) throw new Error('Unavailable textbook practice');
       if (!media.isCurrent()) return;
-      renderReadingPractice(root, practice, { official: true, mode: narration.online?.paragraphAudio ? 'questions' : 'translation',
+      renderReadingPractice(root, practice, { official: true, mode: 'translation',
         vocabulary: media.vocabulary, accountId: media.getAccountId() });
     } catch {
       if (media.isCurrent()) root.textContent = '課文譯文及練習暫未能載入。';
@@ -526,7 +472,7 @@ async function renderReading(content, lesson, media, pageId) {
       if (!scan.open || page.readerId) return;
       void showScan();
     });
-    await loadReader(content, page, media.isCurrent, activities, narration.audioId, pageData, showScan, narration.online);
+    await loadReader(content, page, media.isCurrent, activities, narration.audioId, pageData, showScan);
   }
   if (media.isCurrent()) await refreshStatus();
 }
@@ -643,32 +589,15 @@ async function renderListening(content, module, media) {
 }
 
 export async function initialiseCourseApp({ manifest, items, references, switchView, openReview,
-  getReviewProgress, getAccountId, restoreLibrary, localPreview, onlineReader, speak, getReading }) {
+  getReviewProgress, getAccountId, restoreLibrary, localPreview, onlineReader, speak, getReading, lesson5Reader }) {
   const coursesPanel = document.querySelector('#courses-view');
   const lessonPanel = document.querySelector('#lesson-view');
   const lessonHeading = document.querySelector('#lesson-route-heading');
   const lessonContent = document.querySelector('#lesson-route-content');
-  const audioEntry = localPreview ? null : document.querySelector('#lesson5-audio-entry');
-  if (audioEntry) audioEntry.dataset.managed = 'true';
-  function showFirstRecording(show) {
-    if (!audioEntry) return null;
-    audioEntry.hidden = !show;
-    audioEntry.querySelector('[data-audio-intro]').hidden = true;
-    if (!show) {
-      const audio = audioEntry.querySelector('audio');
-      audio?.pause();
-      audio?.remove();
-      audioEntry.querySelector('.narration-rate')?.remove();
-      return null;
-    }
-    audioEntry.dispatchEvent(new Event('prepare-recording'));
-    const audio = audioEntry.querySelector('audio');
-    if (!audioEntry.querySelector('.narration-rate')) {
-      audio.insertAdjacentHTML('afterend', narrationRateControl('lesson5-narration-rate'));
-      initialiseNarrationRate(audioEntry, audio);
-    }
-    return audio;
-  }
+  lesson5Reader.useCourse({
+    vocabulary: items.filter(item => item.type === 'vocabulary' && lessonKey(item) === LESSON5_KEY),
+    getReading
+  });
   let practiceController;
   lessonPanel.addEventListener('play', event => {
     if (event.target.tagName !== 'AUDIO') return;
@@ -676,12 +605,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     for (const audio of lessonPanel.querySelectorAll('audio')) if (audio !== event.target) audio.pause();
   }, true);
   const remedialPanel = document.querySelector('#remedial-view');
-  let metadata;
-  try {
-    if (localPreview) metadata = await (await privateFetch(META_URL, 'application/json')).json();
-  } catch {
-    // The school study data is available without the local sidecar.
-  }
+  const metadata = await lesson5Reader.loadMetadata();
   if (localPreview) initialisePrivateTools(metadata?.lessons);
   const catalog = buildCatalog(manifest, items, metadata?.lessons);
   const bank = buildQuestionBank(catalog, items);
@@ -706,7 +630,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
   let scrollFrame;
 
   function readerPosition() {
-    const body = lessonPanel.querySelector('.reader-body');
+    const body = [...lessonPanel.querySelectorAll('.reader-body')].find(node => node.getClientRects().length);
     if (body?.getClientRects().length && body.getBoundingClientRect().top < window.innerHeight) {
       const selector = body.querySelector('[data-sentence-id]') ? '[data-sentence-id]' : '[data-block-id]';
       const target = [...body.querySelectorAll(selector)].find(node => node.getBoundingClientRect().bottom > 100);
@@ -764,18 +688,19 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
   window.addEventListener('pagehide', () => {
     saveCoursePosition();
     practiceController?.stop();
+    lesson5Reader.stop();
     if (onlineReader) {
       ++renderToken;
       clearOnlineReader();
     }
   });
   window.addEventListener('pageshow', event => {
-    if (onlineReader && event.persisted && activeRoute?.module === 'reading') void navigate();
+    if (onlineReader && event.persisted && activeRoute?.module === 'reading' && activeRoute.key !== LESSON5_KEY) void navigate();
   });
   window.addEventListener('jp-study-account-changed', () => {
     clearOnlineReader();
     if (activeRoute?.view === 'courses') renderCourses(activeRoute.year);
-    if (onlineReader && ['reading', 'listening'].includes(activeRoute?.module)) void navigate();
+    if (onlineReader && activeRoute?.key !== LESSON5_KEY && ['reading', 'listening'].includes(activeRoute?.module)) void navigate();
   });
   window.addEventListener('jp-study-reference-loaded', event => {
     if (activeRoute?.module !== 'grammar' || activeRoute.key !== event.detail) return;
@@ -850,6 +775,11 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       lessonContent.innerHTML = `<h1>找不到這課</h1>${backLink}`;
       return;
     }
+    if (lesson.key === LESSON5_KEY && type === 'reading') {
+      lessonHeading.replaceChildren();
+      lessonContent.replaceChildren();
+      return lesson5Reader.documentTitle;
+    }
     const module = lesson.modules[type];
     const index = lessonIndex.get(lesson.key);
     const neighbour = (other, label) => other ? `<a href="${lessonUrl(other.key, type)}">${label}<small>${html(lessonLabel(other))}</small></a>` : '';
@@ -904,7 +834,6 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const media = {
       isCurrent: () => token === renderToken,
       getAccountId, onlineReader,
-      earlyNarration: Boolean(audioEntry && !audioEntry.hidden),
       vocabulary: items.filter(item => item.type === 'vocabulary' && lessonKey(item) === lesson.key),
       async load(id, mediaType) {
         const response = await privateFetch(assetUrl(id), mediaType);
@@ -917,7 +846,6 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     };
     const textbookRecording = Boolean(lesson.modules.listening.online?.paragraphAudio);
     if (type === 'listening' && textbookRecording) {
-      if (!media.earlyNarration) await renderListening(content, module, media);
       if (media.isCurrent()) content.insertAdjacentHTML('beforeend',
         `<p><a href="${lessonUrl(lesson.key, 'reading')}">睇課文及播放本段 →</a></p>`);
       return;
@@ -930,13 +858,11 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const dialogue = type === 'listening' && lesson.local.reading?.kind === 'dialogue'
       && lesson.local.reading.pages.some(page => page.readerId);
     const original = type === 'reading'
-      ? Boolean(module.pages?.some(page => page.readerId) || (onlineReader && getAccountId() && module.online)
-        || (textbookRecording && module.online && !module.assetId))
+      ? Boolean(module.pages?.some(page => page.readerId) || (onlineReader && getAccountId() && module.online))
       : Boolean(module.audioId || module.online || dialogue);
     const practicePlaceholder = '<div class="lesson-reading-practice"><p role="status">正在載入本課練習…</p></div>';
     content.innerHTML = `${original ? '<div class="lesson-original"></div>' : ''}
-      ${textbookRecording && type === 'reading' ? `<details class="lesson5-extra-practice"${route.mode ? ' open' : ''}>
-        <summary>App 原創閱讀練習</summary>${practicePlaceholder}</details>` : practicePlaceholder}
+      ${practicePlaceholder}
       ${type === 'reading' && !original
         ? referenceLinks(lesson, module.assetId && assetUrl(module.assetId)) : ''}`;
     const originalView = content.querySelector('.lesson-original');
@@ -954,11 +880,9 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         practiceController = renderReadingPractice(practiceView, practice, {
           mode: route.mode,
           listening: type === 'listening',
-          hideSpeech: textbookRecording,
-          bilingualTranslation: textbookRecording,
           vocabulary: media.vocabulary,
           accountId: getAccountId(),
-          speak: !textbookRecording && speak && (text => {
+          speak: speak && (text => {
             content.querySelectorAll('audio').forEach(audio => audio.pause());
             return speak(text);
           })
@@ -967,12 +891,8 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         if (media.isCurrent()) practiceView.innerHTML = '<p class="course-note" role="status">暫時未能載入本課練習。</p>';
       }
     };
-    const optionalPractice = content.querySelector('.lesson5-extra-practice');
-    if (optionalPractice && !optionalPractice.open) {
-      optionalPractice.addEventListener('toggle', () => { if (optionalPractice.open) void loadPractice(); }, { once: true });
-    }
     await Promise.all([
-      (!optionalPractice || optionalPractice.open) && loadPractice(),
+      loadPractice(),
       originalView && (type === 'reading' || dialogue ? renderReading(originalView, lesson, media, route.itemId)
         : renderListening(originalView, module, media))
     ]);
@@ -1066,15 +986,16 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const position = readNavigation(route.view);
     const resume = resumeReaderPosition;
     resumeReaderPosition = null;
-    const source = byKey.get(route.key)?.modules.listening.online;
-    const earlyAudio = showFirstRecording(source?.paragraphAudio && ['reading', 'listening'].includes(route.module));
+    const preserveEarlyReader = !previous && !lesson5Reader.root.hidden
+      && route.key === LESSON5_KEY && route.module === 'reading';
+    const readerReady = lesson5Reader.show(route);
     lessonPanel.querySelectorAll('audio').forEach(audio => {
-      if (audio !== earlyAudio) audio.pause();
+      if (!lesson5Reader.root.contains(audio)) audio.pause();
     });
     objectUrls.forEach(url => URL.revokeObjectURL(url));
     objectUrls = [];
     const view = route.view === 'missing' ? 'lesson' : route.view;
-    switchView(view, { route: false, lesson: byKey.get(route.key) });
+    switchView(view, { route: false, lesson: byKey.get(route.key), preserveScroll: preserveEarlyReader });
     if (view === 'courses') {
       renderCourses(route.year);
       if (position) {
@@ -1098,7 +1019,9 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       const anchor = resume || position?.readerPosition;
       rememberLesson(route, anchor || null);
       const target = await renderLesson(route);
+      if (anchor) await readerReady;
       if (token !== renderToken) return;
+      if (preserveEarlyReader && !position && !anchor) return;
       if (anchor) {
         const readerTarget = [...lessonPanel.querySelectorAll('[data-sentence-id], [data-block-id], [data-reading-position]')]
           .find(node => node.dataset.sentenceId === anchor || node.dataset.blockId === anchor || node.dataset.readingPosition === anchor);

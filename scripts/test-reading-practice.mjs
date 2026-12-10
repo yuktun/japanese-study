@@ -121,7 +121,62 @@ try {
   assert.match(await page.locator('.rp-feedback').innerText(), /答對了 · 第 1 段/);
   assert.equal(await page.locator('.rp-feedback blockquote').count(), 0);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-  console.log('Original reading and listening practice validation, interactions, isolated progress and mobile width passed.');
+
+  const official = structuredClone(practice);
+  official.key = 'y4-intermediate-1-l05';
+  for (const [index, question] of official.questions.entries()) question.id = `textbook-reading-${index + 1}`;
+  for (const [index, paragraph] of official.paragraphs.entries()) paragraph.id = `sample-p${index + 1}`;
+
+  // An earlier standalone official exercise and the integrated reader share IDs and storage.
+  await mount({ official: true, mode: 'questions' }, official);
+  await check('車站');
+  await confirm();
+  await mount({ official: true, embedded: true, mode: 'questions' }, official);
+  assert(await page.locator('.rp-feedback').isVisible());
+  assert.equal(await page.locator('.rp-modes').count(), 0);
+  await action('show-source');
+  assert.equal(await page.locator(':focus').innerText(), '原文');
+  await page.locator('.rp-source-end button').click();
+  assert.equal(await page.locator(':focus').innerText(), '閱讀問題');
+  await action('next');
+  assert(await page.getByText('天氣怎樣？', { exact: true }).isVisible());
+  await page.setViewportSize({ width: 1100, height: 900 });
+  const source = await page.locator('.rp-source').boundingBox();
+  const question = await page.locator('.rp-question').boundingBox();
+  assert(source && question && source.y === question.y && source.x + source.width < question.x);
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.evaluate(() => window.practice.openMode('evidence'));
+  const passages = page.locator('.rp-evidence-option');
+  assert.deepEqual(await passages.locator('[lang="ja"]').evaluateAll(nodes => nodes.map(node => {
+    const paragraph = node.cloneNode(true);
+    paragraph.querySelectorAll('rt').forEach(reading => reading.remove());
+    return paragraph.textContent;
+  })), official.paragraphs.map(paragraph => paragraph.ja));
+  assert.equal(await page.locator('.rp-source [data-correct], .rp-source [data-selected], .rp-source [lang="zh-Hant"]').count(), 0);
+  await passages.nth(1).click();
+  assert.equal(await passages.nth(1).getAttribute('data-incorrect'), '');
+  assert.equal(await passages.first().getAttribute('data-correct'), '');
+  assert.match(await page.locator('.rp-feedback').innerText(), /答錯了 · 第 1 段[\s\S]+山上/);
+  await action('show-evidence');
+  assert.equal(await page.locator(':focus').getAttribute('data-practice-answer-option'), '0');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+
+  await mount({ official: true, embedded: true, mode: 'evidence' }, official);
+  assert(await page.locator('.rp-feedback').isVisible());
+  await page.evaluate(() => window.practice.openMode('wrong'));
+  assert(await page.getByText('主角去了哪裏？', { exact: true }).isVisible());
+  await mount({ official: true, embedded: true, mode: 'wrong', accountId: 'account-a' }, official);
+  assert(await page.getByText('暫時未有錯題。', { exact: false }).isVisible());
+
+  await page.evaluate(() => {
+    window.practice.openMode('vocabulary');
+    window.practice.setVocabulary([{ kanji: '朝', kana: 'あさ', meaningZh: '早上' }]);
+    window.practice.setFurigana(false);
+  });
+  assert(await page.locator('.rp-flashcard').getByText('朝', { exact: true }).isVisible());
+  assert(!(await page.locator('.rp-source rt').first().isVisible()));
+  console.log('Reading and listening practice validation, embedded Lesson 5 interactions, isolated progress and responsive layout passed.');
 } finally {
   await browser.close();
   await new Promise(resolve => server.close(resolve));

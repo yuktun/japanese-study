@@ -41,32 +41,6 @@
 
 .official-reading-guide { color: var(--muted); line-height: 1.7; }
 
-.original-section.reader-access-row {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.reader-access-action {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0 12px;
-  font-size: .95rem;
-}
-
-.reader-access-action button {
-  min-height: 44px;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: var(--purple-strong);
-  text-decoration: underline;
-}
-
-.reader-access-status:empty { display: none; }
-
 .lesson5-extra-practice {
   margin-block: 12px;
   border-top: 1px solid var(--line);
@@ -75,27 +49,6 @@
 .lesson5-extra-practice > summary {
   padding-block: 12px;
   cursor: pointer;
-}
-
-.reader-text-modes {
-  display: flex;
-  gap: 8px;
-  margin-block: 12px;
-}
-
-.reader-text-modes button {
-  min-height: 44px;
-  padding: 6px 14px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--paper);
-  color: var(--ink);
-}
-
-.reader-text-modes button[aria-pressed="true"] {
-  border-color: var(--purple-strong);
-  background: var(--purple-soft);
-  color: var(--purple-strong);
 }
 
 .reader-body .reader-translation {
@@ -121,4 +74,264 @@
 .reader-sentence[role="button"]:focus-visible {
   outline: 2px solid var(--purple-strong);
   outline-offset: 2px;
+}
+
+.main:has(#lesson5-reader-entry[data-view="reading"]) > .topbar {
+  display: none;
+}
+
+#lesson-view:has(#lesson5-reader-entry[data-view="reading"]) {
+  padding-block-start: max(12px, env(safe-area-inset-top));
+}
+
+#lesson5-reader-entry[data-view="reading"] > header,
+#lesson5-reader-entry[data-view="reading"] > [data-lesson5-controls],
+.lesson5-content {
+  width: min(100%, 54rem);
+  margin-inline: auto;
+}
+
+.lesson5-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lesson5-course-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: .9rem;
+  text-decoration: none;
+}
+
+#lesson5-reader-entry [data-lesson5-tools] {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: .83rem;
+}
+
+[data-lesson5-tabs] {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-block-end: 1px solid var(--line);
+}
+
+[data-lesson5-tabs] a {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border-block-end: 2px solid transparent;
+  color: var(--muted);
+  font-size: .94rem;
+  text-decoration: none;
+}
+
+[data-lesson5-tabs] [aria-current="page"] {
+  color: var(--purple-strong);
+  border-color: currentColor;
+  font-weight: 750;
+}
+
+#lesson5-reader-entry .official-reader-title {
+  margin: .56em 0 .29em;
+  font: 550 clamp(2rem, 5.5vw, 2.6rem)/1.25 "Yu Mincho", "Noto Serif JP", serif;
+  text-align: center;
+}
+
+#lesson5-reader-entry .official-reader-title rt {
+  color: color-mix(in srgb, var(--ink) 72%, var(--muted));
+  font-size: .43em;
+}
+
+#lesson5-reader-entry[data-view="reading"] [data-lesson5-controls] {
+  position: sticky;
+  inset-block-start: env(safe-area-inset-top, 0px);
+  z-index: 4;
+  padding: 5px 0 6px;
+  border-block-end: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 8px 8px 0 0;
+}
+
+.lesson5-player {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-inline: 7px;
+}
+
+.lesson5-player audio {
+  display: block;
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 44px;
+  border-radius: 22px;
+}
+
+.lesson5-player .narration-rate {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  white-space: nowrap;
+  margin: 0;
+  font-size: .8rem;
+}
+
+#lesson5-reader-entry :is([data-reader-mode-controls] button, select) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 650 .8rem/1 system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+#lesson5-reader-entry [data-reader-mode-controls] button[aria-pressed="true"] {
+  background: var(--purple-soft);
+  border-color: transparent;
+  color: var(--ink);
+}
+
+#lesson5-reader-entry select:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 3px;
+}
+
+[data-reader-mode-controls] {
+  display: grid;
+  gap: 5px;
+  padding: 5px 7px 0;
+}
+
+[data-reader-mode-controls] > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+[data-reader-mode-controls] > div:first-child {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--surface-soft);
+  border-radius: 10px;
+  padding: 2px;
+}
+
+#lesson5-reader-entry [data-reader-mode-controls] > div:first-child :is(button, select) {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+
+#lesson5-reader-entry [data-reader-mode-controls] > div:first-child button[aria-pressed="true"] {
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgb(15 23 42 / .12);
+}
+
+#lesson5-reader-entry [data-reading-exercise]:valid {
+  text-align: center;
+}
+
+#lesson5-reader-entry [data-reader-smaller] {
+  margin-inline-start: auto;
+}
+
+[data-audio-status] {
+  margin: 4px 7px;
+  color: var(--muted);
+  font-size: .83rem;
+}
+
+[data-audio-status]:empty, .lesson5-reader-status:empty {
+  display: none;
+}
+
+#lesson5-reader-entry .reader-body {
+  box-sizing: content-box;
+  max-width: 39em;
+  margin: 0 auto 24px;
+  padding: 18px 6px 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--lesson5-text-size, 1.15rem);
+  line-height: 1.83;
+}
+
+#lesson5-reader-entry .reader-body:not([hidden]) {
+  display: block;
+}
+
+#lesson5-reader-entry .reader-body rt {
+  color: color-mix(in srgb, var(--ink) 69%, var(--muted));
+  font-size: .56em;
+}
+
+#lesson5-reader-entry :is(.lesson5-content, [data-block-id], [data-sentence-id], [data-reading-position]) {
+  scroll-margin-top: 10rem;
+}
+
+#lesson5-reader-entry .reader-block > p:first-child {
+  text-indent: 1em;
+  overflow-wrap: anywhere;
+}
+
+#lesson5-reader-entry .reader-body .reader-translation {
+  border-inline-start: 2px solid var(--line);
+  margin: .65em 0 0;
+  padding-inline-start: .75em;
+}
+
+#lesson5-reader-entry .paragraph-audio-button {
+  margin: .4em 0 0;
+}
+
+#lesson5-reader-entry .reader-sentence[role="button"] {
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  #lesson5-reader-entry .reader-sentence[role="button"]:hover {
+    background: var(--surface-soft);
+  }
+}
+
+.lesson5-source-features, #lesson5-reader-entry .lesson5-extra-practice {
+  margin-block: 12px;
+  border-block-start: 1px solid var(--line);
+}
+
+.lesson5-source-features > summary {
+  padding-block: 12px;
+  cursor: pointer;
+}
+
+.lesson5-source-features > p {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: .88rem;
+  line-height: 1.7;
+}
+
+#lesson5-reader-entry .lesson-neighbours a {
+  flex: 1 1 0;
+  padding: 10px 12px;
+}
+
+@media (max-width: 780px) {
+  #lesson5-reader-entry .reader-body { padding: 14px 1px 0; }
+  #lesson5-reader-entry .lesson5-player .narration-rate {
+    font-size: 0;
+  }
 }

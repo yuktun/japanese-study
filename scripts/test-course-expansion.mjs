@@ -38,7 +38,7 @@ for (const lesson of catalog) {
   assert.ok(validateReadingPractice(lessonReading, lesson.key), lesson.key);
   assert.ok(lessonReading.paragraphs.every(paragraph => paragraph.tokens?.length), 'the passage has kana annotations');
   if (!year4) continue;
-  assert.equal(reading.online.requiresAccount, true);
+  assert.equal(reading.online.requiresAccount, lesson.key !== 'y4-intermediate-1-l05');
   assert.equal(Object.hasOwn(reading.online, 'url'), false);
   assert.deepEqual(reading.online.pages.map(page => page.page), lesson.lesson === 12 ? [11, 12] : [11]);
   assert.ok(reading.online.pages.every(page => isOnlineReaderPage(`${lesson.key}-p-${page.page}`)));

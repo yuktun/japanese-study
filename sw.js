@@ -1,5 +1,5 @@
 /* Bump CACHE_VERSION and check ESTIMATED_BYTES when releasing app or lesson changes. */
-const CACHE_VERSION='2026-12-11-year4-lesson5-reader';
+const CACHE_VERSION='2026-12-11-year4-lesson5-study';
 const ESTIMATED_BYTES=3360000;
 const LEGACY_CACHE_PREFIX='jp-study-offline-';
 const SCOPED_PACKAGE_PREFIX=`${LEGACY_CACHE_PREFIX}package-`;
@@ -7,6 +7,8 @@ const PACKAGE_PREFIX=`${SCOPED_PACKAGE_PREFIX}${encodeURIComponent(self.registra
 const STATE_CACHE=`jp-study-pack-state-v1-${encodeURIComponent(self.registration.scope)}`;
 const READY_MARKER='__jp_study_offline_ready__';
 const PRIVATE_CACHE='jp-study-private-v1';
+const LESSON5_READER_URL='https://japanese-study-sync-readers.web.app/lesson-05.json';
+const INCLUDE_PUBLIC_READER=self.location.protocol==='https:';
 const CORE_ASSETS=[
   './',
   './index.html',
@@ -95,6 +97,39 @@ async function storeAsset(cache,url,signal){
   return bytes;
 }
 
+async function fetchReaderAsset(signal){
+  signal.throwIfAborted();
+  const controller=new AbortController();
+  const abort=()=>controller.abort(signal.reason);
+  signal.addEventListener('abort',abort,{once:true});
+  const timer=setTimeout(()=>controller.abort(),4000);
+  try{
+    const response=await fetch(new Request(LESSON5_READER_URL,{
+      cache:'reload',mode:'cors',credentials:'omit',redirect:'error',signal:controller.signal
+    }));
+    if(!response.ok||!response.headers.get('Content-Type')?.startsWith('application/json'))throw new Error('Invalid Lesson 5 response.');
+    const body=await response.clone().json();
+    if(body?.version!==1||body.reader?.sourcePageId!=='y4-intermediate-1-l05-p-11'
+        ||!Array.isArray(body.reader.blocks)||!body.reader.blocks.length)throw new Error('Invalid Lesson 5 reader.');
+    return response;
+  }finally{
+    clearTimeout(timer);
+    signal.removeEventListener('abort',abort);
+  }
+}
+
+async function storeReaderAsset(cache,previousCacheName,signal){
+  const response=await fetchReaderAsset(signal).catch(async()=>{
+    signal.throwIfAborted();
+    if(previousCacheName)return caches.match(LESSON5_READER_URL,{cacheName:previousCacheName});
+  });
+  if(!response)return null;
+  const bytes=(await response.clone().arrayBuffer()).byteLength;
+  signal.throwIfAborted();
+  await cache.put(LESSON5_READER_URL,response);
+  return bytes;
+}
+
 async function downloadAssets(urls,controller,store){
   let cursor=0;
   async function run(){
@@ -124,7 +159,8 @@ async function inspectPackage(cacheName){
     const count=[...cachedUrls].filter(packAsset).length;
     if(typeof marker.version!=='string'||count!==marker.assets||(!legacy&&requiredUrls.size!==count)
         ||![...requiredUrls].every(url=>cachedUrls.has(url)))return null;
-    return {version:marker.version,total:count,bytes:marker.bytes??null};
+    const reader=cachedUrls.has(LESSON5_READER_URL);
+    return {version:marker.version,total:count+Number(reader),bytes:marker.bytes??null,reader};
   }catch{return null;}
 }
 
@@ -162,7 +198,7 @@ async function offlineState(){
 async function status(){
   const stored=await offlineState();
   const pack=await inspectPackage(stored.cacheName);
-  return {pack,state:pack?'ready':stored.cacheName?'incomplete':stored.state};
+  return {pack,cacheName:stored.cacheName,state:pack?'ready':stored.cacheName?'incomplete':stored.state};
 }
 
 function statusMessage({pack,state},job,outcome={}){
@@ -173,6 +209,7 @@ function statusMessage({pack,state},job,outcome={}){
     version:pack?.version??null,
     availableVersion:CACHE_VERSION,
     updateAvailable:Boolean(pack&&pack.version!==CACHE_VERSION),
+    readerMissing:Boolean(INCLUDE_PUBLIC_READER&&pack&&!pack.reader),
     estimatedBytes:ESTIMATED_BYTES,
     bytes:pack?.bytes??null,
     total:job?.total??pack?.total??0,
@@ -214,14 +251,13 @@ async function downloadPackage(job){
       const cache=await caches.open(cacheName);
       const bytes=await storeAsset(cache,MANIFEST_URL,signal);
       const manifest=await (await cache.match(MANIFEST_URL)).json();
-      const urls=CORE_URLS;
-      job.total=urls.length;
+      job.total=CORE_URLS.length+Number(INCLUDE_PUBLIC_READER);
       job.completed=1;
       job.bytes=bytes;
       await progress();
-      await downloadAssets(urls.filter(url=>url!==MANIFEST_URL),job.controller,async url=>{
-        const assetBytes=await storeAsset(cache,url,signal);
-        job.bytes+=assetBytes;
+      await downloadAssets(CORE_URLS.filter(url=>url!==MANIFEST_URL),job.controller,async url=>{
+        const bytes=await storeAsset(cache,url,signal);
+        job.bytes+=bytes;
         job.completed++;
         await progress();
       });
@@ -231,7 +267,13 @@ async function downloadPackage(job){
             .some(type=>lesson[type]&&!Object.hasOwn(bundle.groups,lesson[type])))){
         throw new Error('Incomplete offline course data.');
       }
-      await cache.put(MARKER_URL,jsonResponse({version:CACHE_VERSION,core:CORE_URLS,assets:urls.length,bytes:job.bytes}));
+      if(INCLUDE_PUBLIC_READER){
+        const readerBytes=await storeReaderAsset(cache,previous.pack&&previous.cacheName,signal).catch(()=>signal.throwIfAborted());
+        job.bytes+=readerBytes??0;
+        job.completed++;
+        await progress();
+      }
+      await cache.put(MARKER_URL,jsonResponse({version:CACHE_VERSION,core:CORE_URLS,assets:CORE_URLS.length,bytes:job.bytes}));
       if(!await inspectPackage(cacheName))throw new Error('Incomplete offline package.');
       if(self.serviceWorker?.state==='redundant')job.controller.abort();
       signal.throwIfAborted();
@@ -346,7 +388,18 @@ async function fetchPrivate(request){
 
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url);
-  if(event.request.method!=='GET'||url.origin!==self.location.origin)return;
+  if(event.request.method!=='GET')return;
+  if(INCLUDE_PUBLIC_READER&&url.href===LESSON5_READER_URL&&event.request.mode==='cors'){
+    event.respondWith((async()=>{
+      const response=await fetch(event.request).catch(()=>null);
+      if(response?.ok)return response;
+      const {cacheName}=await offlineState();
+      const cached=cacheName&&await caches.match(url.href,{cacheName});
+      return cached??response??Response.error();
+    })());
+    return;
+  }
+  if(url.origin!==self.location.origin)return;
   if(url.pathname.startsWith('/__local/')){
     if(['cross-site','same-site'].includes(event.request.headers.get('Sec-Fetch-Site')))return;
     const referrer=event.request.referrer;

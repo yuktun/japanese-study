@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const landmarks = [...html.matchAll(/<nav\b[^>]*>[\s\S]*?<\/nav>/g)];
-assert.equal(landmarks.length, 1, 'all viewport widths share one navigation landmark');
+const landmarks = [...html.matchAll(/<nav\b[^>]*\bclass="[^"]*\bprimary-nav\b[^"]*"[^>]*>[\s\S]*?<\/nav>/g)];
+assert.equal(landmarks.length, 1, 'all viewport widths share one primary navigation landmark');
 
 const navigation = landmarks[0][0];
 assert.match(navigation, /class="[^"]*\bprimary-nav\b/);

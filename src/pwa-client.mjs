@@ -1,3 +1,5 @@
+import {LESSON5_KEY,parseCourseRoute} from './course-catalog.mjs';
+
 const UPDATE_CHECK_INTERVAL=5*60*1000;
 
 export function initialisePwa(){
@@ -25,7 +27,7 @@ export function initialisePwa(){
   let lastCheck=0;
   let activationRequested=false;
   let reloadStarted=false;
-  let updateShown=false;
+  let updateDismissed=false;
   let manualCheckInProgress=false;
   let pack;
   let actionPending=false;
@@ -45,9 +47,10 @@ export function initialisePwa(){
   function renderOffline(){
     const online=navigator.onLine;
     connection.hidden=online;
-    const {ready,state,downloading,updateAvailable,completed=0,total=0,bytes,estimatedBytes,error,cancelled}=pack||{};
+    const {ready,state,downloading,updateAvailable,readerMissing,completed=0,total=0,bytes,estimatedBytes,error,cancelled}=pack||{};
     const previous=ready?'舊版基本教材仍可離線使用。':'';
     let text=labels[state]||'正在檢查基本教材的離線狀態…';
+    if(readerMissing&&ready)text='基本教材已可離線使用。《地圖》正文尚未下載。';
     if(updateAvailable&&ready)text='有新版基本教材可下載，現有副本仍可離線使用。';
     if(cancelled)text=`已取消下載。${previous}`;
     if(error)text=`${errors[error]||errors.storage}${previous}`;
@@ -62,8 +65,8 @@ export function initialisePwa(){
       progress.max=total;
       progress.value=completed;
     }else progress.removeAttribute('value');
-    download.textContent=updateAvailable?'下載離線更新':state==='incomplete'?'重新下載基本教材':'下載基本教材';
-    download.hidden=Boolean(ready&&!updateAvailable&&!downloading);
+    download.textContent=updateAvailable?'下載離線更新':state==='incomplete'||readerMissing?'重新下載基本教材':'下載基本教材';
+    download.hidden=Boolean(ready&&!updateAvailable&&!readerMissing&&!downloading);
     download.disabled=!worker()||!pack||!online||Boolean(downloading)||actionPending;
     cancel.hidden=!downloading;
     cancel.disabled=actionPending;
@@ -77,15 +80,19 @@ export function initialisePwa(){
     renderOffline();
     target.postMessage({type});
   }
-  const showUpdate=()=>{
-    if(updateShown)return;
-    updateShown=true;
-    update.hidden=false;
-  };
   const setCheckStatus=(text,state='')=>{
     checkStatus.textContent=text;
     checkStatus.dataset.state=state;
     checkStatus.hidden=!text;
+  };
+  const syncUpdatePrompt=()=>{
+    const {key,module}=parseCourseRoute(location.hash);
+    const reading=key===LESSON5_KEY&&module==='reading';
+    const pending=Boolean(registration?.waiting&&navigator.serviceWorker.controller);
+    update.hidden=!pending||reading||updateDismissed;
+    if(manualCheckInProgress)return;
+    if(pending&&reading)setCheckStatus('發現新版本，可在這裡更新。','available');
+    else if(checkStatus.dataset.state==='available')setCheckStatus('');
   };
   const requestOfflineStatus=()=>worker()?.postMessage({type:'GET_OFFLINE_STATUS'});
   const reloadForUpdate=()=>{
@@ -122,7 +129,7 @@ export function initialisePwa(){
         if(manualCheckInProgress){
           setCheckStatus('正在套用新版本…');
           activateWaitingWorker();
-        }else showUpdate();
+        }else syncUpdatePrompt();
       }
       if(worker.state==='redundant'&&manualCheckInProgress)finishManualCheck('更新檢查未完成');
     });
@@ -142,10 +149,12 @@ export function initialisePwa(){
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     reloadForUpdate();
     requestOfflineStatus();
+    syncUpdatePrompt();
   });
   window.addEventListener('online',()=>{renderOffline();checkForUpdate();requestOfflineStatus();});
   window.addEventListener('offline',()=>{renderOffline();requestOfflineStatus();});
   window.addEventListener('jp-study-tools-opened',requestOfflineStatus);
+  window.addEventListener('hashchange',syncUpdatePrompt);
   download.addEventListener('click',()=>sendOfflineAction('DOWNLOAD_OFFLINE'));
   cancel.addEventListener('click',()=>sendOfflineAction('CANCEL_OFFLINE'));
   remove.addEventListener('click',()=>sendOfflineAction('REMOVE_OFFLINE'));
@@ -155,7 +164,10 @@ export function initialisePwa(){
     updateNow.disabled=true;
     activateWaitingWorker();
   });
-  updateLater.addEventListener('click',()=>{update.hidden=true;});
+  updateLater.addEventListener('click',()=>{
+    updateDismissed=true;
+    syncUpdatePrompt();
+  });
   checkButton.addEventListener('click',async()=>{
     if(!registration||manualCheckInProgress)return;
     if(!navigator.onLine){setCheckStatus('目前離線，無法檢查更新','error');return;}
@@ -184,7 +196,7 @@ export function initialisePwa(){
     try{sessionStorage.removeItem('jp-study-update-reload');}catch{}
     watchInstalling(reg.installing);
     reg.addEventListener('updatefound',()=>watchInstalling(reg.installing));
-    if(reg.waiting&&navigator.serviceWorker.controller)showUpdate();
+    syncUpdatePrompt();
     navigator.serviceWorker.ready.then(requestOfflineStatus);
     checkForUpdate();
   }).catch(()=>{

@@ -5,6 +5,7 @@ export const MODULES = {
 };
 const BOOK_KEYS = { '初級 I': 'beginner-1', '初級 II': 'beginner-2', '中級 I': 'intermediate-1' };
 const YEAR4_PUBLIC_SOURCE = 'https://ttrw.jp';
+export const LESSON5_KEY = 'y4-intermediate-1-l05';
 const YEAR4_ONLINE = new Map([
   [5, {
     printedPage: 68, track: '202406121718176293',
@@ -28,6 +29,8 @@ const YEAR4_ONLINE = new Map([
   [11, { printedPage: 152, track: '202406121718178584' }],
   [12, { printedPage: 166, track: '202406121718178942' }]
 ]);
+
+export const lesson5Recording = YEAR4_ONLINE.get(5);
 
 export function lessonKey(lesson) {
   return `y${lesson.schoolYear}-${BOOK_KEYS[lesson.book]}-l${String(lesson.lesson).padStart(2, '0')}`;
@@ -70,7 +73,7 @@ function onlineMaterials(lesson) {
   const pages = [{ page: 11, printedPage: source.printedPage }];
   if (lesson.lesson === 12) pages.push({ page: 12, printedPage: source.printedPage + 1 });
   return {
-    reading: { pages, requiresAccount: true },
+    reading: { pages, requiresAccount: lesson.lesson !== 5 },
     listening: { url: `${YEAR4_PUBLIC_SOURCE}/static/sound/sound${source.track}.mp3`, paragraphAudio: source.paragraphAudio }
   };
 }

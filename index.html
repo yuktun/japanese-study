@@ -10,8 +10,25 @@
   <meta name="apple-mobile-web-app-title" content="日語溫習">
   <title>日本語 Review Room</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="modulepreload" href="./assets/app.bundle.js?v=year4-lesson5-reader">
-  <link rel="preload" href="./data/course-boot.json?v=fast-study-1" as="fetch" crossorigin="anonymous">
+  <link rel="modulepreload" href="./assets/app.bundle.js?v=year4-lesson5-study">
+  <script>
+    (() => {
+      const reader = /^#\/lesson\/y4-intermediate-1-l05\/reading(\?|$)/.test(location.hash);
+      const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+      if (reader && !local) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 12000);
+        window.lesson5ReaderRequest = fetch('https://japanese-study-sync-readers.web.app/lesson-05.json', {
+          cache: 'no-cache', mode: 'cors', credentials: 'omit', signal: controller.signal
+        }).then(response => response.ok ? response.json() : null).catch(() => null).finally(() => clearTimeout(timeout));
+      }
+      if (!reader) {
+        const boot = document.createElement('link');
+        Object.assign(boot, {rel: 'preload', href: './data/course-boot.json?v=fast-study-1', as: 'fetch', crossOrigin: 'anonymous'});
+        document.head.append(boot);
+      }
+    })();
+  </script>
   <link rel="apple-touch-icon" href="./assets/japanese-study-icon.png">
   <link rel="icon" type="image/png" sizes="1254x1254" href="./assets/japanese-study-icon.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23e11d48'/%3E%3Ccircle cx='47' cy='17' r='8' fill='%23fff1f4'/%3E%3Ctext x='13' y='47' font-size='37' fill='white'%3E日%3C/text%3E%3C/svg%3E">
@@ -21,23 +38,25 @@
     html[data-lesson5-first-paint] body{margin:0;background:#f6f7f9;color:#172235;font-family:system-ui,sans-serif}
     html[data-lesson5-first-paint][data-theme="dark"] body{background:#030712;color:#f1f5f9;color-scheme:dark}
     html[data-lesson5-first-paint] :is(.sidebar,.topbar,.view:not(#lesson-view),#lesson-route-heading,#lesson-route-content){display:none}
-    html[data-lesson5-first-paint] #lesson-view{max-width:720px;margin:auto;padding:max(24px,env(safe-area-inset-top)) 18px}
-    html[data-lesson5-first-paint] #lesson5-audio-entry:not([hidden]) [data-audio-intro]{display:block!important}
-    html[data-lesson5-first-paint] #lesson5-audio-entry audio{display:block;width:100%}
+    html[data-lesson5-first-paint] #lesson-view{max-width:740px;margin:auto;padding:max(12px,env(safe-area-inset-top)) 16px}
+    html[data-lesson5-first-paint] #lesson5-reader-entry [data-lesson5-tabs]{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;margin-block:12px}
+    html[data-lesson5-first-paint] #lesson5-reader-entry h1{text-align:center;font:2.2rem serif}
+    html[data-lesson5-first-paint] #lesson5-reader-entry [data-reader-mode-controls]{display:grid;gap:5px}
+    html[data-lesson5-first-paint] #lesson5-audio-entry audio{width:100%;min-width:0}
     html[data-lesson5-first-paint] #lesson5-audio-entry a{color:inherit}
+    #lesson5-reader-entry[data-view="listening"] [data-reader-only]{display:none}
   </style>
-  <link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-reader" id="app-stylesheet" media="print"
+  <link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-study" id="app-stylesheet" media="print"
     onload="this.media='all';delete document.documentElement.dataset.lesson5FirstPaint">
   <script>
     (() => {
       const sheet = document.getElementById('app-stylesheet');
-      const privatePreview = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
       const firstPlayer = /^#\/lesson\/y4-intermediate-1-l05\/(reading|listening)(\?|$)/.test(location.hash);
-      if (firstPlayer && !privatePreview && sheet.media === 'print') document.documentElement.dataset.lesson5FirstPaint = 'true';
+      if (firstPlayer && sheet.media === 'print') document.documentElement.dataset.lesson5FirstPaint = 'true';
       else sheet.media = 'all';
     })();
   </script>
-  <noscript><link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-reader"></noscript>
+  <noscript><link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-study"></noscript>
 </head>
 <body>
   <div class="app-shell">
@@ -76,48 +95,104 @@
       <section id="courses-view" class="view course-view active" aria-label="課程目錄"><p role="status">載入課程目錄…</p></section>
       <section id="lesson-view" class="view course-view" aria-label="課堂學習">
         <div id="lesson-route-heading"></div>
-        <section id="lesson5-audio-entry" class="original-section online-narration" aria-label="課本原聲"
-          data-recording="https://ttrw.jp/static/sound/sound202406121718176293.mp3" hidden>
-          <div data-audio-intro>
-            <a class="back-link" href="#/courses?year=4">← 第 4 學年</a>
-            <h1 lang="ja"><ruby>地図<rt>ちず</rt></ruby></h1>
-            <p data-audio-loading role="status">正在載入課程內容…</p>
+        <section id="lesson5-reader-entry" hidden>
+          <header data-reader-only>
+            <div class="lesson5-navigation">
+              <a class="lesson5-course-link" href="#/courses?year=4&lesson=y4-intermediate-1-l05">← 第4學年 中級 I · 第5課</a>
+              <button type="button" data-lesson5-tools aria-haspopup="dialog" aria-controls="tools-dialog">工具</button>
+            </div>
+            <nav data-lesson5-tabs aria-label="本課學習活動">
+              <a href="#/lesson/y4-intermediate-1-l05/vocabulary">生字</a>
+              <a href="#/lesson/y4-intermediate-1-l05/grammar">文法</a>
+              <a href="#/lesson/y4-intermediate-1-l05/reading" aria-current="page">閱讀</a>
+              <a href="#/lesson/y4-intermediate-1-l05/listening">聽力</a>
+              <a href="#/lesson/y4-intermediate-1-l05/exercises">練習</a>
+            </nav>
+            <h1 class="official-reader-title" lang="ja" tabindex="-1"><ruby>地図<rt>ちず</rt></ruby></h1>
+          </header>
+          <div data-lesson5-controls>
+            <div id="lesson5-audio-entry" data-recording="https://ttrw.jp/static/sound/sound202406121718176293.mp3">
+              <div class="lesson5-player">
+                <template data-audio-template><audio controls preload="metadata" aria-label="課本原聲">此瀏覽器未支援音訊播放。</audio></template>
+              </div>
+              <p data-audio-status role="status"></p>
+            </div>
+            <div data-reader-only data-reader-mode-controls>
+              <div role="group" aria-label="課文和練習">
+                <button type="button" data-reader-mode="original" aria-pressed="true" disabled>原文</button>
+                <button type="button" data-reader-mode="translation" aria-pressed="false" disabled>繁中翻譯</button>
+                <select data-reading-exercise aria-label="選擇課文練習" disabled>
+                  <option value="">練習</option>
+                  <option value="questions">閱讀問題</option>
+                  <option value="evidence">原文找答案</option>
+                  <option value="vocabulary">單字練習</option>
+                  <option value="exam">模擬考試</option>
+                  <option value="wrong">錯題重溫</option>
+                </select>
+              </div>
+              <div role="group" aria-label="閱讀顯示">
+                <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
+                <button type="button" data-reader-sentences aria-pressed="false" disabled>逐句跟讀</button>
+                <button type="button" data-reader-smaller aria-label="縮小正文字體" disabled>A−</button>
+                <button type="button" data-reader-larger aria-label="放大正文字體" disabled>A＋</button>
+              </div>
+            </div>
           </div>
-          <p class="content-origin">課本原聲 · 天天日文 · 需連線</p>
-          <template data-audio-template><audio controls preload="metadata">此瀏覽器未支援音訊播放。</audio></template>
-          <p class="course-note" data-audio-status role="status"></p>
+          <div data-reader-only class="lesson5-content">
+            <p class="lesson5-reader-status" data-audio-loading role="status">正在載入課文…</p>
+            <button type="button" data-reader-retry hidden>重新載入課文</button>
+            <article class="reader-body" lang="ja" aria-label="地図" hidden></article>
+            <div data-lesson5-practice hidden></div>
+            <details class="lesson5-extra-practice">
+              <summary>原創延伸閱讀</summary>
+              <div data-lesson5-extension></div>
+            </details>
+            <details class="lesson5-source-features">
+              <summary>資料來源</summary>
+              <p>大家的日本語 中級 I，第 5 課，印刷第 68 頁。課本原聲由天天日文提供。</p>
+            </details>
+            <nav class="lesson-neighbours" aria-label="按教材次序轉課">
+              <a href="#/lesson/y3-intermediate-1-l04/reading">← 上一課<small>第 3 學年 · 中級 I · 第 4 課</small></a>
+              <a href="#/lesson/y4-intermediate-1-l06/reading">下一課 →<small>第 4 學年 · 中級 I · 第 6 課</small></a>
+            </nav>
+          </div>
         </section>
         <div id="lesson-route-content"></div>
       </section>
       <script>
         (() => {
-          if (['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;
-          const entry = document.getElementById('lesson5-audio-entry');
+          const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+          const reader = document.getElementById('lesson5-reader-entry');
+          const entry = reader.querySelector('#lesson5-audio-entry');
           const template = entry.querySelector('[data-audio-template]');
           const status = entry.querySelector('[data-audio-status]');
           const lesson = document.getElementById('lesson-view');
           const courses = document.getElementById('courses-view');
-          function prepareRecording() {
+          function prepareRecording(event) {
             if (entry.querySelector('audio')) return;
             template.before(template.content.cloneNode(true));
             const audio = entry.querySelector('audio');
             audio.addEventListener('error', () => { status.textContent = '暫時播唔到原聲，請檢查連線後重試。'; });
             audio.addEventListener('playing', () => { status.textContent = ''; });
             status.textContent = '';
-            audio.src = entry.dataset.recording;
+            audio.preload = event?.detail?.preload || 'metadata';
+            audio.src = event?.detail?.source || entry.dataset.recording;
           }
           function revealFirstPlayer() {
-            if (entry.dataset.managed) return;
-            const matches = /^#\/lesson\/y4-intermediate-1-l05\/(reading|listening)(\?|$)/.test(location.hash);
-            if (!matches && entry.hidden) return;
-            entry.hidden = !matches;
+            if (reader.dataset.managed) return;
+            const matches = /^#\/lesson\/y4-intermediate-1-l05\/(reading|listening)(\?|$)/.exec(location.hash);
+            if (!matches && reader.hidden) return;
+            reader.hidden = !matches;
             lesson.classList.toggle('active', matches);
             courses.classList.toggle('active', !matches);
-            if (matches) prepareRecording();
+            if (matches) {
+              reader.dataset.view = matches[1];
+              if (!local) prepareRecording();
+            }
             else {
-              const audio = entry.querySelector('audio');
-              audio?.pause();
-              audio?.remove();
+              delete reader.dataset.view;
+              delete document.documentElement.dataset.lesson5FirstPaint;
+              entry.querySelector('audio')?.pause();
             }
           }
           entry.addEventListener('prepare-recording', prepareRecording);
@@ -372,12 +447,12 @@
         document.querySelector('#courses-view [role="status"]').textContent = '正在載入新版 App…';
         await activateCompatibleWorker();
       }
-      await import('./assets/app.bundle.js?v=year4-lesson5-reader');
+      await import('./assets/app.bundle.js?v=year4-lesson5-study');
     } catch (error) {
       console.error(error);
       const status = document.querySelector('#courses-view [role="status"]');
       if (status) status.textContent = 'App 暫未能載入，請連線後重新整理。';
-      const lessonStatus = document.querySelector('#lesson5-audio-entry [data-audio-loading]');
+      const lessonStatus = document.querySelector('#lesson5-reader-entry [data-audio-loading]');
       if (lessonStatus) lessonStatus.textContent = '課程內容暫未能載入，請連線後重新整理。';
     }
   </script>
