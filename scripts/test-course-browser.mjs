@@ -499,7 +499,8 @@ try {
     const tracks = available.filter(entry => entry.listening?.audioId).length;
     assert.equal(await directoryStatusCount('reading', 'verified'), checked);
     assert.equal(await directoryStatusCount('reading', 'unverified'), pdfs - checked);
-    assert.equal(await directoryStatusCount('listening', 'practice'), studyManifest.lessons.length - tracks);
+    const onlineOnly = privateLessons[year4FirstIntermediate]?.listening?.audioId ? 0 : 1;
+    assert.equal(await directoryStatusCount('listening', 'practice'), studyManifest.lessons.length - tracks - onlineOnly);
 
     const year4Readers = Object.entries(privateLessons)
       .filter(([key, entry]) => key.startsWith('y4-') && entry.reading?.pages.length);
@@ -650,7 +651,48 @@ try {
     assert.equal(await directoryStatusCount('reading', 'practice'), 62);
   } else {
     assert.equal(await directoryStatusCount('reading', 'practice'), 62);
-    assert.equal(await directoryStatusCount('listening', 'practice'), 62);
+    assert.equal(await directoryStatusCount('listening', 'practice'), 61);
+    const publicContext = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const bundleGate = Promise.withResolvers();
+    const publicOrigin = 'https://japanese-study.test';
+    try {
+      await publicContext.route('**/*', async request => {
+        const url = new URL(request.request().url());
+        if (url.origin !== publicOrigin) return request.abort();
+        if (url.pathname === '/assets/app.bundle.js' || url.pathname === '/data/course-boot.json') {
+          await bundleGate.promise;
+        }
+        const response = await fetch(base + url.pathname + url.search);
+        await request.fulfill({ status: response.status, contentType: response.headers.get('Content-Type') ?? undefined,
+          body: Buffer.from(await response.arrayBuffer()) });
+      });
+      const initial = await publicContext.newPage();
+      const deepLink = `${publicOrigin}/#/lesson/${year4FirstIntermediate}/reading`;
+      await initial.goto(deepLink, { waitUntil: 'commit' });
+      const earlyAudio = initial.locator('#lesson5-audio-entry audio');
+      await earlyAudio.waitFor({ timeout: 8000 });
+      assert.match(await earlyAudio.getAttribute('src'), /sound202406121718176293\.mp3$/);
+      assert.equal(await initial.locator('.reading-practice').count(), 0);
+      const firstPlayer = await earlyAudio.elementHandle();
+      bundleGate.resolve();
+      await initial.locator('.reading-practice').waitFor({ timeout: 12000 });
+      assert.equal(await firstPlayer.evaluate(audio => audio === document.querySelector('#lesson5-audio-entry audio')), true);
+      assert.equal(await initial.locator('#lesson-view audio[controls]').count(), 1);
+      assert.equal(await initial.locator('#lesson-view [data-practice-action="play"]').count(), 0);
+      await initial.locator('a[href="#/lesson/y4-intermediate-1-l06/reading"]').click();
+      await initial.locator('.reading-practice [data-practice-action="play"]').waitFor({ timeout: 12000 });
+      assert.equal(await earlyAudio.count(), 0);
+    } finally {
+      bundleGate.resolve();
+      await publicContext.close();
+    }
+    await route(`/lesson/${year4FirstIntermediate}/reading`);
+    await lesson.locator('.reading-practice').waitFor();
+    assert.equal(await lesson.locator('[data-practice-action="play"]').count(), 0);
+    assert.match(await lesson.locator('.online-narration audio').getAttribute('src'), /sound202406121718176293\.mp3$/);
+    await route(`/lesson/${year4FirstIntermediate}/listening`);
+    await lesson.locator('.online-narration audio').waitFor();
+    assert.equal(await lesson.locator('.reading-practice').count(), 0);
     const year4Last = '/lesson/y4-intermediate-1-l12';
     await route(`${year4Last}/reading`);
     const source = lesson.locator('.reading-practice');

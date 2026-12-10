@@ -6,7 +6,14 @@ export const MODULES = {
 const BOOK_KEYS = { '初級 I': 'beginner-1', '初級 II': 'beginner-2', '中級 I': 'intermediate-1' };
 const YEAR4_PUBLIC_SOURCE = 'https://ttrw.jp';
 const YEAR4_ONLINE = new Map([
-  [5, { printedPage: 68, track: '202406121718176293' }],
+  [5, {
+    printedPage: 68, track: '202406121718176293',
+    paragraphAudio: {
+      // Fingerprint of the checked paragraph text, including its paragraph breaks.
+      textHash: '5538705db85b86b67202a3547ec404dbef87413c6e7dc52c324afe6842e41aff',
+      ranges: [[6.46, 50.98], [52.8, 69.22], [70.2, 99.46]]
+    }
+  }],
   [6, { printedPage: 82, track: '202406121718176737' }],
   [7, { printedPage: 96, track: '202406121718177082' }],
   [8, { printedPage: 110, track: '202406121718177430' }],
@@ -58,7 +65,7 @@ function onlineMaterials(lesson) {
   if (lesson.lesson === 12) pages.push({ page: 12, printedPage: source.printedPage + 1 });
   return {
     reading: { pages, requiresAccount: true },
-    listening: { url: `${YEAR4_PUBLIC_SOURCE}/static/sound/sound${source.track}.mp3` }
+    listening: { url: `${YEAR4_PUBLIC_SOURCE}/static/sound/sound${source.track}.mp3`, paragraphAudio: source.paragraphAudio }
   };
 }
 
@@ -83,7 +90,8 @@ export function buildCatalog(manifest, items, privateLessons = {}) {
       const available = count > 0 || Boolean(source?.assetId || source?.audioId);
       const review = available && source?.review === 'verified' ? 'verified' : available ? 'unverified' : 'missing';
       const evidence = source?.evidence || (isSchoolData && available ? '沿用學校 PDF 的遷移資料。' : '');
-      const practice = Boolean(lesson.reading && (type === 'reading' || type === 'listening'));
+      const practice = Boolean(lesson.reading && (type === 'reading'
+        || (type === 'listening' && !online.listening?.paragraphAudio)));
       return [type, { ...source, count, available: available || Boolean(online[type]) || practice,
         review, evidence, online: online[type], practice }];
     }));

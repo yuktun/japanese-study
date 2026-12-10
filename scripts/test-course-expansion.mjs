@@ -32,7 +32,7 @@ for (const lesson of catalog) {
   const { reading, listening } = lesson.modules;
   const year4 = lesson.schoolYear === 4;
   assert.equal(statusLabel(reading), '原創練習');
-  assert.equal(statusLabel(listening), '原創練習');
+  assert.equal(statusLabel(listening), lesson.key === 'y4-intermediate-1-l05' ? '線上可用' : '原創練習');
   assert.equal(lesson.reading, `./data/reading/${lesson.key}.json`);
   const lessonReading = await json(`../${lesson.reading.slice(2)}`);
   assert.ok(validateReadingPractice(lessonReading, lesson.key), lesson.key);
@@ -52,7 +52,11 @@ const combined = buildCatalog(manifest, records, {
 });
 const fifth = combined.find(lesson => lesson.key === 'y4-intermediate-1-l05').modules;
 const sixth = combined.find(lesson => lesson.key === 'y4-intermediate-1-l06').modules;
-assert.deepEqual([moduleStatus(fifth.reading), moduleStatus(fifth.listening)], ['verified', 'practice']);
+assert.deepEqual([moduleStatus(fifth.reading), moduleStatus(fifth.listening)], ['verified', 'online']);
+assert.equal(fifth.listening.online.paragraphAudio.ranges.length, 3);
+assert.equal(sixth.listening.online.paragraphAudio, undefined);
+const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+assert.equal(index.match(/data-recording="([^"]+)"/)?.[1], fifth.listening.online.url);
 assert.deepEqual([moduleStatus(sixth.reading), moduleStatus(sixth.listening)], ['practice', 'unverified']);
 assert.deepEqual(parseCourseRoute(''), { view: 'courses' });
 assert.deepEqual(parseCourseRoute(courseUrl(3, 'y3-intermediate-1-l01')), {

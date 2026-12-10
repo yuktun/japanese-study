@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="日語溫習">
   <title>日本語 Review Room</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="modulepreload" href="./assets/app.bundle.js?v=fast-study-2">
+  <link rel="modulepreload" href="./assets/app.bundle.js?v=year4-lesson5-mp3">
   <link rel="preload" href="./data/course-boot.json?v=fast-study-1" as="fetch" crossorigin="anonymous">
   <link rel="apple-touch-icon" href="./assets/japanese-study-icon.png">
   <link rel="icon" type="image/png" sizes="1254x1254" href="./assets/japanese-study-icon.png">
@@ -54,7 +54,58 @@
       </header>
 
       <section id="courses-view" class="view course-view active" aria-label="課程目錄"><p role="status">載入課程目錄…</p></section>
-      <section id="lesson-view" class="view course-view" aria-label="課堂學習"></section>
+      <section id="lesson-view" class="view course-view" aria-label="課堂學習">
+        <div id="lesson-route-heading"></div>
+        <section id="lesson5-audio-entry" class="original-section online-narration" aria-label="課本原聲"
+          data-recording="https://ttrw.jp/static/sound/sound202406121718176293.mp3" hidden>
+          <div data-audio-intro>
+            <a class="back-link" href="#/courses?year=4">← 第 4 學年</a>
+            <h1 lang="ja"><ruby>地図<rt>ちず</rt></ruby></h1>
+            <p data-audio-loading role="status">正在載入課程內容…</p>
+          </div>
+          <p class="content-origin">課本原聲 · 天天日文 · 需連線</p>
+          <template data-audio-template><audio controls preload="metadata">此瀏覽器未支援音訊播放。</audio></template>
+          <p class="course-note" data-audio-status role="status"></p>
+        </section>
+        <div id="lesson-route-content"></div>
+      </section>
+      <script>
+        (() => {
+          if (['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;
+          const entry = document.getElementById('lesson5-audio-entry');
+          const template = entry.querySelector('[data-audio-template]');
+          const status = entry.querySelector('[data-audio-status]');
+          const lesson = document.getElementById('lesson-view');
+          const courses = document.getElementById('courses-view');
+          function prepareRecording() {
+            if (entry.querySelector('audio')) return;
+            template.before(template.content.cloneNode(true));
+            const audio = entry.querySelector('audio');
+            audio.addEventListener('error', () => { status.textContent = '暫時播唔到原聲，請檢查連線後重試。'; });
+            audio.addEventListener('playing', () => { status.textContent = ''; });
+            status.textContent = '';
+            audio.src = entry.dataset.recording;
+          }
+          function revealFirstPlayer() {
+            if (entry.dataset.managed) return;
+            const matches = /^#\/lesson\/y4-intermediate-1-l05\/(reading|listening)(\?|$)/.test(location.hash);
+            if (!matches && entry.hidden) return;
+            entry.hidden = !matches;
+            lesson.classList.toggle('active', matches);
+            courses.classList.toggle('active', !matches);
+            if (matches) prepareRecording();
+            else {
+              const audio = entry.querySelector('audio');
+              audio?.pause();
+              audio?.remove();
+            }
+          }
+          entry.addEventListener('prepare-recording', prepareRecording);
+          window.addEventListener('hashchange', revealFirstPlayer);
+          window.addEventListener('pagehide', () => entry.querySelector('audio')?.pause());
+          revealFirstPlayer();
+        })();
+      </script>
       <section id="remedial-view" class="view course-view" aria-label="五題補弱"></section>
       <section id="review-view" class="view" aria-labelledby="review-title">
         <div class="review-heading">
@@ -301,11 +352,13 @@
         document.querySelector('#courses-view [role="status"]').textContent = '正在載入新版 App…';
         await activateCompatibleWorker();
       }
-      await import('./assets/app.bundle.js?v=fast-study-2');
+      await import('./assets/app.bundle.js?v=year4-lesson5-mp3');
     } catch (error) {
       console.error(error);
       const status = document.querySelector('#courses-view [role="status"]');
       if (status) status.textContent = 'App 暫未能載入，請連線後重新整理。';
+      const lessonStatus = document.querySelector('#lesson5-audio-entry [data-audio-loading]');
+      if (lessonStatus) lessonStatus.textContent = '課程內容暫未能載入，請連線後重新整理。';
     }
   </script>
 </body>

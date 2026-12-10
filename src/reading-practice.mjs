@@ -267,7 +267,7 @@ export function renderReadingPractice(root, data, options = {}) {
   function passage() {
     return `<section class="rp-panel">
       <h4 tabindex="-1">${modes[mode]}</h4>
-      ${mode === 'translation' ? paragraphs({ translation: true }) : `${official ? '' : playback()}
+      ${mode === 'translation' ? paragraphs({ translation: true }) : `${official || options.hideSpeech ? '' : playback()}
         ${showTranscript ? paragraphs({ withPlayback: true }) : '<p class="rp-muted">選擇一段聆聽，可以隨時顯示原文核對。</p>'}`}
     </section>`;
   }

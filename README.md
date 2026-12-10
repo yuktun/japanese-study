@@ -12,9 +12,9 @@ The directory shows four year cards and opens one year at a time. Use **跨年�
 
 Practice stores its sessions and wrong answers in the current browser. It uses eligible wrong flashcards to help choose questions. Answering a practice question correctly clears that mistake from the practice queue and keeps the flashcard record and bookmark intact.
 
-All 62 lessons have a guest-accessible **App 原創閱讀** with three original paragraphs, Traditional Chinese translations, hiragana that can be hidden, three comprehension questions, evidence finding, vocabulary cards, a resumable exam, and mistake review. The Listening tab also offers clearly labelled device-synthesized practice with an optional transcript. Reading and listening practice histories are separate from the existing five-question remedial practice and are saved by lesson and account on the device.
+All 62 lessons have a guest-accessible **App 原創閱讀** with three original paragraphs, Traditional Chinese translations, hiragana that can be hidden, three comprehension questions, evidence finding, vocabulary cards, a resumable exam, and mistake review. The Listening tab offers clearly labelled device-synthesized practice with an optional transcript in 61 lessons. Year 4 lesson 5 **地図** uses the textbook recording. It offers full playback to all visitors and paragraph playback alongside the verified textbook text. Reading and listening practice histories are separate from the existing five-question remedial practice and are saved by lesson and account on the device.
 
-The Year 4 website also retains the existing account-only textbook reader and online full-passage recordings from 天天日文. The standard offline package includes the public original passages, translations and questions alongside the directory, vocabulary, grammar and practice. The Windows preview can also load the private sources listed below.
+The Year 4 website retains the account-only textbook reader and online full-passage recordings from 天天日文. A direct link to Lesson 5 opens its native recording player while the rest of the course loads. The standard offline package includes the public original passages, translations and questions alongside the directory, vocabulary, grammar and practice. The Windows preview can also load the private sources listed below.
 
 ### Local preview
 
