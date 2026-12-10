@@ -47,7 +47,8 @@ export function parseCourseRoute(hash) {
   }
   const match = /^\/lesson\/(y[1-4]-(?:beginner-[12]|intermediate-1)-l\d{2})\/(vocabulary|grammar|reading|listening|exercises)$/.exec(path);
   if (!match) return { view: 'missing' };
-  return { view: 'lesson', key: match[1], module: match[2], itemId: parameters.get('item') };
+  const mode = parameters.get('mode');
+  return { view: 'lesson', key: match[1], module: match[2], itemId: parameters.get('item'), ...(mode ? { mode } : {}) };
 }
 
 function onlineMaterials(lesson) {
@@ -82,15 +83,19 @@ export function buildCatalog(manifest, items, privateLessons = {}) {
       const available = count > 0 || Boolean(source?.assetId || source?.audioId);
       const review = available && source?.review === 'verified' ? 'verified' : available ? 'unverified' : 'missing';
       const evidence = source?.evidence || (isSchoolData && available ? '沿用學校 PDF 的遷移資料。' : '');
-      return [type, { ...source, count, available: available || Boolean(online[type]), review, evidence, online: online[type] }];
+      const practice = Boolean(lesson.reading && (type === 'reading' || type === 'listening'));
+      return [type, { ...source, count, available: available || Boolean(online[type]) || practice,
+        review, evidence, online: online[type], practice }];
     }));
     return { ...lesson, key, modules, local };
   });
 }
 
-export const moduleStatus = module => module.review === 'missing' && module.online ? 'online' : module.review;
+export const moduleStatus = module => module.review === 'missing' && module.practice ? 'practice'
+  : module.review === 'missing' && module.online ? 'online' : module.review;
 export const statusLabel = module => ({
-  verified: '已核對', unverified: '未核對', online: module.online?.requiresAccount ? '登入閱讀' : '線上可用', missing: '未有資料'
+  verified: '已核對', unverified: '未核對', practice: '原創練習',
+  online: module.online?.requiresAccount ? '登入閱讀' : '線上可用', missing: '未有資料'
 }[moduleStatus(module)]);
 
 export function isOnlineReaderPage(id) {

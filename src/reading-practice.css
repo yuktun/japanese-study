@@ -1,0 +1,359 @@
+.reading-practice {
+  --rp-on-accent: #fff;
+  box-sizing: border-box;
+  container-type: inline-size;
+  margin-block: 16px 22px;
+  min-width: 0;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .reading-practice {
+  --rp-on-accent: #020617;
+}
+
+.reading-practice .rp-header {
+  padding: clamp(18px, 4vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 0 0;
+  background: var(--paper);
+}
+
+.reading-practice .rp-header h3 {
+  margin: 8px 0 4px;
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.reading-practice .rp-header h3[lang="ja"] {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+}
+
+.reading-practice .rp-origin,
+.reading-practice .rp-guide {
+  margin: 0;
+}
+
+.reading-practice .rp-origin {
+  font-size: .82rem;
+  font-weight: 750;
+  color: var(--purple-strong);
+}
+
+.reading-practice .rp-guide,
+.reading-practice .rp-muted,
+.reading-practice .rp-speech-status {
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.reading-practice .rp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 9px clamp(12px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 18px 18px;
+  background: var(--surface-soft);
+}
+
+.reading-practice .rp-modes,
+.reading-practice .rp-actions,
+.reading-practice .rp-playback {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.reading-practice .rp-modes button {
+  padding: 7px 12px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 700;
+}
+
+.reading-practice .rp-modes button:hover,
+.reading-practice .rp-modes [aria-pressed="true"] {
+  border-color: var(--purple-strong);
+  background: var(--purple-soft);
+  color: var(--purple-strong);
+}
+
+.reading-practice .rp-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: .9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reading-practice input {
+  accent-color: var(--purple-strong);
+}
+
+.reading-practice input:focus-visible,
+.reading-practice select:focus-visible,
+.reading-practice summary:focus-visible {
+  outline: 2px solid var(--purple-strong);
+  outline-offset: 3px;
+}
+
+.reading-practice[data-furigana="hide"] rt {
+  display: none;
+}
+
+.reading-practice rt {
+  font-size: .55em;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.reading-practice .rp-workspace {
+  margin-top: 14px;
+}
+
+.reading-practice .rp-panel {
+  min-width: 0;
+  padding: clamp(16px, 3.5vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.reading-practice .rp-panel h4,
+.reading-practice .rp-panel h5 {
+  margin: 0 0 10px;
+  font-size: 1.15rem;
+}
+
+.reading-practice .rp-panel :is(h4, h5):focus {
+  outline: none;
+}
+
+.reading-practice .rp-panel p {
+  margin-block: 6px 12px;
+}
+
+.reading-practice .rp-playback label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: .9rem;
+}
+
+.reading-practice .rp-playback select {
+  min-height: 44px;
+  padding-inline: 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.reading-practice button.rp-primary {
+  border-color: var(--purple-strong);
+  background: var(--purple-strong);
+  color: var(--rp-on-accent);
+  font-weight: 750;
+}
+
+.reading-practice button.rp-primary:not(:disabled):hover {
+  filter: brightness(.94);
+}
+
+.reading-practice .rp-paragraphs {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reading-practice .rp-paragraphs li {
+  display: grid;
+  position: relative;
+  gap: 5px 14px;
+  align-items: baseline;
+  grid-template-columns: max-content minmax(0, 1fr);
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+}
+
+.reading-practice .rp-paragraphs [data-selected] {
+  background: var(--purple-soft);
+}
+
+.reading-practice .rp-paragraph-label {
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.reading-practice .rp-paragraphs p,
+.reading-practice .rp-evidence p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+
+.reading-practice .rp-paragraphs [lang="ja"],
+.reading-practice .rp-evidence [lang="ja"] {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: clamp(1.1rem, 2.45vw, 1.35rem);
+  line-height: 2.15;
+}
+
+.reading-practice .rp-assessment {
+  display: grid;
+  align-items: start;
+  gap: 14px;
+}
+
+.reading-practice :is(.rp-source, .rp-results) summary {
+  padding: 8px 0;
+  min-height: 28px;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reading-practice .rp-question fieldset {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.reading-practice .rp-question legend {
+  margin-bottom: 9px;
+  padding: 0;
+  font-size: 1.12rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.reading-practice .rp-choice {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.reading-practice .rp-choice input {
+  flex: none;
+}
+
+.reading-practice .rp-choice:has(:checked) {
+  border-color: var(--purple-strong);
+  background: var(--purple-soft);
+}
+
+.reading-practice .rp-choice[data-correct] {
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--green) 12%, var(--paper));
+}
+
+.reading-practice fieldset:disabled .rp-choice {
+  cursor: default;
+}
+
+.reading-practice .rp-feedback {
+  padding: 15px;
+  border-inline-start: 3px solid var(--green);
+  border-radius: 8px;
+  background: var(--surface-soft);
+}
+
+.reading-practice .rp-feedback[data-correct="false"] {
+  border-inline-start-color: var(--purple-strong);
+}
+
+.reading-practice .rp-evidence {
+  margin: 0 0 12px;
+}
+
+.reading-practice .rp-evidence figcaption {
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.reading-practice .rp-evidence blockquote {
+  margin: 6px 0 0;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--line);
+}
+
+.reading-practice .rp-score strong {
+  font-size: 1.6rem;
+  color: var(--purple-strong);
+}
+
+.reading-practice .rp-results {
+  padding-inline-start: 24px;
+  margin-bottom: 0;
+}
+
+.reading-practice .rp-results li + li {
+  border-top: 1px solid var(--line);
+}
+
+.reading-practice button.rp-flashcard {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 165px;
+  margin-block: 10px 14px;
+  border-color: var(--purple-strong);
+  border-radius: 14px;
+  background: var(--purple-soft);
+  overflow-wrap: anywhere;
+}
+
+.reading-practice .rp-flashcard b {
+  font-size: clamp(1.4rem, 4vw, 2.25rem);
+}
+
+.reading-practice .rp-flashcard small {
+  color: var(--muted);
+}
+
+.reading-practice .rp-speech-status:empty {
+  margin: 0;
+}
+
+@container (min-width: 760px) {
+  .reading-practice .rp-assessment {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 480px) {
+  .reading-practice .rp-paragraphs li {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 10px;
+  }
+
+  .reading-practice .rp-modes button {
+    padding-inline: 9px;
+    font-size: .9rem;
+  }
+}

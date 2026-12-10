@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { buildCatalog, courseUrl, isOnlineReaderPage, lessonKey, materialUrl, MODULES, moduleStatus, parseCourseRoute, readerBlocks, statusLabel } from '../src/course-catalog.mjs';
 import { recentLessonStore } from '../src/navigation-state.mjs';
+import { validateReadingPractice } from '../src/reading-practice.mjs';
 import { buildQuestionBank, normalizeRemedial, startSession, submitAnswer, nextQuestion, validQuestion } from '../src/remedial.mjs';
 
 const json = async path => JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
@@ -30,8 +31,12 @@ for (const lesson of catalog) {
   assert.equal(statusLabel(lesson.modules.grammar), '未核對');
   const { reading, listening } = lesson.modules;
   const year4 = lesson.schoolYear === 4;
-  assert.equal(statusLabel(reading), year4 ? '登入閱讀' : '未有資料');
-  assert.equal(statusLabel(listening), year4 ? '線上可用' : '未有資料');
+  assert.equal(statusLabel(reading), '原創練習');
+  assert.equal(statusLabel(listening), '原創練習');
+  assert.equal(lesson.reading, `./data/reading/${lesson.key}.json`);
+  const lessonReading = await json(`../${lesson.reading.slice(2)}`);
+  assert.ok(validateReadingPractice(lessonReading, lesson.key), lesson.key);
+  assert.ok(lessonReading.paragraphs.every(paragraph => paragraph.tokens?.length), 'the passage has kana annotations');
   if (!year4) continue;
   assert.equal(reading.online.requiresAccount, true);
   assert.equal(Object.hasOwn(reading.online, 'url'), false);
@@ -47,8 +52,8 @@ const combined = buildCatalog(manifest, records, {
 });
 const fifth = combined.find(lesson => lesson.key === 'y4-intermediate-1-l05').modules;
 const sixth = combined.find(lesson => lesson.key === 'y4-intermediate-1-l06').modules;
-assert.deepEqual([moduleStatus(fifth.reading), moduleStatus(fifth.listening)], ['verified', 'online']);
-assert.deepEqual([moduleStatus(sixth.reading), moduleStatus(sixth.listening)], ['online', 'unverified']);
+assert.deepEqual([moduleStatus(fifth.reading), moduleStatus(fifth.listening)], ['verified', 'practice']);
+assert.deepEqual([moduleStatus(sixth.reading), moduleStatus(sixth.listening)], ['practice', 'unverified']);
 assert.deepEqual(parseCourseRoute(''), { view: 'courses' });
 assert.deepEqual(parseCourseRoute(courseUrl(3, 'y3-intermediate-1-l01')), {
   view: 'courses', year: 3, lesson: 'y3-intermediate-1-l01'

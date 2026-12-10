@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { validateReadingPractice } from '../src/reading-practice.mjs';
+import { createLocalServer } from './serve-local.mjs';
+
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const practice = {
+  key: 'test-reading',
+  title: '山の朝',
+  titleTokens: [{ text: '山', reading: 'やま' }, 'の', { text: '朝', reading: 'あさ' }],
+  guide: '留意第幾段提到天氣。<em>測試</em>',
+  paragraphs: [
+    { ja: '朝、山に行きました。', zh: '早上去了山上。', tokens: [{ text: '朝', reading: 'あさ' }, '、', { text: '山', reading: 'やま' }, 'に行きました。'] },
+    { ja: '雨が降りました。', zh: '下雨了。', tokens: [{ text: '雨', reading: 'あめ' }, 'が降りました。'] }
+  ],
+  questions: [
+    { prompt: '主角去了哪裏？', choices: ['山上', '車站', '碼頭'], answer: 0, evidence: 0 },
+    { prompt: '天氣怎樣？', choices: ['晴天', '有霧', '下雨'], answer: 2, evidence: 1 },
+    { prompt: '主角何時出門？', choices: ['晚上', '早上', '中午'], answer: 1, evidence: 0 }
+  ]
+};
+assert.equal(validateReadingPractice(practice, practice.key), practice);
+assert.equal(validateReadingPractice(practice, 'incorrect-lesson'), null);
+for (const alter of [
+  copy => { copy.paragraphs.pop(); },
+  copy => { copy.titleTokens[0].text = '川'; },
+  copy => { copy.paragraphs[0].tokens[0].reading = 'アサ'; },
+  copy => { copy.questions[0].choices = ['山上', '山上', '車站']; },
+  copy => { copy.questions[0].answer = 3; },
+  copy => { copy.questions[0].evidence = 2; }
+]) {
+  const copy = structuredClone(practice);
+  alter(copy);
+  assert.equal(validateReadingPractice(copy, practice.key), null);
+}
+
+const server = await createLocalServer({ port: 0 });
+const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.on('pageerror', error => { throw error; });
+  const url = `http://127.0.0.1:${server.address().port}/reading-practice-test`;
+  await page.route(url, route => route.fulfill({
+    contentType: 'text/html',
+    body: '<!doctype html><html lang="zh-HK"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/src/reading-practice.css"><main class="course-view"></main></html>'
+  }));
+  await page.goto(url);
+  const mount = (options, data = practice) => page.evaluate(async ({ data, options }) => {
+    const { renderReadingPractice } = await import('/src/reading-practice.mjs');
+    window.practiceSpeech = [];
+    window.practice = renderReadingPractice(document.querySelector('main'), data, {
+      vocabulary: [{ kanji: '山', kana: 'やま', meaningZh: '山' }],
+      speak: text => {
+        window.practiceSpeech.push(text);
+        return () => window.practiceSpeech.push('stop');
+      },
+      ...options
+    });
+  }, { data, options });
+  const mode = name => page.locator(`[data-practice-mode="${name}"]`).click();
+  const action = name => page.locator(`[data-practice-action="${name}"]`).click();
+  const check = answer => page.getByRole('radio', { name: answer, exact: true }).check();
+  const confirm = () => page.getByRole('button', { name: '確定答案' }).click();
+
+  await mount();
+  assert.equal(await page.locator('.rp-guide em').count(), 0);
+  assert(await page.locator('rt').first().isVisible());
+  await page.getByLabel('顯示平假名').uncheck();
+  assert(!(await page.locator('rt').first().isVisible()));
+  await mode('translation');
+  assert(await page.getByText('下雨了。', { exact: true }).isVisible());
+  await mode('vocabulary');
+  await page.locator('.rp-flashcard').focus();
+  await page.keyboard.press('Space');
+  assert(await page.locator('.rp-flashcard').getByText('やま').isVisible());
+
+  await mode('questions');
+  await check('車站');
+  await confirm();
+  assert.match(await page.locator('.rp-feedback').innerText(), /答錯了 · 山上[\s\S]+依據 · 第 1 段/);
+  await action('next');
+  await mount({ mode: 'questions', accountId: 'account-a' });
+  assert(await page.getByText('主角去了哪裏？', { exact: true }).isVisible());
+  await mount({ mode: 'exam' });
+  await action('restart');
+  assert(await page.getByText('主角去了哪裏？', { exact: true }).isVisible());
+  await check('碼頭');
+  await confirm();
+  assert.equal(await page.locator('.rp-feedback').count(), 0);
+  await mount({ mode: 'exam' });
+  assert(await page.getByText('天氣怎樣？', { exact: true }).isVisible());
+  await check('下雨');
+  await confirm();
+  await check('早上');
+  await page.getByRole('button', { name: '交卷' }).click();
+  assert.match(await page.locator('.rp-score').innerText(), /2\s*\/\s*3/);
+  await action('wrong');
+  await check('山上');
+  await confirm();
+  await action('next');
+  assert(await page.getByRole('button', { name: '再練未答對的題目' }).isDisabled());
+  const reordered = structuredClone(practice);
+  reordered.questions.reverse();
+  await mount({ mode: 'questions' }, reordered);
+  assert(await page.getByText('天氣怎樣？', { exact: true }).isVisible());
+
+  await mount({ listening: true });
+  assert.equal(await page.locator('[data-practice-paragraph]').count(), 0);
+  assert.equal(await page.locator('rt').count(), 0);
+  await page.getByLabel('朗讀段落').selectOption('1');
+  await action('play');
+  assert.deepEqual(await page.evaluate(() => window.practiceSpeech), ['雨が降りました。']);
+  await mode('evidence');
+  assert.deepEqual(await page.evaluate(() => window.practiceSpeech), ['雨が降りました。', 'stop']);
+  await check('第 1 段');
+  await action('transcript');
+  assert(await page.getByRole('radio', { name: '第 1 段' }).isChecked());
+  assert.equal(await page.locator('[data-practice-paragraph]').count(), 2);
+  await action('transcript');
+  await confirm();
+  assert.match(await page.locator('.rp-feedback').innerText(), /答對了 · 第 1 段/);
+  assert.equal(await page.locator('.rp-feedback blockquote').count(), 0);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  console.log('Original reading and listening practice validation, interactions, isolated progress and mobile width passed.');
+} finally {
+  await browser.close();
+  await new Promise(resolve => server.close(resolve));
+}

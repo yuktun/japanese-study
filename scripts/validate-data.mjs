@@ -1,6 +1,8 @@
 import { access, readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lessonKey } from '../src/course-catalog.mjs';
+import { validateReadingPractice } from '../src/reading-practice.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const required={
@@ -108,6 +110,13 @@ for(const [lessonIndex,lesson] of manifest.lessons.entries()){
   if(manifestLessons.has(manifestKey))fail(`${label} duplicates manifest metadata: Year ${lesson.schoolYear}, ${lesson.book}, Lesson ${lesson.lesson}.`);
   manifestLessons.add(manifestKey);
   if(!present(lesson.vocabulary)&&!present(lesson.grammar))fail(`${label} must reference vocabulary or grammar data.`);
+  if(lesson.schoolYear<=4){
+    const key=lessonKey(lesson);
+    if(lesson.reading!==`./data/reading/${key}.json`)fail(`${label} must reference its original reading exercise.`);
+    const reading=await readJson(resolve(root,lesson.reading));
+    if(!validateReadingPractice(reading,key))fail(`${label} has invalid original reading text or questions.`);
+    validatePublicValue(reading,`${label} reading`);
+  }
   for(const type of ['vocabulary','grammar','reference']){
     if(!present(lesson[type]))continue;
     if(typeof lesson[type]!=='string')fail(`${label} ${type} path must be a string.`);

@@ -102,7 +102,7 @@ function worker(source=workerSource){
 
 const first=worker();
 const manifest=JSON.parse(await readFile(resolve(root,'data/manifest.json'),'utf8'));
-const lessonAssets=manifest.lessons.flatMap(lesson=>['vocabulary','grammar','reference'].map(key=>lesson[key]).filter(Boolean));
+const lessonAssets=manifest.lessons.flatMap(lesson=>['vocabulary','grammar','reference','reading'].map(key=>lesson[key]).filter(Boolean));
 assert.ok(lessonAssets.length>0);
 assert.equal(new Set(lessonAssets).size,lessonAssets.length,'every manifest lesson resource is listed exactly once');
 for(const asset of [...first.core,...lessonAssets]){

@@ -17,6 +17,7 @@
   <script>(()=>{if(location.hostname!=='sasukimm.github.io'||document.getElementById('goatcounter-script'))return;const script=document.createElement('script');script.id='goatcounter-script';script.dataset.goatcounter='https://sasukimm.goatcounter.com/count';script.async=true;script.src='https://gc.zgo.at/count.js';script.onerror=()=>script.remove();document.head.append(script);})();</script>
   <link rel="stylesheet" href="./styles.css?v=year4-text">
   <link rel="stylesheet" href="./src/lesson-reader.css?v=year4-katakana">
+  <link rel="stylesheet" href="./src/reading-practice.css?v=course-reading">
 </head>
 <body>
   <div class="app-shell">
@@ -300,7 +301,7 @@
         document.querySelector('#courses-view [role="status"]').textContent = '正在載入新版 App…';
         await activateCompatibleWorker();
       }
-      await import('./app.js?v=year4-text');
+      await import('./app.js?v=course-reading');
     } catch (error) {
       console.error(error);
       const status = document.querySelector('#courses-view [role="status"]');

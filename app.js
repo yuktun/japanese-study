@@ -47,7 +47,7 @@ async function loadData(){
     await initialiseCourseApp({
       manifest,items:state.all,references:state.references,switchView,localPreview,
       getReviewProgress:()=>state.reviewProgress,openReview:openLessonReview,
-      getAccountId:()=>accountId,restoreLibrary:restoreLibraryNavigation,
+      getAccountId:()=>accountId,restoreLibrary:restoreLibraryNavigation,speak:speakJapanese,
       onlineReader:localPreview ? null : {
         load:(uid,pageId)=>progressSync.readLessonPage(uid,pageId),
         signIn:()=>progressSync.login()
@@ -62,7 +62,7 @@ async function loadData(){
   }
 }
 
-function openLessonReview(lesson,type){
+function openLessonReview(lesson,type,itemId){
   state.year=lesson.schoolYear;
   state.lesson=lesson.lesson;
   state.type=['vocabulary','grammar'].includes(type)?type:'all';
@@ -70,7 +70,11 @@ function openLessonReview(lesson,type){
   $('#year-select').value=String(state.year);
   populateLessonSelect(state.lesson);
   $('#deck-type').value=state.type;
-  resetDeck();
+  if(itemId&&state.direction==='zh-ja'&&!state.all.find(item=>item.id===itemId)?.meaningZh?.trim()){
+    state.direction='ja-zh';
+    $('#card-direction').value=state.direction;
+  }
+  resetDeck(itemId);
   switchView('review');
 }
 
@@ -112,10 +116,10 @@ function applyReviewFilter(currentId=null){
   const currentIndex=currentId?state.deck.findIndex(item=>reviewKeyFor(item)===currentId):-1;
   state.index=currentIndex>=0?currentIndex:0;
 }
-function resetDeck(){
+function resetDeck(currentId){
   state.scopeDeck=sequenceForReviewMode(currentPool(),state.orderMode);
-  applyReviewFilter();
-  state.index=0;state.revealed=false;state.quickSeen=0;state.seenKeys.clear();
+  applyReviewFilter(currentId);
+  state.revealed=false;state.quickSeen=0;state.seenKeys.clear();
   updateViewHeading();
   updateCourseDetails();
   renderCard();
@@ -253,7 +257,7 @@ function answerBackHtml(item,japanese,reverse){
 function speakerButton(){return '<button class="speak-button" data-speak type="button" aria-label="播放日文發音" title="播放日文發音"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.5 4.5 0 0 0 16.5 12zm-2.5-8.7v2.06a7 7 0 0 1 0 13.28v2.06a9 9 0 0 0 0-17.4z"/></svg></button>';}
 function bindSpeakButtons(text){$$('#flashcard [data-speak]').forEach(button=>button.addEventListener('click',event=>{event.stopPropagation();speakJapanese(text);}));}
 function speakJapanese(text){
-  if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window)){showToast('呢個瀏覽器未支援日文語音。');return;}
+  if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window)){showToast('呢個瀏覽器未支援日文語音。');return false;}
   // On supported iOS versions, playback prevents a pronunciation request from
   // being routed through the silent/ambient audio session. Reapply at start in
   // case the speech engine has changed the session while a prior request ended.
@@ -266,6 +270,7 @@ function speakJapanese(text){
   const voice=window.speechSynthesis.getVoices().find(item=>item.lang.toLowerCase().startsWith('ja'));
   if(voice)utterance.voice=voice;
   window.speechSynthesis.speak(utterance);
+  return true;
 }
 function updateCardFaces(){for(const face of $$('.card-face')){const hidden=face.classList.contains('card-front')?state.revealed:!state.revealed;face.inert=hidden;face.setAttribute('aria-hidden',String(hidden));}}
 function revealCard(){if(state.revealed||state.index>=state.deck.length)return;state.revealed=true;$('#flashcard').classList.add('is-flipped');$('#flashcard').setAttribute('aria-label','答案已顯示');updateCardFaces();renderAnswerActions();}

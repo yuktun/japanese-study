@@ -79,11 +79,14 @@ function projectCatalog(manifest) {
           page: page.page, printedPage: page.printedPage, label: plainText(page.label) || '原頁'
         }];
       }) : [];
-      result.reading = { assetId: reading, ...displayFields(lesson.reading), pages };
+      const learningId = assetId(manifest, lesson.reading.learningId, ['.json']);
+      result.reading = { assetId: reading, ...displayFields(lesson.reading), pages, learningId,
+        kind: lesson.reading.kind === 'dialogue' ? 'dialogue' : undefined };
       if (!pages.length) result.reading.review = 'unverified';
     }
     if (guide) result.guide = { assetId: guide, ...displayFields(lesson.guide), review: 'unverified' };
-    if (audio) result.listening = { audioId: audio, ...displayFields(lesson.listening), review: 'unverified' };
+    if (audio) result.listening = { audioId: audio, ...displayFields(lesson.listening), review: 'unverified',
+      kind: lesson.listening.kind === 'dialogue' ? 'dialogue' : undefined };
     if (Object.keys(result).length) lessons[key] = result;
   }
   const revision = typeof manifest.revision === 'string' && /^[a-z0-9-]{1,80}$/i.test(manifest.revision)

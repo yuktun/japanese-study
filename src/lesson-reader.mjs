@@ -1,17 +1,10 @@
 const FURIGANA_KEY = 'jp-study-reader-furigana-v1';
-const KANA_SCRIPT_KEY = 'jp-study-reader-kana-script-v1';
-const FURIGANA_MODES = {
-  show: '顯示',
-  hide: '隱藏',
-  tap: '點按顯示'
-};
-const KANA_SCRIPTS = { original: '原書假名', katakana: '片假名' };
 const SENTENCE_ID = /^[a-z0-9-]{1,80}$/;
 const READING = /^[ぁ-ゖァ-ヺー]+$/u;
 const KANJI = /\p{Script=Han}/u;
 
-export function katakanaReading(reading) {
-  return reading.replace(/[ぁ-ゖ]/gu, kana => String.fromCharCode(kana.charCodeAt(0) + 0x60));
+export function hiraganaReading(reading) {
+  return reading.normalize('NFD').replace(/[ァ-ヶ]/gu, kana => String.fromCharCode(kana.charCodeAt(0) - 0x60)).normalize('NFC');
 }
 
 function reconstruct(tokens) {
@@ -93,7 +86,7 @@ export function renderReaderBlocks(root, blocks) {
   fillReaderBody(body, blocks);
 }
 
-export function renderReaderStudy(root, study, { storage, defaultScript = 'original' } = {}) {
+export function renderReaderStudy(root, study, { storage } = {}) {
   const document = root.ownerDocument;
   const body = root.querySelector('.reader-body');
   root.querySelector('.reader-annotation-controls')?.remove();
@@ -104,33 +97,21 @@ export function renderReaderStudy(root, study, { storage, defaultScript = 'origi
   controls.className = 'reader-controls reader-furigana-controls';
   controls.setAttribute('role', 'group');
   controls.setAttribute('aria-label', '假名註音');
-  const label = document.createElement('span');
-  label.textContent = '假名註音';
-  controls.append(label);
-  const announcement = document.createElement('span');
-  announcement.className = 'reader-ruby-announcement';
-  announcement.lang = 'ja';
-  announcement.setAttribute('role', 'status');
-  const scriptControls = document.createElement('div');
-  scriptControls.className = 'reader-controls reader-kana-controls';
-  scriptControls.setAttribute('role', 'group');
-  scriptControls.setAttribute('aria-label', '注音字體');
-  settings.append(controls, scriptControls, announcement);
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  controls.append(toggle);
+  settings.append(controls);
   body.before(settings);
 
-  let mode = 'show';
-  let script = defaultScript;
+  let visible = true;
   try {
     if (storage === undefined) storage = document.defaultView.localStorage;
-    const saved = storage?.getItem(FURIGANA_KEY);
-    if (Object.hasOwn(FURIGANA_MODES, saved)) mode = saved;
-    const savedScript = storage?.getItem(KANA_SCRIPT_KEY);
-    if (Object.hasOwn(KANA_SCRIPTS, savedScript)) script = savedScript;
+    visible = storage?.getItem(FURIGANA_KEY) !== 'hide';
   } catch {
     // The controls still work when storage is unavailable.
   }
 
-  const annotations = [];
+  const annotations = [...root.querySelectorAll('.official-reader-title rt')];
   fillReaderBody(body, study.blocks, (element, tokens) => {
     for (const token of tokens) {
       if (typeof token === 'string') {
@@ -139,84 +120,23 @@ export function renderReaderStudy(root, study, { storage, defaultScript = 'origi
       }
       const ruby = document.createElement('ruby');
       const reading = document.createElement('rt');
-      reading.textContent = token.reading;
       ruby.append(token.text, reading);
       element.append(ruby);
-      annotations.push({ ruby, reading, text: token.text, originalReading: token.reading });
+      reading.textContent = hiraganaReading(token.reading);
+      annotations.push(reading);
     }
   });
 
   const setRubyMode = () => {
-    body.dataset.furiganaMode = mode;
-    announcement.textContent = '';
-    for (const { ruby, reading, text } of annotations) {
-      if (ruby.parentElement.classList.contains('reader-ruby-button')) ruby.parentElement.replaceWith(ruby);
-      reading.hidden = mode !== 'show';
-      if (mode !== 'tap') continue;
-
-      const reveal = document.createElement('button');
-      reveal.type = 'button';
-      reveal.className = 'reader-ruby-button';
-      reveal.setAttribute('aria-label', text);
-      reveal.setAttribute('aria-pressed', 'false');
-      ruby.before(reveal);
-      reveal.append(ruby);
-      reveal.addEventListener('click', () => {
-        reading.hidden = !reading.hidden;
-        reveal.setAttribute('aria-pressed', String(!reading.hidden));
-        announcement.textContent = reading.hidden ? '' : reading.textContent;
-      });
-    }
+    body.dataset.furiganaMode = visible ? 'show' : 'hide';
+    toggle.textContent = visible ? '隱藏平假名' : '顯示平假名';
+    for (const reading of annotations) reading.hidden = !visible;
   };
 
-  const modeButtons = Object.entries(FURIGANA_MODES).map(([value, name]) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = name;
-    button.dataset.furiganaMode = value;
-    button.setAttribute('aria-pressed', String(value === mode));
-    button.addEventListener('click', () => {
-      if (mode === value) return;
-      mode = value;
-      for (const control of modeButtons) control.setAttribute('aria-pressed', String(control === button));
-      setRubyMode();
-      try {
-        storage?.setItem(FURIGANA_KEY, mode);
-      } catch {
-        // The selection remains active for this view.
-      }
-    });
-    controls.append(button);
-    return button;
+  toggle.addEventListener('click', () => {
+    visible = !visible;
+    setRubyMode();
+    try { storage?.setItem(FURIGANA_KEY, visible ? 'show' : 'hide'); } catch {}
   });
-  const updateReadingScript = () => {
-    for (const { reading, originalReading } of annotations) {
-      reading.textContent = script === 'katakana' ? katakanaReading(originalReading) : originalReading;
-    }
-    for (const button of scriptButtons) {
-      button.setAttribute('aria-pressed', String(button.dataset.kanaScript === script));
-    }
-    announcement.textContent = '';
-  };
-  const scriptButtons = Object.entries(KANA_SCRIPTS).map(([value, name]) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = name;
-    button.dataset.kanaScript = value;
-    button.addEventListener('click', () => {
-      if (script === value) return;
-      script = value;
-      updateReadingScript();
-      try {
-        storage?.setItem(KANA_SCRIPT_KEY, script);
-      } catch {
-        // The selection remains active for this view.
-      }
-    });
-    scriptControls.append(button);
-    return button;
-  });
-
-  updateReadingScript();
   setRubyMode();
 }

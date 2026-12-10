@@ -1,6 +1,6 @@
 /* Bump CACHE_VERSION and check ESTIMATED_BYTES when releasing app or lesson changes. */
-const CACHE_VERSION='2026-12-10-year4-text';
-const ESTIMATED_BYTES=3600000;
+const CACHE_VERSION='2026-12-10-course-reading';
+const ESTIMATED_BYTES=4050000;
 const LEGACY_CACHE_PREFIX='jp-study-offline-';
 const SCOPED_PACKAGE_PREFIX=`${LEGACY_CACHE_PREFIX}package-`;
 const PACKAGE_PREFIX=`${SCOPED_PACKAGE_PREFIX}${encodeURIComponent(self.registration.scope)}-`;
@@ -20,6 +20,9 @@ const CORE_ASSETS=[
   './src/navigation-state.mjs',
   './src/lesson-reader.mjs',
   './src/lesson-reader.css',
+  './src/reading-practice.mjs',
+  './src/reading-practice.css',
+  './src/paragraph-audio.mjs',
   './src/remedial.mjs',
   './src/study-content.mjs',
   './src/curriculum-order.mjs',
@@ -78,7 +81,7 @@ async function notifyClients(message){
 function lessonUrls(manifest){
   if(!Array.isArray(manifest?.lessons)||!manifest.lessons.length)throw new Error('Invalid course manifest.');
   const dataDirectory=scopeUrl('./data/');
-  const urls=manifest.lessons.flatMap(lesson=>['vocabulary','grammar','reference']
+  const urls=manifest.lessons.flatMap(lesson=>['vocabulary','grammar','reference','reading']
     .map(key=>lesson?.[key]).filter(Boolean).map(path=>{
       const url=scopeUrl(path);
       if(!url.startsWith(dataDirectory)||!url.endsWith('.json'))throw new Error('Invalid lesson URL.');

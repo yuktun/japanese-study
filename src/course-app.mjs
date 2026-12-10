@@ -2,7 +2,9 @@ import { buildCatalog, courseUrl, lessonKey, lessonUrl, MODULES, moduleStatus, p
 import { buildQuestionBank, REMEDIAL_KEY, normalizeRemedial, startSession, submitAnswer, nextQuestion } from './remedial.mjs';
 import { escapeHtml as html, studyDetailsHtml } from './study-content.mjs';
 import { readNavigation, recentLessonStore, saveNavigation } from './navigation-state.mjs';
-import { renderReaderBlocks, renderReaderStudy, validateReaderStudy } from './lesson-reader.mjs';
+import { hiraganaReading, renderReaderBlocks, renderReaderStudy, validateReaderStudy } from './lesson-reader.mjs';
+import { renderReadingPractice, validateReadingPractice } from './reading-practice.mjs';
+import { mountParagraphAudio } from './paragraph-audio.mjs';
 
 const PRIVATE_CACHE = 'jp-study-private-v1';
 const META_URL = '/__local/catalog.json';
@@ -116,30 +118,47 @@ function materialCard(item) {
     ${item.meaningZh ? `<p>${html(item.meaningZh)}</p>` : ''}
     ${item.explanationZh ? `<p>${html(item.explanationZh)}</p>` : ''}
     ${studyDetailsHtml(item)}
+    ${['vocabulary', 'grammar'].includes(item.type) ? `<button type="button" data-material-review="${html(item.id)}">溫習這張卡</button>` : ''}
   </article>`;
 }
 
 function readerLayout(page) {
-  return `<div class="page-toolbar">
-    <span>PDF 第 ${html(page.page)} 頁 · 印刷頁 ${html(page.printedPage)} · <span lang="ja">${html(page.label)}</span></span>
-  </div>
-  ${page.readerId ? `<div class="reader-switch" role="group" aria-label="閱讀顯示方式">
-    <button type="button" id="show-reader" aria-pressed="true" aria-controls="reader-view">文字</button>
-    <button type="button" id="show-page" aria-pressed="false" aria-controls="page-view">原頁</button>
-  </div>
-  <div id="reader-view"><p role="status">正在載入正文…</p></div>` : ''}
-  <div id="page-view" ${page.readerId ? 'hidden' : ''}>
-    <div class="reader-controls" role="group" aria-label="原頁放大比例">
-      <button type="button" id="page-zoom-out" aria-label="縮小原文頁">−</button>
-      <button type="button" id="page-zoom-in" aria-label="放大原文頁">＋</button>
+  return `${page.readerId ? '<div id="reader-view"><p role="status">正在載入正文…</p></div>' : ''}
+  <details class="reader-scan"><summary>原頁參考</summary>
+    <div class="page-toolbar"><span>原書第 ${html(page.printedPage)} 頁 · <span lang="ja">${html(page.label)}</span></span></div>
+    ${page.readerId ? `<div class="reader-switch" role="group" aria-label="閱讀顯示方式">
+      <button type="button" id="show-reader" aria-pressed="true" aria-controls="reader-view">文字</button>
+      <button type="button" id="show-page" aria-pressed="false" aria-controls="page-view">原頁</button>
+    </div>` : ''}
+    <div id="page-view" ${page.readerId ? 'hidden' : ''}>
+      <div class="reader-controls" role="group" aria-label="原頁放大比例">
+        <button type="button" id="page-zoom-out" aria-label="縮小原文頁">−</button>
+        <button type="button" id="page-zoom-in" aria-label="放大原文頁">＋</button>
+      </div>
+      <div class="source-page-frame" id="source-page-frame" tabindex="0" aria-label="可捲動原文頁">
+        <p role="status">正在載入原文頁…</p>
+      </div>
     </div>
-    <div class="source-page-frame" id="source-page-frame" tabindex="0" aria-label="可捲動原文頁">
-      <p role="status">正在載入原文頁…</p>
-    </div>
-  </div>`;
+  </details>`;
 }
 
-async function loadReader(root, page, isCurrent, defaultScript) {
+async function fetchReaderPage(page) {
+  const response = await privateFetch(assetUrl(page.readerId), 'application/json');
+  const blocks = readerBlocks(await response.json(), page);
+  if (!blocks) throw new Error('Invalid reader');
+  let study;
+  if (page.studyId) {
+    try {
+      const supplement = await privateFetch(assetUrl(page.studyId), 'application/json');
+      study = validateReaderStudy(await supplement.json(), page, blocks);
+    } catch {
+      // Keep the checked text available if the annotation sidecar is unavailable.
+    }
+  }
+  return { blocks, study };
+}
+
+async function loadReader(root, page, isCurrent, extras, audioId, pageData, showScan) {
   const pageView = root.querySelector('#page-view');
   const readerView = root.querySelector('#reader-view');
   const showReader = root.querySelector('#show-reader');
@@ -148,6 +167,11 @@ async function loadReader(root, page, isCurrent, defaultScript) {
     if (!readerView) return;
     readerView.hidden = !text;
     pageView.hidden = text;
+    if (!text) {
+      readerView.querySelector('audio')?.pause();
+      root.querySelector('.reader-scan').open = true;
+      void showScan();
+    }
     showReader.setAttribute('aria-pressed', String(text));
     showPage.setAttribute('aria-pressed', String(!text));
   };
@@ -156,22 +180,13 @@ async function loadReader(root, page, isCurrent, defaultScript) {
   if (!readerView) return;
 
   try {
-    const response = await privateFetch(assetUrl(page.readerId), 'application/json');
-    const blocks = readerBlocks(await response.json(), page);
-    if (!blocks) throw new Error('Invalid reader');
-    let study;
-    if (page.studyId) {
-      try {
-        const supplement = await privateFetch(assetUrl(page.studyId), 'application/json');
-        study = validateReaderStudy(await supplement.json(), page, blocks);
-      } catch {
-        // The verified transcription is still available without the annotations.
-      }
-    }
+    const [{ blocks, study }, activities] = await Promise.all([pageData, extras]);
     if (!isCurrent()) return;
-    renderReaderView(readerView, blocks, study, defaultScript, study
+    renderReaderView(readerView, blocks, study, study
       ? '正文及註音已對照原頁。圖像及附註可在「原頁」查看。'
-      : '此處顯示已核對的日文正文。註音、圖像及附註可在「原頁」查看。');
+      : '此處顯示已核對的日文正文。註音、圖像及附註可在「原頁」查看。', activities);
+    const ranges = paragraphRanges(activities?.audio, page, blocks, audioId);
+    if (ranges.length) mountParagraphAudio(readerView.querySelector('.reader-body'), ranges, assetUrl(audioId), savedNarrationRate);
   } catch {
     if (!isCurrent()) return;
     setMode(false);
@@ -181,14 +196,36 @@ async function loadReader(root, page, isCurrent, defaultScript) {
   }
 }
 
-function renderReaderView(view, blocks, study, defaultScript, note) {
-  view.innerHTML = `<div class="reader-controls" role="group" aria-label="正文文字大小">
+function readerHeading(activities) {
+  if (typeof activities?.title !== 'string' || !activities.title.trim()) return '';
+  const tokens = activities.titleTokens;
+  const useTokens = Array.isArray(tokens) && tokens.map(token => typeof token === 'string' ? token : token?.text).join('') === activities.title
+    && tokens.every(token => typeof token === 'string' || (typeof token?.reading === 'string' && /^[ぁ-ゖー]+$/u.test(token.reading)));
+  return `<h3 class="official-reader-title" lang="ja">${useTokens ? tokens.map(token => typeof token === 'string'
+    ? html(token) : `<ruby>${html(token.text)}<rt>${html(token.reading)}</rt></ruby>`).join('') : html(activities.title)}</h3>
+    ${typeof activities.guide === 'string' ? `<p class="official-reading-guide">${html(activities.guide)}</p>` : ''}`;
+}
+
+function paragraphRanges(audio, page, blocks, audioId) {
+  if (!audioId || audio?.audioId !== audioId || !Number.isFinite(audio.duration)
+    || !Array.isArray(audio.pages?.[page.assetId])) return [];
+  const byBlock = new Map(blocks.map((block, index) => [block.id, index]));
+  const ranges = audio.pages[page.assetId];
+  return ranges.every((cue, index) => cue && byBlock.has(cue.id)
+    && Number.isFinite(cue.start) && Number.isFinite(cue.end) && cue.start >= 0 && cue.end > cue.start
+    && cue.end <= audio.duration
+    && (index === 0 || (byBlock.get(ranges[index - 1].id) < byBlock.get(cue.id) && ranges[index - 1].end <= cue.start)))
+    ? ranges : [];
+}
+
+function renderReaderView(view, blocks, study, note, activities) {
+  view.innerHTML = `${readerHeading(activities)}<div class="reader-controls" role="group" aria-label="正文文字大小">
     <button type="button" id="reader-smaller" aria-label="縮小正文字體">A−</button>
     <button type="button" id="reader-larger" aria-label="放大正文字體">A＋</button>
   </div>
   <div class="reader-body" lang="ja"></div>
   <p class="content-origin">${html(note)}</p>`;
-  if (study) renderReaderStudy(view, study, { defaultScript });
+  if (study) renderReaderStudy(view, study);
   else renderReaderBlocks(view, blocks);
   let size = 1.2;
   const resize = increment => {
@@ -197,6 +234,29 @@ function renderReaderView(view, blocks, study, defaultScript, note) {
   };
   view.querySelector('#reader-smaller').addEventListener('click', () => resize(-0.2));
   view.querySelector('#reader-larger').addEventListener('click', () => resize(0.2));
+}
+
+function textbookPractice(activities, preparedPages, lesson) {
+  if (!activities?.translations || !Array.isArray(activities.questions)) return null;
+  const paragraphs = preparedPages.flatMap(({ study, blocks }) => blocks.map((block, index) => {
+    const notes = study?.blocks[index];
+    const speaker = block.speaker ? `${block.speaker}：` : '';
+    const tokens = notes ? [
+      ...(speaker ? [...(notes.speakerTokens || [block.speaker]), '：'] : []),
+      ...notes.sentences.flatMap(sentence => sentence.tokens)
+    ].map(token => typeof token === 'string' ? token : { ...token, reading: hiraganaReading(token.reading) }) : undefined;
+    return { id: block.id, ja: speaker + block.text, zh: activities.translations[block.id], tokens };
+  }));
+  return validateReadingPractice({
+    key: lesson.key,
+    title: activities.title,
+    titleTokens: activities.titleTokens,
+    guide: activities.guide,
+    paragraphs,
+    questions: activities.questions.map((question, index) => ({
+      ...question, id: `textbook-reading-${index + 1}`, evidence: paragraphs.findIndex(block => block.id === question.evidence)
+    }))
+  }, lesson.key);
 }
 
 async function loadPageImage(root, page, media) {
@@ -275,7 +335,7 @@ async function loadOnlineReader(view, id, media) {
     const blocks = data.version === 1 && readerBlocks(JSON.parse(data.readerJson), page);
     const study = blocks && validateReaderStudy(JSON.parse(data.studyJson), page, blocks);
     if (!study) throw new Error('Invalid reader');
-    renderReaderView(view, blocks, study, 'katakana', '正文及假名讀音已對照原書。');
+    renderReaderView(view, blocks, study, '正文及假名讀音已對照原書。');
   } catch {
     if (!isCurrent()) return;
     view.innerHTML = `<p role="status">暫時載入唔到全文，請檢查連線後重試。</p>
@@ -286,7 +346,7 @@ async function loadOnlineReader(view, id, media) {
 
 async function renderReading(content, lesson, media, pageId) {
   const module = lesson.modules.reading;
-  if (moduleStatus(module) === 'online') {
+  if (!module.assetId && module.online) {
     await renderOnlineReading(content, lesson, pageId, media);
     return;
   }
@@ -298,30 +358,42 @@ async function renderReading(content, lesson, media, pageId) {
   const requested = pages.find(entry => `p-${entry.page}` === pageId);
   const page = requested || pages[0];
   const pdf = assetUrl(module.assetId) + (page ? `#page=${encodeURIComponent(page.page)}` : '');
-  const player = `<iframe class="original-pdf" title="${html(lessonLabel(lesson))}原課本 PDF" src="${pdf}"></iframe>`;
-  const guide = lesson.local.guide;
   const narration = lesson.modules.listening;
+  const dialogue = module.kind === 'dialogue';
+  const activities = module.learningId ? privateFetch(assetUrl(module.learningId), 'application/json')
+    .then(response => response.json()).then(value => value?.key === lesson.key && value.version === 1 ? value : null)
+    .catch(() => null) : Promise.resolve(null);
+  const pageData = page?.readerId ? fetchReaderPage(page) : null;
   content.innerHTML = `<section class="original-section">
-    <p class="content-origin">原課本 · 私人本機來源</p>
-    ${page && narration.available ? '<details class="reading-narration"><summary>課文朗讀</summary><div class="narration-content"></div></details>' : ''}
+    <p class="content-origin">${dialogue ? '原課本會話' : '原課本'} · 私人本機來源</p>
+    ${page && (narration.audioId || narration.online) ? `<details class="reading-narration"><summary>${dialogue ? '會話原聲' : '課文朗讀'}</summary><div class="narration-content"></div></details>` : ''}
     ${pages.length > 1 ? `<nav class="reader-pages" aria-label="本篇閱讀頁">
       ${pages.map(entry => `<a href="${lessonUrl(lesson.key, 'reading', `p-${entry.page}`)}"
         ${entry === page ? 'aria-current="page"' : ''}>原書第 ${html(entry.printedPage)} 頁</a>`).join('')}
       </nav>` : ''}
     ${pageId && !requested && page ? '<p class="course-note" role="status">找不到指定閱讀頁，已開啟本篇第一頁。</p>' : ''}
-    ${page ? readerLayout(page) : '<p>這是整課原課本 PDF，指定閱讀篇章的位置有待核對。</p>'}
-    <div class="private-source-actions">
-      <a href="${pdf}" target="_blank" rel="noopener">另開原課本 PDF ↗</a>
-      <button type="button" id="download-private">準備本課閱讀離線副本</button>
-    </div>
+    ${page ? readerLayout(page) : '<p>原文尚待核對。</p>'}
+    ${module.learningId ? '<details class="official-learning"><summary>課文繁中翻譯同理解練習</summary><div></div></details>' : ''}
+    <div class="private-source-actions"><button type="button" id="download-private">準備本課閱讀離線副本</button></div>
     <p class="private-offline-status" id="private-offline-status" role="status">正在檢查閱讀離線副本…</p>
-    ${page ? '<details class="full-original"><summary>展開整課原課本 PDF</summary><div></div></details>' : player}
-  </section>
-  ${guide ? `<section class="guide-section"><p class="content-origin">學習輔導用書 · 未核對</p>
-    <a href="${assetUrl(guide.assetId)}" target="_blank" rel="noopener">另開輔導用書 PDF ↗</a></section>` : ''}`;
-  const details = content.querySelector('.full-original');
-  details?.addEventListener('toggle', () => {
-    if (details.open && !details.querySelector('iframe')) details.querySelector('div').innerHTML = player;
+    ${referenceLinks(lesson, pdf)}
+  </section>`;
+  const activityPanel = content.querySelector('.official-learning');
+  activityPanel?.addEventListener('toggle', async () => {
+    const root = activityPanel.querySelector('div');
+    if (!activityPanel.open || root.hasChildNodes()) return;
+    root.textContent = '正在載入課文練習…';
+    try {
+      const prepared = await Promise.all(pages.filter(entry => entry.readerId)
+        .map(entry => entry === page ? pageData : fetchReaderPage(entry)));
+      const practice = textbookPractice(await activities, prepared, lesson);
+      if (!practice) throw new Error('Unavailable textbook practice');
+      if (!media.isCurrent()) return;
+      renderReadingPractice(root, practice, { official: true, mode: 'translation',
+        vocabulary: media.vocabulary, accountId: media.getAccountId() });
+    } catch {
+      if (media.isCurrent()) root.textContent = '課文譯文及練習暫未能載入。';
+    }
   });
   const narrationDetails = content.querySelector('.reading-narration');
   narrationDetails?.addEventListener('toggle', () => {
@@ -336,6 +408,8 @@ async function renderReading(content, lesson, media, pageId) {
   });
 
   const required = [[module.assetId, 'application/pdf']];
+  if (module.learningId) required.push([module.learningId, 'application/json']);
+  if (module.learningId && narration.audioId) required.push([narration.audioId, 'audio/']);
   for (const entry of module.pages || []) {
     required.push([entry.assetId, 'image/']);
     if (entry.readerId) required.push([entry.readerId, 'application/json', entry]);
@@ -376,19 +450,41 @@ async function renderReading(content, lesson, media, pageId) {
     }
   });
   if (page) {
-    const defaultScript = lesson.schoolYear === 4 ? 'katakana' : 'original';
-    await Promise.all([loadReader(content, page, media.isCurrent, defaultScript), loadPageImage(content, page, media)]);
+    let imageRequest;
+    const showScan = () => imageRequest ??= loadPageImage(content, page, media);
+    const scan = content.querySelector('.reader-scan');
+    scan.addEventListener('toggle', () => {
+      if (!scan.open || page.readerId) return;
+      void showScan();
+    });
+    await loadReader(content, page, media.isCurrent, activities, narration.audioId, pageData, showScan);
   }
   if (media.isCurrent()) await refreshStatus();
 }
 
-function initialiseNarrationRate(root, audio) {
-  const rate = root.querySelector('#narration-rate');
+function referenceLinks(lesson, original) {
+  const guide = lesson.local.guide;
+  if (!original && !guide) return '';
+  return `<details class="course-references"><summary>資料來源</summary>
+    <div class="private-source-actions">
+      ${original ? `<a class="original-reference" href="${html(original)}" target="_blank" rel="noopener">課本原頁 ↗</a>` : ''}
+      ${guide ? `<a href="${assetUrl(guide.assetId)}" target="_blank" rel="noopener">學習輔導用書 · 未核對 ↗</a>` : ''}
+    </div>
+  </details>`;
+}
+
+function savedNarrationRate() {
   let value = 1;
   try {
     const saved = Number(localStorage.getItem(NARRATION_RATE_KEY));
     if (NARRATION_RATES.includes(saved)) value = saved;
   } catch {}
+  return value;
+}
+
+function initialiseNarrationRate(root, audio) {
+  const rate = root.querySelector('#narration-rate');
+  const value = savedNarrationRate();
   rate.value = String(value);
   audio.defaultPlaybackRate = value;
   audio.playbackRate = value;
@@ -431,7 +527,8 @@ function renderOnlineNarration(content, source) {
 }
 
 async function renderNarration(content, module, media) {
-  content.innerHTML = `<p class="content-origin">原課本朗讀 · 整段播放 · 未逐句核對</p>
+  const label = module.kind === 'dialogue' ? '原課本會話原聲' : '原課本朗讀';
+  content.innerHTML = `<p class="content-origin">${label} · 整段播放 · 未逐句核對</p>
     <p id="audio-status" role="status">正在載入音訊…</p><div id="private-audio"></div>`;
   const status = content.querySelector('#audio-status');
   try {
@@ -460,7 +557,7 @@ async function renderNarration(content, module, media) {
 }
 
 async function renderListening(content, module, media) {
-  if (moduleStatus(module) === 'online') {
+  if (!module.audioId && module.online) {
     content.innerHTML = '<section class="original-section online-material"></section>';
     renderOnlineNarration(content.firstElementChild, module.online);
     return;
@@ -473,9 +570,15 @@ async function renderListening(content, module, media) {
 }
 
 export async function initialiseCourseApp({ manifest, items, references, switchView, openReview,
-  getReviewProgress, getAccountId, restoreLibrary, localPreview, onlineReader }) {
+  getReviewProgress, getAccountId, restoreLibrary, localPreview, onlineReader, speak }) {
   const coursesPanel = document.querySelector('#courses-view');
   const lessonPanel = document.querySelector('#lesson-view');
+  let practiceController;
+  lessonPanel.addEventListener('play', event => {
+    if (event.target.tagName !== 'AUDIO') return;
+    practiceController?.stop();
+    for (const audio of lessonPanel.querySelectorAll('audio')) if (audio !== event.target) audio.pause();
+  }, true);
   const remedialPanel = document.querySelector('#remedial-view');
   let metadata;
   try {
@@ -508,10 +611,16 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
 
   function readerPosition() {
     const body = lessonPanel.querySelector('.reader-body');
-    if (!body?.getClientRects().length || body.getBoundingClientRect().top >= window.innerHeight) return null;
-    const selector = body.querySelector('[data-sentence-id]') ? '[data-sentence-id]' : '[data-block-id]';
-    const target = [...body.querySelectorAll(selector)].find(node => node.getBoundingClientRect().bottom > 100);
-    return target?.dataset.sentenceId || target?.dataset.blockId || null;
+    if (body?.getClientRects().length && body.getBoundingClientRect().top < window.innerHeight) {
+      const selector = body.querySelector('[data-sentence-id]') ? '[data-sentence-id]' : '[data-block-id]';
+      const target = [...body.querySelectorAll(selector)].find(node => node.getBoundingClientRect().bottom > 100);
+      if (target) return target.dataset.sentenceId || target.dataset.blockId;
+    }
+    const paragraph = [...lessonPanel.querySelectorAll('[data-reading-position]')].find(node => {
+      const bounds = node.getBoundingClientRect();
+      return bounds.top < window.innerHeight && bounds.bottom > 100;
+    });
+    return paragraph?.dataset.readingPosition || null;
   }
 
   function rememberLesson(route, position = null) {
@@ -554,6 +663,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
   const clearOnlineReader = () => lessonPanel.querySelector('.online-reading-text')?.replaceChildren();
   window.addEventListener('pagehide', () => {
     saveCoursePosition();
+    practiceController?.stop();
     if (onlineReader) {
       ++renderToken;
       clearOnlineReader();
@@ -565,7 +675,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
   window.addEventListener('jp-study-account-changed', () => {
     clearOnlineReader();
     if (activeRoute?.view === 'courses') renderCourses(activeRoute.year);
-    if (onlineReader && activeRoute?.module === 'reading') void navigate();
+    if (onlineReader && ['reading', 'listening'].includes(activeRoute?.module)) void navigate();
   });
 
   function save() {
@@ -577,8 +687,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
   }
 
   function renderCourses(year) {
-    const originals = catalog.filter(lesson => lesson.modules.reading.assetId).length;
-    const verified = catalog.filter(lesson => lesson.modules.reading.review === 'verified').length;
+    const practiceLessons = catalog.filter(lesson => lesson.reading).length;
     const recentEntries = recent.read().filter(entry => byKey.has(entry.key) && Object.hasOwn(MODULES, entry.module));
     const recentLink = entry => `<a href="${lessonUrl(entry.key, entry.module, entry.itemId)}" data-resume-reader="${html(entry.readerPosition || '')}">
       ${html(lessonLabel(byKey.get(entry.key)))} · ${MODULES[entry.module]}</a>`;
@@ -594,9 +703,9 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     </div>
     <div class="course-summary">
       <div><b>${catalog.length}</b><span>課堂</span></div>
-      ${originals ? `<div><b>${originals}</b><span>原課本 PDF</span></div><div><b>${verified}</b><span>已核對閱讀</span></div>` : ''}
+      ${practiceLessons ? `<div><b>${practiceLessons}</b><span>課內閱讀練習</span></div>` : ''}
     </div>
-    <p class="course-note">核對狀態按模組標示，已核對的範圍見課內說明。${originals ? '' : ' 原課本 PDF 與閱讀示範可透過本機預覽開啟。'}</p>
+    <p class="course-note">每課按教材標示來源及核對狀態。</p>
     <nav class="course-year-cards" data-course-nav="years" aria-label="按學年瀏覽">
       ${[1, 2, 3, 4].map(n => `<a class="course-year-card" data-course-year="${n}" href="${courseUrl(year === n ? null : n)}"
         aria-expanded="${year === n}" aria-controls="course-list"><b>第 ${n} 學年</b><span>${catalog.filter(lesson => lesson.schoolYear === n).length} 課</span></a>`).join('')}
@@ -650,6 +759,12 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       content.innerHTML = `<p class="content-origin">學校教材 · ${module.count} 項</p>
         <div class="course-material-list">${records.map(materialCard).join('')}</div>
         ${related.length ? `<h3>學校補充資料</h3><div class="course-material-list">${related.map(materialCard).join('')}</div>` : ''}`;
+      content.addEventListener('click', event => {
+        const button = event.target.closest('[data-material-review]');
+        if (!button) return;
+        saveCoursePosition();
+        openReview(lesson, type, button.dataset.materialReview);
+      });
       if (route.itemId) {
         const source = document.getElementById(`source-${route.itemId}`);
         if (source && content.contains(source)) return source;
@@ -660,7 +775,8 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     if (type === 'exercises') {
       content.innerHTML = `<article class="exercise-intro"><p class="content-origin">原創練習 · 可選題目 ${module.count} 題</p>
         <p>作答後可查看繁中解說、教材例句與原課連結。</p>
-        <button class="course-primary" id="start-lesson-exercises" ${module.available ? '' : 'disabled'}>開始本課五題</button></article>`;
+        <button class="course-primary" id="start-lesson-exercises" ${module.available ? '' : 'disabled'}>開始本課五題</button>
+        ${lesson.reading ? `<p><a href="${lessonUrl(lesson.key, 'reading')}?mode=questions">做本課閱讀理解 →</a></p>` : ''}</article>`;
       content.querySelector('button').addEventListener('click', () => start({ lessonKey: lesson.key }));
       return;
     }
@@ -669,6 +785,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const media = {
       isCurrent: () => token === renderToken,
       getAccountId, onlineReader,
+      vocabulary: items.filter(item => item.type === 'vocabulary' && lessonKey(item) === lesson.key),
       async load(id, mediaType) {
         const response = await privateFetch(assetUrl(id), mediaType);
         const blob = await response.blob();
@@ -678,8 +795,48 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         return url;
       }
     };
-    if (type === 'reading') await renderReading(content, lesson, media, route.itemId);
-    if (type === 'listening') await renderListening(content, module, media);
+    if (!lesson.reading) {
+      if (type === 'reading') await renderReading(content, lesson, media, route.itemId);
+      if (type === 'listening') await renderListening(content, module, media);
+      return;
+    }
+    const dialogue = type === 'listening' && lesson.local.reading?.kind === 'dialogue'
+      && lesson.local.reading.pages.some(page => page.readerId);
+    const original = type === 'reading'
+      ? Boolean(module.pages?.some(page => page.readerId) || (onlineReader && getAccountId() && module.online))
+      : Boolean(module.audioId || module.online || dialogue);
+    content.innerHTML = `${original ? '<div class="lesson-original"></div>' : ''}
+      <div class="lesson-reading-practice"><p role="status">正在載入本課練習…</p></div>
+      ${type === 'reading' && !original
+        ? referenceLinks(lesson, module.assetId && assetUrl(module.assetId)) : ''}`;
+    const originalView = content.querySelector('.lesson-original');
+    const practiceView = content.querySelector('.lesson-reading-practice');
+    const loadPractice = async () => {
+      try {
+        const response = await fetch(lesson.reading, { cache: 'no-cache' });
+        if (!response.ok) throw new Error('Missing reading lesson');
+        const practice = validateReadingPractice(await response.json(), lesson.key);
+        if (!practice) throw new Error('Invalid reading lesson');
+        if (!media.isCurrent()) return;
+        practiceController = renderReadingPractice(practiceView, practice, {
+          mode: route.mode,
+          listening: type === 'listening',
+          vocabulary: media.vocabulary,
+          accountId: getAccountId(),
+          speak: speak && (text => {
+            content.querySelectorAll('audio').forEach(audio => audio.pause());
+            return speak(text);
+          })
+        });
+      } catch {
+        if (media.isCurrent()) practiceView.innerHTML = '<p class="course-note" role="status">暫時未能載入本課練習。</p>';
+      }
+    };
+    await Promise.all([
+      loadPractice(),
+      originalView && (type === 'reading' || dialogue ? renderReading(originalView, lesson, media, route.itemId)
+        : renderListening(originalView, module, media))
+    ]);
   }
 
   function questionFeedback(question, answer, index) {
@@ -762,6 +919,8 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const route = parseCourseRoute(location.hash);
     const previous = activeRoute;
     const token = ++renderToken;
+    practiceController?.stop();
+    practiceController = undefined;
     clearOnlineReader();
     activeRoute = route;
     activeUrl = location.href;
@@ -798,8 +957,8 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       const target = await renderLesson(route);
       if (token !== renderToken) return;
       if (anchor) {
-        const readerTarget = [...lessonPanel.querySelectorAll('[data-sentence-id], [data-block-id]')]
-          .find(node => node.dataset.sentenceId === anchor || node.dataset.blockId === anchor);
+        const readerTarget = [...lessonPanel.querySelectorAll('[data-sentence-id], [data-block-id], [data-reading-position]')]
+          .find(node => node.dataset.sentenceId === anchor || node.dataset.blockId === anchor || node.dataset.readingPosition === anchor);
         if (readerTarget) readerTarget.scrollIntoView({ block: 'start' });
         else if (position) window.scrollTo(0, position.scroll);
       } else if (position) {

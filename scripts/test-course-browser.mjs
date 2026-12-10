@@ -364,6 +364,17 @@ try {
     'remedial feedback fits at 200% text');
   await page.evaluate(() => document.documentElement.style.fontSize = '');
 
+  for (const type of ['vocabulary', 'grammar']) {
+    await route(`/lesson/y4-intermediate-1-l12/${type}`);
+    const item = lesson.locator('.course-material').nth(2);
+    const title = await item.locator(':scope > h3').textContent();
+    await item.getByRole('button', { name: '溫習這張卡' }).click();
+    await waitRoute('/review');
+    assert.equal(await page.locator('#flashcard .card-front h2').textContent(), title);
+    await page.goBack();
+    await item.waitFor();
+  }
+
   const directoryStatusCount = async (module, status) => {
     let count = 0;
     for (const [year, expectedTiles] of yearCounts) {
@@ -379,7 +390,7 @@ try {
     const intermediate = 'y3-intermediate-1-l01';
     const readerCases = [[beginner, 9], [intermediate, 13]];
     const reader = lesson.locator('.reader-body');
-    const modeButton = mode => lesson.locator(`.reader-furigana-controls [data-furigana-mode="${mode}"]`);
+    const modeButton = name => lesson.locator('.reader-furigana-controls').getByRole('button', { name });
     const firstReading = reader.locator('rt').first();
     for (const [key, sentenceCount] of readerCases) {
       await route(`/lesson/${key}/reading`);
@@ -394,37 +405,31 @@ try {
       const size = await reader.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
       await page.locator('#reader-larger').click();
       assert.ok(await reader.evaluate(element => parseFloat(getComputedStyle(element).fontSize)) > size);
+      await page.locator('.reader-scan summary').click();
       await page.locator('#show-page').click();
       await page.waitForFunction(() => document.querySelector('#original-page-image')?.naturalWidth > 0);
       await page.locator('#page-zoom-in').click();
       assert.equal(await page.locator('#original-page-image').evaluate(element => element.style.width), '125%');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       assert.match(await page.locator('#private-offline-status').innerText(), /部分閱讀資料/);
-      const openPdf = page.waitForResponse(response => response.url().includes(`/asset/${key}-original-v1`) && response.ok());
-      await page.locator('.full-original summary').click();
-      await openPdf;
+      assert.equal(await page.locator('iframe').count(), 0, 'reading starts with the native text');
+      assert.equal(await page.locator('.original-reference').isVisible(), false);
+      await page.locator('.course-references summary').click();
+      assert.match(await page.locator('.original-reference').getAttribute('href'), new RegExp(`/asset/${key}-original-v1#page=`));
       await page.locator('#download-private').click();
       await page.waitForFunction(() => document.querySelector('#private-offline-status').textContent.includes('已可離線'));
     }
 
     await page.locator('#show-reader').click();
-    assert.equal(await modeButton('show').getAttribute('aria-pressed'), 'true');
+    await modeButton('隱藏平假名').waitFor();
     assert.equal(await firstReading.isVisible(), true);
-    await modeButton('hide').click();
-    assert.equal(await modeButton('hide').getAttribute('aria-pressed'), 'true');
+    await modeButton('隱藏平假名').click();
     assert.equal(await firstReading.isVisible(), false);
-    await modeButton('tap').click();
-    const reveal = reader.locator('.reader-ruby-button').first();
-    assert.equal(await reveal.getAttribute('aria-pressed'), 'false');
-    await reveal.press('Enter');
-    assert.equal(await reveal.getAttribute('aria-pressed'), 'true');
-    assert.equal(await reveal.locator('rt').isVisible(), true);
-    assert.equal(await lesson.locator('.reader-ruby-announcement').textContent(), await reveal.locator('rt').textContent());
-    await reveal.press('Space');
-    assert.equal(await reveal.locator('rt').isVisible(), false);
     await page.reload();
-    await reveal.waitFor();
-    assert.equal(await modeButton('tap').getAttribute('aria-pressed'), 'true');
+    await modeButton('顯示平假名').waitFor();
+    assert.equal(await firstReading.isVisible(), false);
+    await modeButton('顯示平假名').press('Enter');
+    assert.equal(await firstReading.isVisible(), true);
     await reader.locator('[data-sentence-id]').nth(6).evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
     const firstSentence = await reader.locator('[data-sentence-id]').first().getAttribute('data-sentence-id');
     const readerAnchor = await page.waitForFunction(({ key, lessonKey, firstSentence }) => {
@@ -458,7 +463,7 @@ try {
     const tracks = available.filter(entry => entry.listening?.audioId).length;
     assert.equal(await directoryStatusCount('reading', 'verified'), checked);
     assert.equal(await directoryStatusCount('reading', 'unverified'), pdfs - checked);
-    assert.equal(await directoryStatusCount('listening', 'missing'), studyManifest.lessons.length - tracks);
+    assert.equal(await directoryStatusCount('listening', 'practice'), studyManifest.lessons.length - tracks);
 
     const year4Readers = Object.entries(privateLessons)
       .filter(([key, entry]) => key.startsWith('y4-') && entry.reading?.pages.length);
@@ -472,25 +477,20 @@ try {
           assert.ok(await reader.locator('[data-sentence-id]').count());
           const annotations = reader.locator('rt');
           assert.ok(await annotations.count());
-          assert.doesNotMatch((await annotations.allTextContents()).join(''), /[ぁ-ゖ]/u);
+          assert.doesNotMatch((await annotations.allTextContents()).join(''), /[ァ-ヺ]/u);
           if (key === year4Readers[0][0]) {
-            const kana = lesson.getByRole('group', { name: '注音字體' });
-            const katakana = kana.getByRole('button', { name: '片假名', exact: true });
-            const original = kana.getByRole('button', { name: '原書假名' });
-            assert.equal(await katakana.getAttribute('aria-pressed'), 'true');
             const sentenceIds = await reader.locator('[data-sentence-id]').evaluateAll(nodes => nodes.map(node => node.dataset.sentenceId));
-            await original.press('Enter');
-            assert.match((await annotations.allTextContents()).join(''), /[ぁ-ゖ]/u);
-            assert.equal(await original.getAttribute('aria-pressed'), 'true');
+            await modeButton('隱藏平假名').press('Enter');
+            assert.equal(await annotations.first().isVisible(), false);
             await page.reload();
-            await original.waitFor();
-            assert.equal(await original.getAttribute('aria-pressed'), 'true');
-            await katakana.press('Enter');
-            assert.equal(await katakana.getAttribute('aria-pressed'), 'true');
+            await modeButton('顯示平假名').waitFor();
+            await modeButton('顯示平假名').press('Enter');
+            assert.equal(await annotations.first().isVisible(), true);
             assert.deepEqual(await reader.locator('[data-sentence-id]').evaluateAll(nodes => nodes.map(node => node.dataset.sentenceId)), sentenceIds);
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
           }
         }
+        await page.locator('.reader-scan summary').click();
         await page.locator('#show-page').click();
       }
       await page.waitForFunction(() => document.querySelector('#original-page-image')?.naturalWidth > 0);
@@ -500,7 +500,7 @@ try {
         const rate = page.locator('#narration-rate');
         assert.equal(await rate.locator('option').count(), 8);
         await rate.selectOption('0.75');
-        assert.equal(await page.locator('audio').evaluate(player => player.playbackRate), 0.75);
+        assert.equal(await page.locator('.reading-narration audio').evaluate(player => player.playbackRate), 0.75);
       }
       if (entry.reading.pages.length > 1) {
         const next = entry.reading.pages[1];
@@ -508,11 +508,11 @@ try {
         await page.locator('.reader-pages a').nth(1).click();
         await waitRoute(pageLink);
         assert.match(await page.locator('.reader-pages [aria-current="page"]').innerText(), new RegExp(String(next.printedPage)));
-        assert.match(await page.locator('.private-source-actions a').getAttribute('href'), new RegExp(`#page=${next.page}$`));
+        assert.match(await page.locator('.original-reference').getAttribute('href'), new RegExp(`#page=${next.page}$`));
         if (next.studyId) {
           const annotations = reader.locator('rt');
           await annotations.first().waitFor({ state: 'attached' });
-          assert.doesNotMatch((await annotations.allTextContents()).join(''), /[ぁ-ゖ]/u);
+          assert.doesNotMatch((await annotations.allTextContents()).join(''), /[ァ-ヺ]/u);
         }
         await page.locator('#download-private').click();
         await page.waitForFunction(() => document.querySelector('#private-offline-status')?.textContent.includes('已可離線'));
@@ -549,7 +549,8 @@ try {
       await page.reload();
       await page.locator('.reader-block').first().waitFor();
       assert.equal(await reader.locator('[data-sentence-id]').count(), sentenceCount);
-      assert.equal(await modeButton('tap').getAttribute('aria-pressed'), 'true');
+      await modeButton('隱藏平假名').waitFor();
+      await page.locator('.reader-scan summary').click();
       await page.locator('#show-page').click();
       await page.waitForFunction(() => document.querySelector('#original-page-image')?.naturalWidth > 0);
       assert.match(await page.locator('#private-offline-status').innerText(), /已可離線/);
@@ -574,9 +575,10 @@ try {
       return time;
     });
     assert.ok(audio > 0, 'cached audio plays offline');
-    await route('/lesson/y1-beginner-1-l02/reading');
+    await route('/lesson/y1-beginner-1-l03/reading');
     await page.waitForFunction(() => document.querySelector('.module-heading .module-status')?.textContent === '未核對');
-    assert.match(await page.locator('#private-offline-status').innerText(), /尚未準備/);
+    await page.locator('.reading-practice').waitFor();
+    assert.equal(await page.locator('.original-reference').isVisible(), false);
 
     const originalText = await page.evaluate(async () => {
       const cache = await caches.open('jp-study-private-v1');
@@ -609,29 +611,26 @@ try {
     await closeTools();
     await page.reload();
     await waitForCount('.course-year-card', 4);
-    assert.equal(await directoryStatusCount('reading', 'missing'), 54);
-    assert.equal(await directoryStatusCount('reading', 'online'), 8);
+    assert.equal(await directoryStatusCount('reading', 'practice'), 62);
   } else {
-    assert.equal(await directoryStatusCount('reading', 'missing'), 54);
-    assert.equal(await directoryStatusCount('reading', 'online'), 8);
-    assert.equal(await directoryStatusCount('listening', 'online'), 8);
+    assert.equal(await directoryStatusCount('reading', 'practice'), 62);
+    assert.equal(await directoryStatusCount('listening', 'practice'), 62);
     const year4Last = '/lesson/y4-intermediate-1-l12';
     await route(`${year4Last}/reading`);
-    const source = lesson.locator('.online-reading-text');
+    const source = lesson.locator('.reading-practice');
     await source.waitFor();
-    assert.match(await source.innerText(), /登入/);
+    assert.match(await source.innerText(), /原創閱讀/);
+    assert.equal(await source.locator('[data-practice-mode]').count(), 7);
+    assert.ok(await source.locator('ruby').count());
     assert.equal(await lesson.locator('a[href*="/static/textbook/"]').count(), 0);
-    await lesson.getByRole('link', { name: '原書第 167 頁' }).click();
-    await waitRoute(`${year4Last}/reading?item=p-12`);
-    assert.equal(await lesson.getByRole('link', { name: '原書第 167 頁' }).getAttribute('aria-current'), 'page');
+    assert.equal(await lesson.locator('.online-reading-text').count(), 0);
+    await route(`${year4Last}/listening`);
     const audio = lesson.locator('audio');
-    const src = await audio.getAttribute('src');
+    assert.match(await audio.getAttribute('src'), /^https:\/\/ttrw\.jp/);
     assert.equal(await audio.getAttribute('preload'), 'none');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       'the public textbook and player fit on a mobile viewport');
     await lesson.locator('#narration-rate').selectOption('0.75');
-    await route(`${year4Last}/listening`);
-    assert.equal(await audio.getAttribute('src'), src);
     assert.equal(await lesson.locator('#narration-rate').inputValue(), '0.75');
     assert.equal(await audio.evaluate(element => element.playbackRate), 0.75);
     await route('/courses');
@@ -648,9 +647,10 @@ try {
   await waitOfflineState('offline');
   if (!sourceRoot) {
     await route('/lesson/y4-intermediate-1-l12/reading?item=p-12');
-    const source = lesson.locator('.online-reading-text');
-    assert.match(await source.innerText(), /連線/);
-    assert.equal(await lesson.getByRole('link', { name: '原書第 167 頁' }).getAttribute('aria-current'), 'page');
+    const source = lesson.locator('.reading-practice');
+    assert.match(await source.innerText(), /原創閱讀/);
+    await source.locator('[data-practice-mode="translation"]').click();
+    assert.match(await source.locator('.rp-workspace').innerText(), /繁中翻譯/);
   }
   await route('/remedial');
   await quiz.locator('#question-feedback-title').waitFor();

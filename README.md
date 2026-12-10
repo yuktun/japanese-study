@@ -8,11 +8,13 @@ Personal Japanese revision archive based on **大家的日本語 (Minna no Nihon
 
 The course directory contains 62 lessons in the order defined by [the course map](data/course-map.json). Open any lesson to reach vocabulary, grammar, reading, listening, and exercises. The five-question practice draws from all four years or a selected lesson. Answers show a Traditional Chinese explanation, a translated Japanese sentence from the school material, and a link to the relevant item in the lesson. The 1,846 original questions were compiled with AI assistance and are marked **未核對**. They leave the existing 3,122 vocabulary items, 319 grammar points, and 8 school references in place.
 
-The directory shows four year cards and opens one year at a time. Use **跨年搜尋** to search the existing Library, then **回原課** to jump to the source item. Browser Back restores the search and the selected result. Previous and next lesson links follow school order and keep the current module. **繼續上次** returns to a recently opened lesson and, in the two readers, its saved text position. Each browser keeps up to five recent lessons per guest or signed-in account.
+The directory shows four year cards and opens one year at a time. Use **跨年搜尋** to search the existing Library, then **回原課** to jump to the source item. Browser Back restores the search and the selected result. Previous and next lesson links follow school order and keep the current module. **繼續上次** returns to a recently opened lesson and its saved reading position. Each browser keeps up to five recent lessons per guest or signed-in account.
 
 Practice stores its sessions and wrong answers in the current browser. It uses eligible wrong flashcards to help choose questions. Answering a practice question correctly clears that mistake from the practice queue and keeps the flashcard record and bookmark intact.
 
-On the website, sign in to your Google account to open your Year 4 text reader. The reading passages and annotations are served from your private account, with a connection. Full-passage recordings play online from 天天日文. The offline package covers the course directory, vocabulary, grammar and practice. On Windows, the local preview also uses the private files listed below.
+All 62 lessons have a guest-accessible **App 原創閱讀** with three original paragraphs, Traditional Chinese translations, hiragana that can be hidden, three comprehension questions, evidence finding, vocabulary cards, a resumable exam, and mistake review. The Listening tab also offers clearly labelled device-synthesized practice with an optional transcript. Reading and listening practice histories are separate from the existing five-question remedial practice and are saved by lesson and account on the device.
+
+The Year 4 website also retains the existing account-only textbook reader and online full-passage recordings from 天天日文. The standard offline package includes the public original passages, translations and questions alongside the directory, vocabulary, grammar and practice. The Windows preview can also load the private sources listed below.
 
 ### Local preview
 
@@ -26,12 +28,12 @@ On Windows, the server looks for the private source manifest under `%LOCALAPPDAT
 
 | Material | Current coverage in the local preview |
 | --- | --- |
-| Reading | All 62 original lesson PDFs are available. The two Year 1 and 3 pilots and all eight Year 4 lessons have source-checked Japanese readers and zoomable scans. The Year 4 set contains nine reading pages with furigana. An article spanning two pages supports direct links to either page. The other 52 PDFs are marked **未核對**. |
-| Listening | The Year 3 pilot and all eight Year 4 lessons have original full-passage recordings, available in the Listening module and alongside the reading. Each has speed controls. They are marked **未核對** for sentence alignment. The remaining 53 lessons are marked **未有資料** for listening. |
+| Reading | Thirteen lessons have source-checked Japanese readers (2 Year 1, 1 Year 2, 2 Year 3, 8 Year 4), with 97 translated blocks and 39 original comprehension questions based on the textbook. Source page references and zoomable scans open from collapsed reference controls. The other 49 original textbook readings are awaiting transcription and review. |
+| Listening | Thirteen local lessons have authentic recordings, including three beginner conversations. Local **播放本段** controls use the matching original recordings for 89 blocks. Eight blocks have no segment control because their boundaries remain uncertain. Independent dialogue recordings are distinguished from reading recordings and the public synthesized exercises. |
 | Study guides | 50 private beginner study-guide PDFs are linked separately and marked **未核對**. |
 | Vocabulary and grammar | Existing school PDF data is available across all 62 lessons and marked **未核對** in the directory. |
 
-Year 4's checked text reader shows katakana pronunciation by default. Select **原書假名** to see the original annotations. The reader remembers your choice and keeps the Japanese text as printed.
+The original and textbook readers show hiragana pronunciation. The display toggle remembers your choice and keeps the Japanese text as printed.
 
 To cache a lesson's PDF and any available reader or scanned page, select **準備本課閱讀離線副本** in that lesson. Opening the available listening page also attempts to save its audio for offline play. The private media cache is separate from the basic package. In **工具 → 離線使用**, **移除私人教材副本** clears downloaded PDFs, images, readers, and audio while retaining school data and study progress.
 
@@ -41,6 +43,7 @@ To cache a lesson's PDF and any available reader or scanned page, select **準�
 node scripts/test-course-expansion.mjs
 node --test scripts/test-lesson-reader.mjs
 node --test scripts/test-local-server.mjs
+node scripts/test-reading-practice.mjs
 node scripts/test-course-browser.mjs
 ```
 
@@ -131,7 +134,7 @@ Flashcard answer status, bookmarks, and review progress remain in browser-local 
 
 ## Optional account sync
 
-Google login is optional. Without it, `jp-study-flashcard-review-progress` remains the local source of truth and the app works offline. After login, progress is still saved locally first; changes are batched to Firestore when a connection is available. Each card is stored separately at `users/{uid}/progress/{encoded-card-id}` with `schemaVersion`, `cardId`, `status`, `bookmarked`, `lastReviewed`, and a server-confirmed `updatedAt` timestamp. Lesson data is never uploaded.
+Google login is optional for the public study content. The local source of truth for flashcards is `jp-study-flashcard-review-progress`. After login, progress is still saved locally first and batched to Firestore when a connection is available. Each card is stored separately at `users/{uid}/progress/{encoded-card-id}` with `schemaVersion`, `cardId`, `status`, `bookmarked`, `lastReviewed`, and a server-confirmed `updatedAt` timestamp. Reading practice on this device uses separate storage keys.
 
 On a first sign-in with existing local progress, the app creates an account-scoped local backup and asks whether to merge, use cloud progress, or retain local progress for now. Merge retains cards unique to either side, retains bookmarks from both, and uses the newest trustworthy `lastReviewed` for conflicting answer states. Ties or missing timestamps are disclosed before confirmation and keep the local state. Logging out restores the pre-login guest snapshot; cloud progress and pending writes are never shown to the next account.
 

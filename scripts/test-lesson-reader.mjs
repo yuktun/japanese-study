@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { katakanaReading, validateReaderStudy } from '../src/lesson-reader.mjs';
+import { hiraganaReading, validateReaderStudy } from '../src/lesson-reader.mjs';
 
 const page = { assetId: 'test-page' };
 const readerBlocks = [
@@ -23,10 +23,10 @@ const study = {
   ]
 };
 
-test('converts annotation kana and preserves small kana, katakana and long sound marks', () => {
-  assert.equal(katakanaReading('がっこう'), 'ガッコウ');
-  assert.equal(katakanaReading('ちゅうがくセーター'), 'チュウガクセーター');
-  assert.equal(katakanaReading('ゔゕゖ'), 'ヴヵヶ');
+test('renders annotation kana in hiragana while preserving small kana and long sound marks', () => {
+  assert.equal(hiraganaReading('ガッコウ'), 'がっこう');
+  assert.equal(hiraganaReading('ちゅうがくセーター'), 'ちゅうがくせーたー');
+  assert.equal(hiraganaReading('ヴヵヶ'), 'ゔゕゖ');
 });
 
 test('joins annotations to the exact source page, ordered blocks, speakers and whitespace', () => {
