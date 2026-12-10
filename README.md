@@ -169,6 +169,13 @@ Japanese pronunciation uses the browser's Japanese speech-synthesis voice. It ma
 
 ### PWA release check
 
+The app starts from a compact package of the public course data. The per-lesson files in `data/manifest.json` are the authoring source. After editing them, rebuild and validate the package:
+
+```bash
+node scripts/build-course-boot.mjs
+node scripts/validate-data.mjs
+```
+
 Before releasing app changes, update `CACHE_VERSION` in `sw.js` so the browser can offer the new offline package. Then run:
 
 ```bash

@@ -570,7 +570,7 @@ async function renderListening(content, module, media) {
 }
 
 export async function initialiseCourseApp({ manifest, items, references, switchView, openReview,
-  getReviewProgress, getAccountId, restoreLibrary, localPreview, onlineReader, speak }) {
+  getReviewProgress, getAccountId, restoreLibrary, localPreview, onlineReader, speak, getReading }) {
   const coursesPanel = document.querySelector('#courses-view');
   const lessonPanel = document.querySelector('#lesson-view');
   let practiceController;
@@ -831,9 +831,12 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const practiceView = content.querySelector('.lesson-reading-practice');
     const loadPractice = async () => {
       try {
-        const response = await fetch(lesson.reading, { cache: 'no-cache' });
-        if (!response.ok) throw new Error('Missing reading lesson');
-        const practice = validateReadingPractice(await response.json(), lesson.key);
+        let practice = validateReadingPractice(getReading?.(lesson.reading), lesson.key);
+        if (!practice) {
+          const response = await fetch(lesson.reading, { cache: 'no-cache' });
+          if (!response.ok) throw new Error('Missing reading lesson');
+          practice = validateReadingPractice(await response.json(), lesson.key);
+        }
         if (!practice) throw new Error('Invalid reading lesson');
         if (!media.isCurrent()) return;
         practiceController = renderReadingPractice(practiceView, practice, {

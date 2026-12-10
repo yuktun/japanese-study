@@ -69,7 +69,7 @@ const closeTools = async () => {
 };
 const waitOfflineState = state => page.waitForFunction(state => navigator.serviceWorker.controller
   && document.querySelector('#offline-status').dataset.state === state, state);
-const lessonPath = studyManifest.lessons[0].vocabulary;
+const lessonPath = './data/course-boot.json';
 const corePack = () => page.evaluate(async path => {
   for (const name of await caches.keys()) {
     if (!name.startsWith('jp-study-offline-')) continue;
@@ -156,6 +156,7 @@ try {
   let releaseReference;
   const referenceGate = new Promise(resolve => { releaseReference = resolve; });
   try {
+    await slowPage.route(url => url.pathname.endsWith('/data/course-boot.json'), target => target.abort());
     await slowPage.route(url => url.pathname.endsWith('/data/year1/lesson03/reference.json'), async target => {
       await referenceGate;
       await target.continue();
@@ -171,8 +172,20 @@ try {
     releaseReference();
     await slowContext.close();
   }
+  const startupData = new Set();
+  const recordStartupData = request => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith('/data/')) startupData.add(pathname);
+  };
+  page.on('request', recordStartupData);
   await page.goto(base);
   await waitForCount('.course-year-card', 4);
+  await route('/lesson/y1-beginner-1-l01/reading');
+  await page.locator('.lesson-reading-practice').waitFor();
+  assert.deepEqual([...startupData], ['/data/course-boot.json'], 'the directory and first article share one public data file');
+  page.off('request', recordStartupData);
+  await page.evaluate(key => localStorage.removeItem(key), recentGuestKey);
+  await route('/courses');
   await waitOfflineState('online');
   assert.equal(await corePack(), null, 'a fresh profile has no full core pack');
   await openTools();

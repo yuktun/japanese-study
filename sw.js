@@ -1,6 +1,6 @@
 /* Bump CACHE_VERSION and check ESTIMATED_BYTES when releasing app or lesson changes. */
-const CACHE_VERSION='2026-12-10-course-reading-2';
-const ESTIMATED_BYTES=4050000;
+const CACHE_VERSION='2026-12-10-fast-study-1';
+const ESTIMATED_BYTES=3430000;
 const LEGACY_CACHE_PREFIX='jp-study-offline-';
 const SCOPED_PACKAGE_PREFIX=`${LEGACY_CACHE_PREFIX}package-`;
 const PACKAGE_PREFIX=`${SCOPED_PACKAGE_PREFIX}${encodeURIComponent(self.registration.scope)}-`;
@@ -34,6 +34,7 @@ const CORE_ASSETS=[
   './src/progress-storage.mjs',
   './src/progress-sync.mjs',
   './data/manifest.json',
+  './data/course-boot.json',
   './data/course-map.json',
   './data/conjugation/forms.json',
   './data/conjugation/verbs.json',
@@ -47,6 +48,7 @@ const scopeUrl=path=>new URL(path,self.registration.scope).toString();
 const APP_URL=scopeUrl('./');
 const INDEX_URL=scopeUrl('./index.html');
 const MANIFEST_URL=scopeUrl('./data/manifest.json');
+const BOOT_URL=scopeUrl('./data/course-boot.json');
 const MARKER_URL=scopeUrl(READY_MARKER);
 const STATE_URL=scopeUrl('__jp_study_pack_state__');
 const CORE_URLS=CORE_ASSETS.map(scopeUrl);
@@ -133,10 +135,11 @@ async function inspectPackage(cacheName){
   if(!markerResponse||!manifestResponse)return null;
   try{
     const marker=await markerResponse.json();
-    const lessons=lessonUrls(await manifestResponse.json());
+    const manifest=await manifestResponse.json();
     const cachedUrls=new Set(keys.map(request=>request.url));
     const legacy=legacyCache(cacheName);
-    const requiredUrls=new Set([...(legacy?LEGACY_REQUIRED_URLS:marker.core),...lessons]);
+    const bundled=!legacy&&marker.core?.includes(BOOT_URL);
+    const requiredUrls=new Set([...(legacy?LEGACY_REQUIRED_URLS:marker.core),...(bundled?[]:lessonUrls(manifest))]);
     const count=[...cachedUrls].filter(packAsset).length;
     if(typeof marker.version!=='string'||count!==marker.assets||(!legacy&&requiredUrls.size!==count)
         ||![...requiredUrls].every(url=>cachedUrls.has(url)))return null;
@@ -230,7 +233,7 @@ async function downloadPackage(job){
       const cache=await caches.open(cacheName);
       const bytes=await storeAsset(cache,MANIFEST_URL,signal);
       const manifest=await (await cache.match(MANIFEST_URL)).json();
-      const urls=[...new Set([...CORE_URLS,...lessonUrls(manifest)])];
+      const urls=CORE_URLS;
       job.total=urls.length;
       job.completed=1;
       job.bytes=bytes;
@@ -241,6 +244,12 @@ async function downloadPackage(job){
         job.completed++;
         await progress();
       });
+      const bundle=await (await cache.match(BOOT_URL)).json();
+      if(bundle?.version!==1||JSON.stringify(bundle.manifest)!==JSON.stringify(manifest)||!bundle.groups
+          ||manifest.lessons.some(lesson=>['vocabulary','grammar','reference','reading']
+            .some(type=>lesson[type]&&!Object.hasOwn(bundle.groups,lesson[type])))){
+        throw new Error('Incomplete offline course data.');
+      }
       await cache.put(MARKER_URL,jsonResponse({version:CACHE_VERSION,core:CORE_URLS,assets:urls.length,bytes:job.bytes}));
       if(!await inspectPackage(cacheName))throw new Error('Incomplete offline package.');
       if(self.serviceWorker?.state==='redundant')job.controller.abort();

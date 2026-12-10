@@ -3,6 +3,7 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lessonKey } from '../src/course-catalog.mjs';
 import { validateReadingPractice } from '../src/reading-practice.mjs';
+import { checkCourseBoot } from './build-course-boot.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const required={
@@ -174,4 +175,5 @@ for(const [lessonIndex,lesson] of manifest.lessons.entries()){
   }
 }
 
+await checkCourseBoot();
 console.log(`Data validation passed: ${manifest.lessons.length} lesson(s), ${itemCount} item(s), ${ids.size} unique id(s).`);

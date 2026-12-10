@@ -1,4 +1,4 @@
-import {initialiseCourseApp} from './src/course-app.mjs?v=course-reading-2';
+import {initialiseCourseApp} from './src/course-app.mjs?v=fast-study-1';
 import {filterReviewDeck,normalizeReviewProgress,resetReviewStatuses,reviewCounts,reviewKeyFor,reviewRecordFor,sequenceForReviewMode,setReviewStatus,toggleReviewBookmark} from './src/flashcard-review.mjs?v=flashcard-mode-reset-1';
 import {orderCurriculumLessons} from './src/curriculum-order.mjs?v=curriculum-order-1';
 import {initialisePwa} from './src/pwa-client.mjs?v=pwa-1';
@@ -17,6 +17,30 @@ const $=selector=>document.querySelector(selector);
 const $$=selector=>[...document.querySelectorAll(selector)];
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const compactLessonLayout=window.matchMedia('(max-width:780px)');
+
+async function publicJson(path,signal){
+  const response=await fetch(path,{cache:'no-cache',signal});
+  if(!response.ok)throw new Error(`${path} 載入失敗 (${response.status})`);
+  return response.json();
+}
+
+async function loadCourseBoot(){
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),16000);
+  try{
+    const bundle=await publicJson('./data/course-boot.json?v=fast-study-1',controller.signal);
+    if(bundle?.version!==1||!Array.isArray(bundle.manifest?.lessons)||!bundle.manifest.lessons.length||!bundle.groups){
+      throw new Error('課程資料格式無效');
+    }
+    for(const lesson of bundle.manifest.lessons){
+      for(const type of ['vocabulary','grammar','reference']){
+        if(lesson[type]&&!Array.isArray(bundle.groups[lesson[type]]))throw new Error('課程資料不完整');
+      }
+      if(lesson.reading&&bundle.groups[lesson.reading]?.key!==lessonKey(lesson))throw new Error('閱讀資料不完整');
+    }
+    return bundle;
+  }finally{clearTimeout(timeout);}
+}
 
 async function loadLessonReference(lesson){
   try{
@@ -38,30 +62,29 @@ async function loadLessonReference(lesson){
 
 async function loadData(){
   try{
-    const manifestResponse=await fetch('./data/manifest.json?v=course-reading-2',{cache:'no-cache'});
-    if(!manifestResponse.ok)throw new Error(`教材清單載入失敗 (${manifestResponse.status})`);
-    const manifest=await manifestResponse.json();
+    const bundle=await loadCourseBoot().catch(()=>null);
+    const manifest=bundle?.manifest??await publicJson('./data/manifest.json?v=course-reading-2');
     if(!Array.isArray(manifest.lessons))throw new Error('教材清單格式無效');
     state.lessons=manifest.lessons;
     const groups=await Promise.all(manifest.lessons.flatMap(lesson=>['vocabulary','grammar'].filter(type=>lesson[type]).map(async type=>{
-      const response=await fetch(`${lesson[type]}?v=year1-complete`,{cache:'no-cache'});
-      if(!response.ok)throw new Error(`${lesson[type]} 載入失敗 (${response.status})`);
-      const items=await response.json();
+      const items=bundle?bundle.groups[lesson[type]]:await publicJson(`${lesson[type]}?v=year1-complete`);
       if(!Array.isArray(items))throw new Error(`${lesson[type]} 格式無效`);
       return items.map(item=>({...item,type}));
     })));
     state.all=groups.flat();
+    if(bundle)state.references=manifest.lessons.flatMap(lesson=>lesson.reference?bundle.groups[lesson.reference]:[]);
     initialiseFilters();resetDeck();renderLibrary();$('#edit-deck').disabled=false;
     await initialiseCourseApp({
       manifest,items:state.all,references:state.references,switchView,localPreview,
       getReviewProgress:()=>state.reviewProgress,openReview:openLessonReview,
       getAccountId:()=>accountId,restoreLibrary:restoreLibraryNavigation,speak:speakJapanese,
+      getReading:path=>bundle?.groups[path],
       onlineReader:localPreview ? null : {
         load:(uid,pageId)=>progressSync.readLessonPage(uid,pageId),
         signIn:()=>progressSync.login()
       }
     });
-    manifest.lessons.filter(lesson=>lesson.reference).forEach(lesson=>void loadLessonReference(lesson));
+    if(!bundle)manifest.lessons.filter(lesson=>lesson.reference).forEach(lesson=>void loadLessonReference(lesson));
   }catch(error){
     console.error(error);
     $('#card-content').innerHTML='<p class="card-prompt">資料暫時載入唔到</p><h2 style="font-size:1.5rem">請重新整理頁面</h2>';

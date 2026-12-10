@@ -8,6 +8,7 @@ const root=resolve(import.meta.dirname,'..');
 const workerSource=await readFile(resolve(root,'sw.js'),'utf8');
 const scope='https://example.test/study/';
 const manifestUrl=`${scope}data/manifest.json`;
+const bootUrl=`${scope}data/course-boot.json`;
 const markerUrl=`${scope}__jp_study_offline_ready__`;
 const privateUrl='https://example.test/__local/asset/private-pdf';
 const otherScope='https://example.test/other/';
@@ -102,13 +103,14 @@ function worker(source=workerSource){
 
 const first=worker();
 const manifest=JSON.parse(await readFile(resolve(root,'data/manifest.json'),'utf8'));
-const lessonAssets=manifest.lessons.flatMap(lesson=>['vocabulary','grammar','reference','reading'].map(key=>lesson[key]).filter(Boolean));
-assert.ok(lessonAssets.length>0);
-assert.equal(new Set(lessonAssets).size,lessonAssets.length,'every manifest lesson resource is listed exactly once');
-for(const asset of [...first.core,...lessonAssets]){
+const legacyLessonAssets=manifest.lessons.flatMap(lesson=>['vocabulary','grammar','reference','reading'].map(key=>lesson[key]).filter(Boolean));
+assert.ok(legacyLessonAssets.length>0);
+assert.equal(new Set(legacyLessonAssets).size,legacyLessonAssets.length,'every manifest lesson resource is listed exactly once');
+const currentUrls=first.core.map(asset=>new URL(asset,scope).href);
+for(const asset of [...first.core,...legacyLessonAssets]){
   payloads.set(new URL(asset,scope).href,await readFile(resolve(root,asset==='./'?'index.html':asset)));
 }
-const payloadBytes=[...payloads.values()].reduce((sum,body)=>sum+body.byteLength,0);
+const payloadBytes=currentUrls.reduce((sum,url)=>sum+payloads.get(url).byteLength,0);
 assert.ok(Math.abs(first.estimate-payloadBytes)/payloadBytes<0.05,'the displayed estimate tracks the public inventory');
 
 await first.dispatch('install');
@@ -136,8 +138,8 @@ const downloaded=await first.status();
 assert.equal(downloaded.ready,true);
 assert.equal(downloaded.version,first.version);
 assert.equal(downloaded.bytes,payloadBytes);
-assert.equal(downloaded.completed,payloads.size);
-assert.equal(downloaded.total,payloads.size);
+assert.equal(downloaded.completed,currentUrls.length);
+assert.equal(downloaded.total,currentUrls.length);
 assert.equal(downloaded.updateAvailable,false);
 assert.ok(maxInFlight>1&&maxInFlight<=4,'the full inventory downloads at bounded concurrency');
 assert.ok(messages.some(message=>message.downloading&&message.completed>0&&message.completed<message.total));
@@ -151,11 +153,13 @@ assert.ok(await originalCache.match(markerUrl));
 await originalCache.delete(manifestUrl);
 assert.equal((await first.status()).state,'incomplete','a marker cannot hide a missing manifest');
 await originalCache.put(manifestUrl,manifestResponse);
-const lessonUrl=new URL(lessonAssets[0],scope).href;
+const lessonUrl=bootUrl;
 const lessonResponse=await originalCache.match(lessonUrl);
 await originalCache.delete(lessonUrl);
 assert.equal((await first.status()).ready,false,'a missing lesson cannot be reported as ready');
 await originalCache.put(lessonUrl,lessonResponse);
+assert.equal(await originalCache.match(new URL(legacyLessonAssets[0],scope).href),undefined,
+  'the current package uses the bundle instead of the duplicate lesson files');
 
 const next=worker(workerSource.replace(`CACHE_VERSION='${first.version}'`,`CACHE_VERSION='${first.version}-next'`));
 await next.dispatch('install');
@@ -186,6 +190,13 @@ assert.equal(failed.version,first.version,'failed update keeps the last complete
 assert.ok(!(await caches.keys()).some(name=>name.includes(next.version)),'failure removes the candidate cache');
 unavailableUrl=undefined;
 
+const validBundle=payloads.get(bootUrl);
+payloads.set(bootUrl,Buffer.from('{"version":1,"groups":{}}'));
+await next.send('DOWNLOAD_OFFLINE');
+assert.equal((await next.status()).version,first.version,'a malformed bundle keeps the previous complete package');
+assert.ok(!(await caches.keys()).some(name=>name.includes(next.version)));
+payloads.set(bootUrl,validBundle);
+
 const appScript=`${scope}app.js`;
 const originalScript=payloads.get(appScript);
 payloads.set(appScript,Buffer.from('updated script'));
@@ -214,12 +225,12 @@ assert.equal(await (await otherCache.match(`${otherScope}data/manifest.json`)).t
 entries.clear();
 const legacyCacheName='jp-study-offline-2026-10-12-mobile-ux-1';
 const legacyCache=await caches.open(legacyCacheName);
-for(const url of [scope,`${scope}index.html`,appScript,`${scope}styles.css`,manifestUrl,...lessonAssets.map(asset=>new URL(asset,scope).href)]){
+for(const url of [scope,`${scope}index.html`,appScript,`${scope}styles.css`,manifestUrl,...legacyLessonAssets.map(asset=>new URL(asset,scope).href)]){
   await legacyCache.put(url,new Response(payloads.get(url)));
 }
 await legacyCache.put(scope,new Response('legacy app shell'));
 await legacyCache.put(`${scope}index.html`,new Response('new deployment HTML written by previous worker'));
-await legacyCache.put(markerUrl,Response.json({version:'2026-10-12-mobile-ux-1',assets:5+lessonAssets.length}));
+await legacyCache.put(markerUrl,Response.json({version:'2026-10-12-mobile-ux-1',assets:5+legacyLessonAssets.length}));
 const otherLegacyUrl=`${otherScope}__jp_study_offline_ready__`;
 await legacyCache.put(otherLegacyUrl,new Response('other scope legacy marker'));
 
@@ -232,4 +243,4 @@ assert.equal(await legacyCache.match(scope),undefined);
 assert.equal(await (await legacyCache.match(otherLegacyUrl)).text(),'other scope legacy marker');
 assert.equal((await migration.status()).state,'removed');
 
-console.log(`Offline inventory tests passed: ${first.core.length} shell responses, ${lessonAssets.length} lesson assets, opt-in, progress, cache verification, cancelled and failed updates, migration, removal, and scope isolation.`);
+console.log(`Offline inventory tests passed: ${first.core.length} bundled responses, ${legacyLessonAssets.length} legacy lesson assets, opt-in, progress, cache verification, cancelled and failed updates, migration, removal, and scope isolation.`);
