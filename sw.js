@@ -1,8 +1,12 @@
-/* Japanese Study offline-first service worker. Bump CACHE_VERSION for each release. */
-const CACHE_VERSION='2026-10-12-mobile-ux-1';
-const CACHE_PREFIX='jp-study-offline-';
-const CACHE_NAME=`${CACHE_PREFIX}${CACHE_VERSION}`;
+/* Bump CACHE_VERSION and check ESTIMATED_BYTES when releasing app or lesson changes. */
+const CACHE_VERSION='2026-12-10-offline-package-2';
+const ESTIMATED_BYTES=3600000;
+const LEGACY_CACHE_PREFIX='jp-study-offline-';
+const SCOPED_PACKAGE_PREFIX=`${LEGACY_CACHE_PREFIX}package-`;
+const PACKAGE_PREFIX=`${SCOPED_PACKAGE_PREFIX}${encodeURIComponent(self.registration.scope)}-`;
+const STATE_CACHE=`jp-study-pack-state-v1-${encodeURIComponent(self.registration.scope)}`;
 const READY_MARKER='__jp_study_offline_ready__';
+const PRIVATE_CACHE='jp-study-private-v1';
 const CORE_ASSETS=[
   './',
   './index.html',
@@ -11,6 +15,12 @@ const CORE_ASSETS=[
   './assets/japanese-study-icon.png',
   './app.js',
   './src/flashcard-review.mjs',
+  './src/course-catalog.mjs',
+  './src/course-app.mjs',
+  './src/navigation-state.mjs',
+  './src/lesson-reader.mjs',
+  './src/lesson-reader.css',
+  './src/remedial.mjs',
   './src/study-content.mjs',
   './src/curriculum-order.mjs',
   './src/pwa-client.mjs',
@@ -31,100 +41,338 @@ const CORE_ASSETS=[
 ];
 
 const scopeUrl=path=>new URL(path,self.registration.scope).toString();
-const markerUrl=()=>scopeUrl(READY_MARKER);
+const APP_URL=scopeUrl('./');
+const INDEX_URL=scopeUrl('./index.html');
+const MANIFEST_URL=scopeUrl('./data/manifest.json');
+const MARKER_URL=scopeUrl(READY_MARKER);
+const STATE_URL=scopeUrl('__jp_study_pack_state__');
+const CORE_URLS=CORE_ASSETS.map(scopeUrl);
+const CORE_URL_SET=new Set(CORE_URLS);
+const PACK_DIRECTORIES=['./src/','./data/','./assets/'].map(scopeUrl);
+const LEGACY_REQUIRED_URLS=[APP_URL,INDEX_URL,MANIFEST_URL,scopeUrl('./app.js'),scopeUrl('./styles.css')];
+const jsonResponse=data=>new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
 
-async function notifyClients(message){
-  const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-  clients.forEach(client=>client.postMessage(message));
+let activeDownload;
+let activeRemoval;
+let lastOutcome={};
+
+function appPage(url){
+  const href=url.split(/[?#]/,1)[0];
+  return href===APP_URL||href===INDEX_URL;
 }
 
-async function fetchAndCache(cache,path,retries=2){
-  const url=scopeUrl(path);
+function packAsset(url){
+  return CORE_URL_SET.has(url)||PACK_DIRECTORIES.some(directory=>url.startsWith(directory));
+}
+
+function legacyCache(name){
+  return name.startsWith(LEGACY_CACHE_PREFIX)&&!name.startsWith(SCOPED_PACKAGE_PREFIX);
+}
+
+async function notifyClients(message){
+  if(self.serviceWorker?.state==='redundant')return;
+  const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  clients.filter(client=>appPage(client.url)).forEach(client=>client.postMessage(message));
+}
+
+function lessonUrls(manifest){
+  if(!Array.isArray(manifest?.lessons)||!manifest.lessons.length)throw new Error('Invalid course manifest.');
+  const dataDirectory=scopeUrl('./data/');
+  const urls=manifest.lessons.flatMap(lesson=>['vocabulary','grammar','reference']
+    .map(key=>lesson?.[key]).filter(Boolean).map(path=>{
+      const url=scopeUrl(path);
+      if(!url.startsWith(dataDirectory)||!url.endsWith('.json'))throw new Error('Invalid lesson URL.');
+      return url;
+    }));
+  if(!urls.length)throw new Error('Missing lesson URLs.');
+  return [...new Set(urls)];
+}
+
+async function fetchAsset(url,signal){
   let lastError;
-  for(let attempt=0;attempt<=retries;attempt++){
+  for(let attempt=0;attempt<3;attempt++){
+    signal.throwIfAborted();
     try{
-      const response=await fetch(new Request(url,{cache:'reload'}));
-      if(!response.ok)throw new Error(`${new URL(url).pathname} (${response.status})`);
-      await cache.put(new Request(url),response.clone());
+      const response=await fetch(new Request(url,{cache:'reload',mode:'same-origin',signal}));
+      if(response.status!==200)throw new Error(`${new URL(url).pathname} (${response.status})`);
       return response;
     }catch(error){lastError=error;}
   }
   throw lastError;
 }
 
-async function mapWithConcurrency(items,limit,worker){
+async function storeAsset(cache,url,signal){
+  const response=await fetchAsset(url,signal);
+  const bytes=(await response.clone().arrayBuffer()).byteLength;
+  signal.throwIfAborted();
+  await cache.put(url,response);
+  return bytes;
+}
+
+async function downloadAssets(urls,controller,store){
   let cursor=0;
   async function run(){
-    while(cursor<items.length){
-      const index=cursor++;
-      await worker(items[index]);
+    while(cursor<urls.length&&!controller.signal.aborted){
+      try{await store(urls[cursor++]);}
+      catch(error){controller.abort(error);}
     }
   }
-  await Promise.all(Array.from({length:Math.min(limit,items.length)},run));
+  await Promise.all(Array.from({length:Math.min(4,urls.length)},run));
+  controller.signal.throwIfAborted();
 }
 
-async function cacheOfflineInventory(){
-  const cache=await caches.open(CACHE_NAME);
+async function inspectPackage(cacheName){
+  if(!cacheName||!await caches.has(cacheName))return null;
+  const cache=await caches.open(cacheName);
+  const [markerResponse,manifestResponse,keys]=await Promise.all([
+    cache.match(MARKER_URL),cache.match(MANIFEST_URL),cache.keys()
+  ]);
+  if(!markerResponse||!manifestResponse)return null;
   try{
-    await notifyClients({type:'OFFLINE_PREPARING'});
-    const responses=await Promise.all(CORE_ASSETS.map(asset=>fetchAndCache(cache,asset)));
-    const manifest=await responses[CORE_ASSETS.indexOf('./data/manifest.json')].clone().json();
-    if(!Array.isArray(manifest.lessons))throw new Error('Invalid course manifest.');
-    const lessonAssets=[...new Set(manifest.lessons.flatMap(lesson=>['vocabulary','grammar','reference'].map(key=>lesson[key]).filter(Boolean)))];
-    await mapWithConcurrency(lessonAssets,4,asset=>fetchAndCache(cache,asset));
-    await cache.put(new Request(markerUrl()),new Response(JSON.stringify({version:CACHE_VERSION,assets:CORE_ASSETS.length+lessonAssets.length}),{headers:{'content-type':'application/json'}}));
-    await notifyClients({type:'OFFLINE_READY',version:CACHE_VERSION});
-  }catch(error){
-    await caches.delete(CACHE_NAME);
-    const reason=error?.name==='QuotaExceededError'?'quota':'network';
-    await notifyClients({type:'OFFLINE_PREPARATION_FAILED',reason});
-    throw error;
+    const marker=await markerResponse.json();
+    const lessons=lessonUrls(await manifestResponse.json());
+    const cachedUrls=new Set(keys.map(request=>request.url));
+    const legacy=legacyCache(cacheName);
+    const requiredUrls=new Set([...(legacy?LEGACY_REQUIRED_URLS:marker.core),...lessons]);
+    const count=[...cachedUrls].filter(packAsset).length;
+    if(typeof marker.version!=='string'||count!==marker.assets||(!legacy&&requiredUrls.size!==count)
+        ||![...requiredUrls].every(url=>cachedUrls.has(url)))return null;
+    return {version:marker.version,total:count,bytes:marker.bytes??null};
+  }catch{return null;}
+}
+
+async function readState(){
+  const response=await caches.match(STATE_URL,{cacheName:STATE_CACHE});
+  return response?response.json():null;
+}
+
+async function writeState(state){
+  const cache=await caches.open(STATE_CACHE);
+  await cache.put(STATE_URL,jsonResponse(state));
+}
+
+function withPackageLock(operation,signal){
+  const locks=self.navigator?.locks;
+  return locks?locks.request(STATE_CACHE,{signal},operation):operation();
+}
+
+async function legacyState(){
+  let incomplete;
+  const names=(await caches.keys()).filter(legacyCache).sort().reverse();
+  for(const cacheName of names){
+    const cache=await caches.open(cacheName);
+    if(!await cache.match(MARKER_URL)&&!await cache.match(APP_URL)&&!await cache.match(MANIFEST_URL))continue;
+    if(await inspectPackage(cacheName))return {cacheName};
+    incomplete??={cacheName};
+  }
+  return incomplete??{state:'online'};
+}
+
+async function offlineState(){
+  return await readState()??await legacyState();
+}
+
+async function status(){
+  const stored=await offlineState();
+  const pack=await inspectPackage(stored.cacheName);
+  return {pack,state:pack?'ready':stored.cacheName?'incomplete':stored.state};
+}
+
+function statusMessage({pack,state},job,outcome={}){
+  return {
+    type:'OFFLINE_STATUS',
+    state:job?'downloading':state,
+    ready:Boolean(pack),
+    version:pack?.version??null,
+    availableVersion:CACHE_VERSION,
+    updateAvailable:Boolean(pack&&pack.version!==CACHE_VERSION),
+    estimatedBytes:ESTIMATED_BYTES,
+    bytes:pack?.bytes??null,
+    total:job?.total??pack?.total??0,
+    completed:job?.completed??pack?.total??0,
+    downloading:Boolean(job),
+    ...outcome
+  };
+}
+
+async function currentStatusMessage(){
+  try{return statusMessage(await status(),activeDownload,lastOutcome);}
+  catch{return statusMessage({state:'incomplete'},activeDownload,{error:'storage'});}
+}
+
+async function prunePackages(keep){
+  for(const name of await caches.keys()){
+    if(name===keep)continue;
+    if(name.startsWith(PACKAGE_PREFIX))await caches.delete(name);
+    else if(legacyCache(name)){
+      const cache=await caches.open(name);
+      if(!await cache.match(MARKER_URL)&&!await cache.match(APP_URL)&&!await cache.match(MANIFEST_URL))continue;
+      const keys=await cache.keys();
+      const scoped=keys.filter(({url})=>url===MARKER_URL||packAsset(url));
+      if(keys.length===scoped.length)await caches.delete(name);
+      else await Promise.all(scoped.map(request=>cache.delete(request)));
+    }
   }
 }
 
-async function cacheIsReady(cacheName=CACHE_NAME){
-  const cache=await caches.open(cacheName);
-  return Boolean(await cache.match(markerUrl()));
+async function downloadPackage(job){
+  const cacheName=`${PACKAGE_PREFIX}${CACHE_VERSION}-${crypto.randomUUID()}`;
+  const {signal}=job.controller;
+  let published=false;
+  try{
+    await withPackageLock(async()=>{
+      const previous=await status();
+      const progress=()=>notifyClients(statusMessage(previous,job));
+      await progress();
+      const cache=await caches.open(cacheName);
+      const bytes=await storeAsset(cache,MANIFEST_URL,signal);
+      const manifest=await (await cache.match(MANIFEST_URL)).json();
+      const urls=[...new Set([...CORE_URLS,...lessonUrls(manifest)])];
+      job.total=urls.length;
+      job.completed=1;
+      job.bytes=bytes;
+      await progress();
+      await downloadAssets(urls.filter(url=>url!==MANIFEST_URL),job.controller,async url=>{
+        const assetBytes=await storeAsset(cache,url,signal);
+        job.bytes+=assetBytes;
+        job.completed++;
+        await progress();
+      });
+      await cache.put(MARKER_URL,jsonResponse({version:CACHE_VERSION,core:CORE_URLS,assets:urls.length,bytes:job.bytes}));
+      if(!await inspectPackage(cacheName))throw new Error('Incomplete offline package.');
+      if(self.serviceWorker?.state==='redundant')job.controller.abort();
+      signal.throwIfAborted();
+      job.committing=true;
+      await writeState({cacheName});
+      published=true;
+      await prunePackages(cacheName).catch(()=>{});
+    },signal);
+  }catch(error){
+    const cancelled=error?.name==='AbortError';
+    lastOutcome=cancelled?{cancelled:true}:{error:error?.name==='QuotaExceededError'?'quota':'network'};
+    if(!cancelled&&self.serviceWorker?.state!=='redundant'){
+      try{
+        await withPackageLock(async()=>{
+          const stored=await offlineState();
+          if(!stored.cacheName&&stored.state!=='removed')await writeState({state:'incomplete'});
+        });
+      }catch{}
+    }
+  }finally{
+    if(!published)await caches.delete(cacheName).catch(()=>{});
+    activeDownload=null;
+    await notifyClients(await currentStatusMessage());
+  }
 }
 
-self.addEventListener('install',event=>{
-  event.waitUntil(cacheOfflineInventory());
-});
+function cancelDownload(){
+  if(activeDownload&&!activeDownload.committing)activeDownload.controller.abort();
+}
+
+async function removePackage(){
+  try{
+    cancelDownload();
+    await activeDownload?.promise;
+    lastOutcome={};
+    await withPackageLock(async()=>{
+      await writeState({state:'removed'});
+      await prunePackages();
+    });
+  }catch{lastOutcome={error:'storage'};}
+  finally{
+    activeRemoval=null;
+    await notifyClients(await currentStatusMessage());
+  }
+}
 
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
-    const cacheNames=(await caches.keys()).filter(name=>name.startsWith(CACHE_PREFIX));
-    await Promise.all(cacheNames.filter(name=>name!==CACHE_NAME).map(name=>caches.delete(name)));
+    try{
+      if(!await readState()){
+        const previous=await legacyState();
+        if(previous.cacheName)await writeState(previous);
+      }
+    }catch{}
     await self.clients.claim();
     await notifyClients({type:'UPDATE_ACTIVATED',version:CACHE_VERSION});
   })());
 });
 
 self.addEventListener('message',event=>{
+  if(event.source?.url&&!appPage(event.source.url))return;
   if(event.data?.type==='SKIP_WAITING'){
-    self.skipWaiting();
+    event.waitUntil(self.skipWaiting());
     return;
   }
-  if(event.data?.type==='GET_OFFLINE_STATUS'){
-    event.waitUntil(cacheIsReady().then(ready=>event.source?.postMessage({type:'OFFLINE_STATUS',ready,version:CACHE_VERSION})));
+  const sendStatus=async()=>event.source?.postMessage(await currentStatusMessage());
+  switch(event.data?.type){
+    case 'GET_OFFLINE_STATUS':
+      event.waitUntil(sendStatus());
+      break;
+    case 'DOWNLOAD_OFFLINE':
+      if(!activeRemoval&&!activeDownload){
+        lastOutcome={};
+        activeDownload={controller:new AbortController(),total:0,completed:0,bytes:0};
+        activeDownload.promise=downloadPackage(activeDownload);
+      }
+      event.waitUntil(activeRemoval??activeDownload?.promise??sendStatus());
+      break;
+    case 'CANCEL_OFFLINE':
+      cancelDownload();
+      event.waitUntil(activeDownload?.promise??sendStatus());
+      break;
+    case 'REMOVE_OFFLINE':
+      activeRemoval??=removePackage();
+      event.waitUntil(activeRemoval);
+      break;
   }
 });
 
-self.addEventListener('fetch',event=>{
-  if(event.request.method!=='GET'||new URL(event.request.url).origin!==self.location.origin)return;
-  event.respondWith((async()=>{
-    const cache=await caches.open(CACHE_NAME);
-    if(event.request.mode==='navigate'){
-      try{
-        const response=await fetch(new Request(event.request,{cache:'no-store'}));
-        if(response.ok)await cache.put(scopeUrl('./index.html'),response.clone());
-        return response;
-      }catch{
-        return (await cache.match(scopeUrl('./index.html')))||fetch(event.request);
-      }
+async function fetchPrivate(request){
+  try{
+    return await fetch(request);
+  }catch(error){
+    const cached=await caches.match(request.url,{cacheName:PRIVATE_CACHE});
+    if(!cached)throw error;
+    const range=request.headers.get('Range');
+    if(!range)return cached;
+    const blob=await cached.blob();
+    const match=/^bytes=(\d*)-(\d*)$/.exec(range);
+    const start=match?.[1]?Number(match[1]):Math.max(0,blob.size-Number(match?.[2]));
+    const end=match?.[1]&&match[2]?Math.min(Number(match[2]),blob.size-1):blob.size-1;
+    if(!match||(!match[1]&&!match[2])||!Number.isSafeInteger(start)||start>end||start>=blob.size){
+      return new Response(null,{status:416,headers:{'Content-Range':`bytes */${blob.size}`}});
     }
-    const cached=await cache.match(event.request,{ignoreSearch:true});
-    if(cached)return cached;
-    return fetch(event.request);
+    return new Response(blob.slice(start,end+1),{status:206,headers:{
+      'Content-Type':blob.type,'Content-Range':`bytes ${start}-${end}/${blob.size}`,
+      'Accept-Ranges':'bytes','Content-Length':end-start+1,
+      'Cross-Origin-Resource-Policy':'same-origin'
+    }});
+  }
+}
+
+self.addEventListener('fetch',event=>{
+  const url=new URL(event.request.url);
+  if(event.request.method!=='GET'||url.origin!==self.location.origin)return;
+  if(url.pathname.startsWith('/__local/')){
+    if(['cross-site','same-site'].includes(event.request.headers.get('Sec-Fetch-Site')))return;
+    const referrer=event.request.referrer;
+    if(/^https?:\/\//.test(referrer)&&new URL(referrer).origin!==url.origin)return;
+    event.respondWith(fetchPrivate(event.request));
+    return;
+  }
+  url.search='';
+  url.hash='';
+  if(!packAsset(url.href))return;
+  event.respondWith((async()=>{
+    const navigation=event.request.mode==='navigate'&&appPage(url.href);
+    try{
+      return await fetch(new Request(event.request,{cache:navigation?'no-store':'no-cache'}));
+    }catch(error){
+      const {cacheName}=await offlineState();
+      if(!cacheName)throw error;
+      const key=navigation?APP_URL:url.href;
+      return await caches.match(key,{cacheName})??Promise.reject(error);
+    }
   })());
 });

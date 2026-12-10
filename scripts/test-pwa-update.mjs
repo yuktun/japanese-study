@@ -10,10 +10,10 @@ const [html,client,sw,styles]=await Promise.all([
   readFile(resolve(root,'styles.css'),'utf8')
 ]);
 
-assert.match(html,/id="check-for-update-button"/,'sidebar includes a manual update check button');
+assert.match(html,/<dialog id="tools-dialog"[\s\S]*?id="check-for-update-button"[\s\S]*?<\/dialog>/,'Tools includes a manual update check button');
 assert.match(html,/檢查更新/,'manual control has the expected label');
 assert.match(html,/id="update-check-status"/,'manual check result is announced accessibly');
-assert.match(styles,/\.sidebar-update\{/,'manual control has sidebar styling');
+assert.match(styles,/\.tools-dialog\s+\.update-check-status\{/,'manual update status has Tools styling');
 assert.match(client,/await registration\.update\(\)/,'manual control directly invokes ServiceWorkerRegistration.update()');
 assert.match(client,/已是最新版本/,'manual check reports when there is no waiting update');
 assert.match(client,/activateWaitingWorker\(\)/,'a waiting worker is activated after a manual check');

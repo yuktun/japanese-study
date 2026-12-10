@@ -1,29 +1,235 @@
 import assert from 'node:assert/strict';
-import {access,readFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
+import {runInNewContext} from 'node:vm';
 
 const root=resolve(import.meta.dirname,'..');
+const workerSource=await readFile(resolve(root,'sw.js'),'utf8');
+const scope='https://example.test/study/';
+const manifestUrl=`${scope}data/manifest.json`;
+const markerUrl=`${scope}__jp_study_offline_ready__`;
+const privateUrl='https://example.test/__local/asset/private-pdf';
+const otherScope='https://example.test/other/';
+const otherCacheName=`jp-study-offline-package-${encodeURIComponent(otherScope)}-1`;
+const messages=[];
+const otherMessages=[];
+const client={url:scope,postMessage:message=>messages.push(message)};
+const otherClient={url:otherScope,postMessage:message=>otherMessages.push(message)};
+
+const entries=new Map();
+const cacheKey=request=>typeof request==='string'?request:request.url;
+const caches={
+  async open(name){
+    if(!entries.has(name))entries.set(name,new Map());
+    const cache=entries.get(name);
+    return {
+      async put(request,response){cache.set(cacheKey(request),response.clone());},
+      async match(request){return cache.get(cacheKey(request))?.clone();},
+      async keys(){return [...cache.keys()].map(url=>new Request(url));},
+      async delete(request){return cache.delete(cacheKey(request));}
+    };
+  },
+  async match(request,{cacheName}={}){return entries.get(cacheName)?.get(cacheKey(request))?.clone();},
+  async keys(){return [...entries.keys()];},
+  async has(name){return entries.has(name);},
+  async delete(name){return entries.delete(name);}
+};
+
+let offline=false;
+let unavailableUrl;
+let pausedUrl;
+let pauseStarted;
+let inFlight=0;
+let maxInFlight=0;
+let fetched=0;
+const payloads=new Map();
+
+async function fetch(request){
+  if(offline)throw new TypeError('Network unavailable');
+  fetched++;
+  maxInFlight=Math.max(maxInFlight,++inFlight);
+  try{
+    await Promise.resolve();
+    if(request.url===unavailableUrl)return new Response(null,{status:503});
+    if(request.url===pausedUrl){
+      await new Promise((_,reject)=>{
+        if(request.signal.aborted)reject(request.signal.reason);
+        else request.signal.addEventListener('abort',()=>reject(request.signal.reason),{once:true});
+        pauseStarted?.();
+      });
+    }
+    return new Response(payloads.get(request.url)??`online ${request.url}`);
+  }finally{inFlight--;}
+}
+
+function worker(source=workerSource){
+  const handlers=new Map();
+  const self={
+    registration:{scope},
+    location:new URL(scope),
+    clients:{async claim(){},async matchAll(){return [client,otherClient];}},
+    addEventListener(type,callback){handlers.set(type,callback);},
+    async skipWaiting(){}
+  };
+  const workerInfo=runInNewContext(`${source}\n;({version:CACHE_VERSION,core:CORE_ASSETS,estimate:ESTIMATED_BYTES})`,{
+    self,caches,URL,Request,Response,fetch,AbortController,crypto:{randomUUID}
+  });
+  async function dispatch(type,event={}){
+    const tasks=[];
+    handlers.get(type)?.({...event,waitUntil:task=>tasks.push(task)});
+    await Promise.all(tasks);
+  }
+  async function send(type,source=client){return dispatch('message',{data:{type},source});}
+  return {
+    ...workerInfo,
+    dispatch,send,
+    async status(){
+      const replies=[];
+      await send('GET_OFFLINE_STATUS',{url:scope,postMessage:message=>replies.push(message)});
+      assert.equal(replies.length,1);
+      return replies[0];
+    },
+    async request(url,{mode,headers}={}){
+      const request=new Request(url,{headers});
+      if(mode)Object.defineProperty(request,'mode',{value:mode});
+      let response;
+      await dispatch('fetch',{request,respondWith:task=>{response=task;task.catch(()=>{});}});
+      return response;
+    }
+  };
+}
+
+const first=worker();
 const manifest=JSON.parse(await readFile(resolve(root,'data/manifest.json'),'utf8'));
-const coreAssets=[
-  'index.html','styles.css','manifest.webmanifest','assets/japanese-study-icon.png','app.js',
-  'src/flashcard-review.mjs','src/study-content.mjs','src/curriculum-order.mjs','src/pwa-client.mjs','src/japanese-speech.mjs','src/install-app.mjs','src/firebase-config.mjs','src/auth-service.mjs','src/progress-storage.mjs','src/progress-sync.mjs','data/manifest.json','data/course-map.json',
-  'data/conjugation/forms.json','data/conjugation/verbs.json','data/conjugation/keigo.json','data/conjugation/quick-reference.json','data/conjugation/plain-forms.json','data/conjugation/derived-forms.json'
-];
-const lessonAssets=[...new Set(manifest.lessons.flatMap(lesson=>['vocabulary','grammar','reference'].map(key=>lesson[key]).filter(Boolean).map(path=>path.replace(/^\.\//,''))))];
+const lessonAssets=manifest.lessons.flatMap(lesson=>['vocabulary','grammar','reference'].map(key=>lesson[key]).filter(Boolean));
+assert.ok(lessonAssets.length>0);
+assert.equal(new Set(lessonAssets).size,lessonAssets.length,'every manifest lesson resource is listed exactly once');
+for(const asset of [...first.core,...lessonAssets]){
+  payloads.set(new URL(asset,scope).href,await readFile(resolve(root,asset==='./'?'index.html':asset)));
+}
+const payloadBytes=[...payloads.values()].reduce((sum,body)=>sum+body.byteLength,0);
+assert.ok(Math.abs(first.estimate-payloadBytes)/payloadBytes<0.05,'the displayed estimate tracks the public inventory');
 
-assert.ok(manifest.lessons.length>0,'the offline inventory includes lessons');
-for(const asset of [...coreAssets,...lessonAssets])await access(resolve(root,asset));
-assert.equal(lessonAssets.length,manifest.lessons.reduce((count,lesson)=>count+['vocabulary','grammar','reference'].filter(key=>lesson[key]).length,0),'every manifest data resource is included exactly once');
-const sw=await readFile(resolve(root,'sw.js'),'utf8');
-for(const asset of coreAssets)assert.match(sw,new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')),'service worker shell includes '+asset);
-assert.match(sw,/mapWithConcurrency\(lessonAssets,4/,'lesson downloads use bounded concurrency');
-assert.match(sw,/await caches\.delete\(CACHE_NAME\)/,'partial offline caches are removed after a failed preparation');
-assert.doesNotMatch(sw,/skipWaiting\(\);\s*\}\);/,'the worker does not activate automatically after installation');
-assert.match(sw,/if\(event\.data\?\.type==='SKIP_WAITING'\)/,'immediate activation requires an explicit user message');
-assert.match(sw,/name!==CACHE_NAME/,'activation deletes obsolete versioned caches');
-assert.match(sw,/await self\.clients\.claim\(\)/,'the activated worker takes control of open clients');
-assert.match(sw,/event\.request\.mode==='navigate'/,'navigation requests have a dedicated app-shell strategy');
-assert.match(sw,/cache:'no-store'/,'navigation checks the network before using the cached app shell');
-assert.doesNotMatch(sw,/localStorage|indexedDB/,'review progress is not stored in static caches');
+await first.dispatch('install');
+await first.dispatch('activate');
+assert.equal(fetched,0,'installing and activating a fresh worker do not fetch the offline pack');
+assert.equal((await first.status()).state,'online');
+assert.deepEqual(await caches.keys(),[]);
+await first.send('DOWNLOAD_OFFLINE',otherClient);
+assert.equal(fetched,0,'another app cannot request a download for this scope');
 
-console.log(`Offline inventory tests passed: ${coreAssets.length} shell assets and ${lessonAssets.length} lesson assets.`);
+const privateCache=await caches.open('jp-study-private-v1');
+await privateCache.put(privateUrl,new Response('private PDF data',{headers:{'Content-Type':'application/pdf'}}));
+const otherCache=await caches.open(otherCacheName);
+await otherCache.put(`${otherScope}data/manifest.json`,new Response('other app'));
+
+unavailableUrl=manifestUrl;
+await first.send('DOWNLOAD_OFFLINE');
+assert.equal((await first.status()).state,'incomplete','a failed first attempt is distinguishable from opting out');
+assert.equal((await first.status()).error,'network');
+assert.ok(!(await caches.keys()).some(name=>name.includes(first.version)),'failed first attempts remove staging data');
+unavailableUrl=undefined;
+
+await first.send('DOWNLOAD_OFFLINE');
+const downloaded=await first.status();
+assert.equal(downloaded.ready,true);
+assert.equal(downloaded.version,first.version);
+assert.equal(downloaded.bytes,payloadBytes);
+assert.equal(downloaded.completed,payloads.size);
+assert.equal(downloaded.total,payloads.size);
+assert.equal(downloaded.updateAvailable,false);
+assert.ok(maxInFlight>1&&maxInFlight<=4,'the full inventory downloads at bounded concurrency');
+assert.ok(messages.some(message=>message.downloading&&message.completed>0&&message.completed<message.total));
+assert.ok(messages.every(message=>!message.downloading||message.completed<=message.total));
+assert.deepEqual(otherMessages,[],'other scopes do not receive progress or activation events');
+
+const originalCacheName=(await caches.keys()).find(name=>name.includes(first.version));
+const originalCache=await caches.open(originalCacheName);
+const manifestResponse=await originalCache.match(manifestUrl);
+assert.ok(await originalCache.match(markerUrl));
+await originalCache.delete(manifestUrl);
+assert.equal((await first.status()).state,'incomplete','a marker cannot hide a missing manifest');
+await originalCache.put(manifestUrl,manifestResponse);
+const lessonUrl=new URL(lessonAssets[0],scope).href;
+const lessonResponse=await originalCache.match(lessonUrl);
+await originalCache.delete(lessonUrl);
+assert.equal((await first.status()).ready,false,'a missing lesson cannot be reported as ready');
+await originalCache.put(lessonUrl,lessonResponse);
+
+const next=worker(workerSource.replace(`CACHE_VERSION='${first.version}'`,`CACHE_VERSION='${first.version}-next'`));
+await next.dispatch('install');
+await next.dispatch('activate');
+assert.equal((await next.status()).version,first.version,'new worker activation preserves the active package');
+assert.equal((await next.status()).updateAvailable,true);
+
+pausedUrl=lessonUrl;
+const reachedPause=new Promise(accept=>{pauseStarted=accept;});
+const update=next.send('DOWNLOAD_OFFLINE');
+await reachedPause;
+assert.equal((await next.status()).version,first.version,'the previous package remains available during download');
+await next.send('CANCEL_OFFLINE');
+await update;
+pausedUrl=undefined;
+pauseStarted=undefined;
+const cancelled=await next.status();
+assert.equal(cancelled.ready,true);
+assert.equal(cancelled.cancelled,true);
+assert.equal(cancelled.version,first.version);
+assert.ok(!(await caches.keys()).some(name=>name.includes(next.version)),'cancellation removes the candidate cache');
+
+unavailableUrl=lessonUrl;
+await next.send('DOWNLOAD_OFFLINE');
+const failed=await next.status();
+assert.equal(failed.error,'network');
+assert.equal(failed.version,first.version,'failed update keeps the last complete package');
+assert.ok(!(await caches.keys()).some(name=>name.includes(next.version)),'failure removes the candidate cache');
+unavailableUrl=undefined;
+
+const appScript=`${scope}app.js`;
+const originalScript=payloads.get(appScript);
+payloads.set(appScript,Buffer.from('updated script'));
+assert.equal(await (await next.request(`${appScript}?release=new`)).text(),`online ${appScript}?release=new`,'runtime assets use the network first');
+offline=true;
+assert.equal(await (await next.request(`${appScript}?release=old`)).text(),originalScript.toString(),'offline requests read the selected package');
+assert.equal(await (await next.request(`${scope}index.html#/review`,{mode:'navigate'})).text(),payloads.get(scope).toString(),'offline navigation with a hash reads the original app shell');
+offline=false;
+
+await next.send('DOWNLOAD_OFFLINE');
+assert.equal((await next.status()).version,next.version,'a complete replacement is selected after verification');
+assert.equal(await caches.has(originalCacheName),false);
+offline=true;
+assert.equal(await (await next.request(appScript)).text(),'updated script');
+await next.send('REMOVE_OFFLINE');
+assert.equal((await next.status()).state,'removed');
+assert.equal((await next.status()).ready,false);
+assert.equal((await caches.keys()).some(name=>name.includes(encodeURIComponent(scope))&&name.startsWith('jp-study-offline-package-')),false);
+await assert.rejects(next.request(appScript),/Network unavailable/);
+const privateResponse=await next.request(privateUrl,{headers:{Range:'bytes=0-6'}});
+assert.equal(privateResponse.status,206);
+assert.equal(await privateResponse.text(),'private');
+assert.equal(await (await otherCache.match(`${otherScope}data/manifest.json`)).text(),'other app');
+
+// Smoke-test migration from the automatic packages created by deployed workers.
+entries.clear();
+const legacyCacheName='jp-study-offline-2026-10-12-mobile-ux-1';
+const legacyCache=await caches.open(legacyCacheName);
+for(const url of [scope,`${scope}index.html`,appScript,`${scope}styles.css`,manifestUrl,...lessonAssets.map(asset=>new URL(asset,scope).href)]){
+  await legacyCache.put(url,new Response(payloads.get(url)));
+}
+await legacyCache.put(scope,new Response('legacy app shell'));
+await legacyCache.put(`${scope}index.html`,new Response('new deployment HTML written by previous worker'));
+await legacyCache.put(markerUrl,Response.json({version:'2026-10-12-mobile-ux-1',assets:5+lessonAssets.length}));
+const otherLegacyUrl=`${otherScope}__jp_study_offline_ready__`;
+await legacyCache.put(otherLegacyUrl,new Response('other scope legacy marker'));
+
+const migration=worker();
+await migration.dispatch('activate');
+assert.equal((await migration.status()).ready,true);
+assert.equal(await (await migration.request(`${scope}index.html`,{mode:'navigate'})).text(),'legacy app shell');
+await migration.send('REMOVE_OFFLINE');
+assert.equal(await legacyCache.match(scope),undefined);
+assert.equal(await (await legacyCache.match(otherLegacyUrl)).text(),'other scope legacy marker');
+assert.equal((await migration.status()).state,'removed');
+
+console.log(`Offline inventory tests passed: ${first.core.length} shell responses, ${lessonAssets.length} lesson assets, opt-in, progress, cache verification, cancelled and failed updates, migration, removal, and scope isolation.`);

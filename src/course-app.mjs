@@ -1,0 +1,635 @@
+import { buildCatalog, courseUrl, lessonKey, lessonUrl, MODULES, parseCourseRoute, readerBlocks, statusLabel } from './course-catalog.mjs';
+import { buildQuestionBank, REMEDIAL_KEY, normalizeRemedial, startSession, submitAnswer, nextQuestion } from './remedial.mjs';
+import { escapeHtml as html, studyDetailsHtml } from './study-content.mjs';
+import { readNavigation, recentLessonStore, saveNavigation } from './navigation-state.mjs';
+import { renderReaderBlocks, renderReaderStudy, validateReaderStudy } from './lesson-reader.mjs';
+
+const PRIVATE_CACHE = 'jp-study-private-v1';
+const META_URL = '/__local/catalog.json';
+const assetUrl = id => `/__local/asset/${encodeURIComponent(id)}`;
+const lessonLabel = lesson => `第 ${lesson.schoolYear} 學年 · ${lesson.book} · 第 ${lesson.lesson} 課`;
+const badge = module => `<span class="module-status status-${module.review}">${statusLabel(module)}</span>`;
+const backLink = '<a class="back-link" href="#/courses">← 課程目錄</a>';
+const closeNote = '<p id="remedial-storage-status" role="status"></p>';
+
+function readRemedial() {
+  try {
+    return normalizeRemedial(JSON.parse(localStorage.getItem(REMEDIAL_KEY)));
+  } catch {
+    return normalizeRemedial(null);
+  }
+}
+
+async function cachedPrivate(url) {
+  try {
+    return await caches.match(url, { cacheName: PRIVATE_CACHE });
+  } catch {
+    return undefined;
+  }
+}
+
+async function privateFetch(url, type) {
+  try {
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok || !response.headers.get('Content-Type')?.startsWith(type)) {
+      throw new Error('私人教材未能載入');
+    }
+    try {
+      const cache = await caches.open(PRIVATE_CACHE);
+      await cache.put(url, response.clone());
+    } catch {
+      // Optional media storage must not affect core app readiness.
+    }
+    return response;
+  } catch (error) {
+    const cached = await cachedPrivate(url);
+    if (cached?.headers.get('Content-Type')?.startsWith(type)) return cached;
+    throw error;
+  }
+}
+
+function initialisePrivateTools(lessons) {
+  const panel = document.querySelector('#private-tools');
+  if (!Object.values(lessons || {}).some(lesson => lesson.reading?.assetId || lesson.listening?.audioId)) return;
+  panel.hidden = false;
+  const status = panel.querySelector('#private-cache-summary');
+  const remove = panel.querySelector('#clear-private-cache');
+  async function refresh() {
+    try {
+      const keys = (await caches.has(PRIVATE_CACHE)) ? await (await caches.open(PRIVATE_CACHE)).keys() : [];
+      const count = keys.filter(key => new URL(key.url).pathname.startsWith('/__local/asset/')).length;
+      status.textContent = count ? `已儲存 ${count} 個私人教材檔案。` : '未有私人教材檔案下載。';
+      remove.disabled = count === 0;
+    } catch {
+      status.textContent = '目前未能檢查私人教材副本。';
+      remove.disabled = true;
+    }
+  }
+  window.addEventListener('jp-study-tools-opened', refresh);
+  remove.addEventListener('click', async () => {
+    remove.disabled = true;
+    try {
+      await caches.delete(PRIVATE_CACHE);
+      await refresh();
+      status.textContent = '已移除私人教材副本。';
+      const readingStatus = document.querySelector('#private-offline-status');
+      if (readingStatus) readingStatus.textContent = '本課閱讀尚未準備離線副本。';
+      const audioStatus = document.querySelector('#audio-status');
+      if (audioStatus && document.querySelector('#private-audio audio')) audioStatus.textContent = '音訊已載入，已移除離線副本。';
+    } catch {
+      status.textContent = '未能移除私人教材副本，請重試。';
+      remove.disabled = false;
+    }
+  });
+  refresh();
+}
+
+function tile(lesson) {
+  return `<article class="lesson-tile" data-lesson-key="${lesson.key}">
+    <p>${html(lesson.book)}</p>
+    <h3><a href="${lessonUrl(lesson.key, 'vocabulary')}" data-course-focus="lesson-title">第 ${lesson.lesson} 課 <span aria-hidden="true">↗</span></a></h3>
+    <div class="module-links">${Object.entries(MODULES).map(([type, name]) => {
+      const module = lesson.modules[type];
+      const count = type === 'vocabulary' || type === 'grammar' ? ` <small>${module.count}</small>` : '';
+      return `<a href="${lessonUrl(lesson.key, type)}"><span>${name}${count}</span>${badge(module)}</a>`;
+    }).join('')}</div>
+  </article>`;
+}
+
+function courseList(catalog, year) {
+  if (!year) return '';
+  const lessons = catalog.filter(lesson => lesson.schoolYear === year);
+  const books = [...new Set(lessons.map(lesson => lesson.book))];
+  return `<section class="course-year-section" aria-labelledby="year-lessons-title">
+    <h2 id="year-lessons-title" tabindex="-1">第 ${year} 學年 <small>${lessons.length} 課</small></h2>
+    ${books.map(book => `<h3 class="course-book-heading">${html(book)}</h3>
+    <div class="lesson-directory">${lessons.filter(lesson => lesson.book === book).map(tile).join('')}</div>`).join('')}
+  </section>`;
+}
+
+function materialCard(item) {
+  return `<article class="course-material" id="source-${html(item.id)}" tabindex="-1">
+    <h3 lang="ja">${html(item.title || item.pattern || item.kanji || item.kana)}</h3>
+    ${item.kanji && item.kana ? `<p lang="ja">${html(item.kana)}</p>` : ''}
+    ${item.meaningZh ? `<p>${html(item.meaningZh)}</p>` : ''}
+    ${item.explanationZh ? `<p>${html(item.explanationZh)}</p>` : ''}
+    ${studyDetailsHtml(item)}
+  </article>`;
+}
+
+function readerLayout(page) {
+  return `<div class="page-toolbar">
+    <span>PDF 第 ${html(page.page)} 頁 · 印刷頁 ${html(page.printedPage)} · <span lang="ja">${html(page.label)}</span></span>
+  </div>
+  ${page.readerId ? `<div class="reader-switch" role="group" aria-label="閱讀顯示方式">
+    <button type="button" id="show-reader" aria-pressed="true" aria-controls="reader-view">文字</button>
+    <button type="button" id="show-page" aria-pressed="false" aria-controls="page-view">原頁</button>
+  </div>
+  <div id="reader-view"><p role="status">正在載入正文…</p></div>` : ''}
+  <div id="page-view" ${page.readerId ? 'hidden' : ''}>
+    <div class="reader-controls" role="group" aria-label="原頁放大比例">
+      <button type="button" id="page-zoom-out" aria-label="縮小原文頁">−</button>
+      <button type="button" id="page-zoom-in" aria-label="放大原文頁">＋</button>
+    </div>
+    <div class="source-page-frame" id="source-page-frame" tabindex="0" aria-label="可捲動原文頁">
+      <p role="status">正在載入原文頁…</p>
+    </div>
+  </div>`;
+}
+
+async function loadReader(root, page, isCurrent) {
+  const pageView = root.querySelector('#page-view');
+  const readerView = root.querySelector('#reader-view');
+  const showReader = root.querySelector('#show-reader');
+  const showPage = root.querySelector('#show-page');
+  const setMode = text => {
+    if (!readerView) return;
+    readerView.hidden = !text;
+    pageView.hidden = text;
+    showReader.setAttribute('aria-pressed', String(text));
+    showPage.setAttribute('aria-pressed', String(!text));
+  };
+  showReader?.addEventListener('click', () => setMode(true));
+  showPage?.addEventListener('click', () => setMode(false));
+  if (!readerView) return;
+
+  try {
+    const response = await privateFetch(assetUrl(page.readerId), 'application/json');
+    const blocks = readerBlocks(await response.json(), page);
+    if (!blocks) throw new Error('Invalid reader');
+    let study;
+    if (page.studyId) {
+      try {
+        const supplement = await privateFetch(assetUrl(page.studyId), 'application/json');
+        study = validateReaderStudy(await supplement.json(), page, blocks);
+      } catch {
+        // The verified transcription is still available without the annotations.
+      }
+    }
+    if (!isCurrent()) return;
+    readerView.innerHTML = `<div class="reader-controls" role="group" aria-label="正文文字大小">
+      <button type="button" id="reader-smaller" aria-label="縮小正文字體">A−</button>
+      <button type="button" id="reader-larger" aria-label="放大正文字體">A＋</button>
+    </div>
+    <div class="reader-body" lang="ja"></div>
+    <p class="content-origin">${study
+      ? '正文及註音已對照原頁。圖像及附註可在「原頁」查看。'
+      : '此處顯示已核對的日文正文。註音、圖像及附註可在「原頁」查看。'}</p>`;
+    if (study) renderReaderStudy(readerView, study);
+    else renderReaderBlocks(readerView, blocks);
+    let size = 1.2;
+    const resize = increment => {
+      size = Math.min(2.4, Math.max(1, size + increment));
+      readerView.querySelector('.reader-body').style.fontSize = `${size}rem`;
+    };
+    readerView.querySelector('#reader-smaller').addEventListener('click', () => resize(-0.2));
+    readerView.querySelector('#reader-larger').addEventListener('click', () => resize(0.2));
+  } catch {
+    if (!isCurrent()) return;
+    setMode(false);
+    showReader.disabled = true;
+    root.querySelector('.reader-switch').insertAdjacentHTML('afterend',
+      '<p class="content-origin" role="status">文字版暫未能載入，可查看原頁。</p>');
+  }
+}
+
+async function loadPageImage(root, page, media) {
+  const frame = root.querySelector('#source-page-frame');
+  let zoom = 100;
+  const changeZoom = delta => {
+    zoom = Math.max(50, Math.min(250, zoom + delta));
+    const image = frame.querySelector('img');
+    if (image) image.style.width = `${zoom}%`;
+  };
+  root.querySelector('#page-zoom-in').addEventListener('click', () => changeZoom(25));
+  root.querySelector('#page-zoom-out').addEventListener('click', () => changeZoom(-25));
+  try {
+    const url = await media.load(page.assetId, 'image/');
+    if (!url) return;
+    const alt = `${page.label}原文，PDF 第 ${page.page} 頁，印刷頁 ${page.printedPage}`;
+    frame.innerHTML = `<img src="${url}" alt="${html(alt)}" id="original-page-image">`;
+    changeZoom(0);
+  } catch {
+    if (media.isCurrent()) frame.innerHTML = '<p>原頁尚未下載，請連線本機服務後重試。</p>';
+  }
+}
+
+async function renderReading(content, lesson, media) {
+  const module = lesson.modules.reading;
+  if (!module.available) {
+    content.innerHTML = '<div class="course-empty"><h3>未有閱讀資料</h3><p>可先使用本課生字、文法與原創練習。</p></div>';
+    return;
+  }
+  const page = module.pages?.[0];
+  const pdf = assetUrl(module.assetId) + (page ? `#page=${encodeURIComponent(page.page)}` : '');
+  const player = `<iframe class="original-pdf" title="${html(lessonLabel(lesson))}原課本 PDF" src="${pdf}"></iframe>`;
+  const guide = lesson.local.guide;
+  content.innerHTML = `<section class="original-section">
+    <p class="content-origin">原課本 · 私人本機來源</p>
+    ${page ? readerLayout(page) : '<p>這是整課原課本 PDF，指定閱讀篇章的位置有待核對。</p>'}
+    ${page && lesson.modules.listening.audioId ? `<p><a href="${lessonUrl(lesson.key, 'listening')}">整段朗讀（未核對）</a></p>` : ''}
+    <div class="private-source-actions">
+      <a href="${pdf}" target="_blank" rel="noopener">另開原課本 PDF ↗</a>
+      <button type="button" id="download-private">準備本課閱讀離線副本</button>
+    </div>
+    <p class="private-offline-status" id="private-offline-status" role="status">正在檢查閱讀離線副本…</p>
+    ${page ? '<details class="full-original"><summary>展開整課原課本 PDF</summary><div></div></details>' : player}
+  </section>
+  ${guide ? `<section class="guide-section"><p class="content-origin">學習輔導用書 · 未核對</p>
+    <a href="${assetUrl(guide.assetId)}" target="_blank" rel="noopener">另開輔導用書 PDF ↗</a></section>` : ''}`;
+  const details = content.querySelector('.full-original');
+  details?.addEventListener('toggle', () => {
+    if (details.open && !details.querySelector('iframe')) details.querySelector('div').innerHTML = player;
+  });
+
+  const required = [[module.assetId, 'application/pdf']];
+  for (const entry of module.pages || []) {
+    required.push([entry.assetId, 'image/']);
+    if (entry.readerId) required.push([entry.readerId, 'application/json', entry]);
+    if (entry.studyId) required.push([entry.studyId, 'application/json', entry]);
+  }
+  const status = content.querySelector('#private-offline-status');
+  const refreshStatus = async () => {
+    const copies = await Promise.all(required.map(async ([id, type, sourcePage]) => {
+      const response = await cachedPrivate(assetUrl(id));
+      if (!response?.headers.get('Content-Type')?.startsWith(type)) return false;
+      if (!sourcePage) return true;
+      try {
+        const value = await response.json();
+        if (id !== sourcePage.studyId) return Boolean(readerBlocks(value, sourcePage));
+        const original = await cachedPrivate(assetUrl(sourcePage.readerId));
+        const blocks = original && readerBlocks(await original.json(), sourcePage);
+        return Boolean(validateReaderStudy(value, sourcePage, blocks));
+      } catch {
+        return false;
+      }
+    }));
+    if (!media.isCurrent()) return;
+    status.textContent = copies.every(Boolean) ? '本課閱讀副本已可離線使用。'
+      : copies.some(Boolean) ? '已儲存部分閱讀資料，整課閱讀副本尚未完成。'
+        : '本課閱讀尚未準備離線副本。';
+  };
+  const button = content.querySelector('#download-private');
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    status.textContent = '正在準備本課閱讀離線副本…';
+    try {
+      for (const [id, type] of required) await privateFetch(assetUrl(id), type);
+      await refreshStatus();
+    } catch {
+      status.textContent = '離線下載未完成，請保持本機服務連線後重試。';
+    } finally {
+      button.disabled = false;
+    }
+  });
+  if (page) await Promise.all([loadReader(content, page, media.isCurrent), loadPageImage(content, page, media)]);
+  if (media.isCurrent()) await refreshStatus();
+}
+
+async function renderListening(content, module, media) {
+  if (!module.audioId) {
+    content.innerHTML = '<div class="course-empty"><h3>未有可確認的聽力音訊</h3><p>可先閱讀本課教材。</p></div>';
+    return;
+  }
+  content.innerHTML = `<p class="content-origin">原課本閱讀的朗讀連結 · 未核對</p>
+    <p id="audio-status" role="status">正在載入音訊…</p><div id="private-audio"></div>`;
+  const status = content.querySelector('#audio-status');
+  try {
+    const url = await media.load(module.audioId, 'audio/');
+    if (!url) return;
+    content.querySelector('#private-audio').innerHTML = `<audio controls preload="metadata" src="${url}">此瀏覽器未支援音訊播放。</audio>`;
+    const stored = await cachedPrivate(assetUrl(module.audioId));
+    if (media.isCurrent()) status.textContent = stored ? '朗讀副本已可離線播放。' : '朗讀已載入，尚未儲存離線副本。';
+  } catch {
+    if (media.isCurrent()) status.textContent = '音訊尚未下載，請連線本機服務後重試。';
+  }
+}
+
+export async function initialiseCourseApp({ manifest, items, references, switchView, openReview,
+  getReviewProgress, getAccountId, restoreLibrary, localPreview }) {
+  const coursesPanel = document.querySelector('#courses-view');
+  const lessonPanel = document.querySelector('#lesson-view');
+  const remedialPanel = document.querySelector('#remedial-view');
+  let metadata;
+  try {
+    if (localPreview) metadata = await (await privateFetch(META_URL, 'application/json')).json();
+  } catch {
+    // The school study data is available without the local sidecar.
+  }
+  if (localPreview) initialisePrivateTools(metadata?.lessons);
+  const catalog = buildCatalog(manifest, items, metadata?.lessons);
+  const bank = buildQuestionBank(catalog, items);
+  const questionsById = new Map(bank.map(question => [question.id, question]));
+  const byKey = new Map(catalog.map(lesson => [lesson.key, lesson]));
+  const lessonIndex = new Map(catalog.map((lesson, index) => [lesson.key, index]));
+  const recent = recentLessonStore(getAccountId);
+  for (const lesson of catalog) {
+    const count = bank.filter(question => question.lessonKey === lesson.key).length;
+    Object.assign(lesson.modules.exercises, {
+      available: count >= 5, count, review: count >= 5 ? 'unverified' : 'missing',
+      evidence: '原創練習（AI 輔助），依據本課的學校詞彙、文法與例句編製。'
+    });
+  }
+  let session = readRemedial();
+  let objectUrls = [];
+  let renderToken = 0;
+  let storageAvailable = true;
+  let activeRoute;
+  let activeUrl;
+  let resumeReaderPosition;
+  let scrollFrame;
+
+  function readerPosition() {
+    const body = lessonPanel.querySelector('.reader-body');
+    if (!body?.getClientRects().length || body.getBoundingClientRect().top >= window.innerHeight) return null;
+    const selector = body.querySelector('[data-sentence-id]') ? '[data-sentence-id]' : '[data-block-id]';
+    const target = [...body.querySelectorAll(selector)].find(node => node.getBoundingClientRect().bottom > 100);
+    return target?.dataset.sentenceId || target?.dataset.blockId || null;
+  }
+
+  function rememberLesson(route, position = null) {
+    if (!byKey.has(route.key)) return;
+    recent.remember({ key: route.key, module: route.module, itemId: route.itemId, readerPosition: position });
+  }
+
+  function saveCoursePosition(link) {
+    if (activeUrl !== location.href) return;
+    if (activeRoute.view === 'courses') {
+      const previous = readNavigation('courses');
+      saveNavigation('courses', {
+        scroll: window.scrollY,
+        link: link?.getAttribute('href') || previous?.link,
+        linkSection: link ? link.closest('[data-course-nav]')?.dataset.courseNav : previous?.linkSection,
+        linkKind: link ? link.dataset.courseFocus : previous?.linkKind
+      });
+    }
+    if (activeRoute.view === 'lesson') {
+      const position = activeRoute.module === 'reading' ? readerPosition() : null;
+      saveNavigation('lesson', { scroll: window.scrollY, readerPosition: position });
+      if (position && recent.read()[0]?.readerPosition !== position) rememberLesson(activeRoute, position);
+    }
+  }
+
+  coursesPanel.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    resumeReaderPosition = link.dataset.resumeReader || null;
+    saveCoursePosition(link);
+  });
+  lessonPanel.addEventListener('click', event => {
+    if (event.target.closest('a[href^="#/"]')) saveCoursePosition();
+  });
+  window.addEventListener('scroll', () => {
+    clearTimeout(scrollFrame);
+    const url = location.href;
+    scrollFrame = setTimeout(() => { if (url === location.href) saveCoursePosition(); }, 100);
+  }, { passive: true });
+  window.addEventListener('pagehide', () => saveCoursePosition());
+  window.addEventListener('jp-study-account-changed', () => {
+    if (activeRoute?.view === 'courses') renderCourses(activeRoute.year);
+  });
+
+  function save() {
+    try {
+      localStorage.setItem(REMEDIAL_KEY, JSON.stringify(session));
+    } catch {
+      storageAvailable = false;
+    }
+  }
+
+  function renderCourses(year) {
+    const originals = catalog.filter(lesson => lesson.modules.reading.assetId).length;
+    const verified = catalog.filter(lesson => lesson.modules.reading.review === 'verified').length;
+    const recentEntries = recent.read().filter(entry => byKey.has(entry.key) && Object.hasOwn(MODULES, entry.module));
+    const recentLink = entry => `<a href="${lessonUrl(entry.key, entry.module, entry.itemId)}" data-resume-reader="${html(entry.readerPosition || '')}">
+      ${html(lessonLabel(byKey.get(entry.key)))} · ${MODULES[entry.module]}</a>`;
+    coursesPanel.innerHTML = `<header class="course-heading"><p class="eyebrow">大家的日本語 · Year 1–4</p>
+      <h1>日語課程</h1></header>
+    ${recentEntries.length ? `<section class="course-resume" data-course-nav="recent" aria-labelledby="course-resume-title">
+      <h2 id="course-resume-title">繼續上次</h2>${recentLink(recentEntries[0])}
+      ${recentEntries.length > 1 ? `<details><summary>其他最近課堂</summary><ul>${recentEntries.slice(1).map(entry => `<li>${recentLink(entry)}</li>`).join('')}</ul></details>` : ''}
+    </section>` : ''}
+    <div class="course-entries" data-course-nav="actions">
+      <a class="course-entry" href="#/library?search=1"><b>跨年搜尋 <span aria-hidden="true">→</span></b><p>搜尋生字、文法同學校補充資料。</p></a>
+      <a class="course-entry accent" href="#/remedial"><b>五題快速補弱 <span aria-hidden="true">→</span></b><p>即時解說與教材例句，回到原課重溫錯題。</p></a>
+    </div>
+    <div class="course-summary">
+      <div><b>${catalog.length}</b><span>課堂</span></div>
+      ${originals ? `<div><b>${originals}</b><span>原課本 PDF</span></div><div><b>${verified}</b><span>已核對閱讀示範</span></div>` : ''}
+    </div>
+    <p class="course-note">核對狀態按模組標示，已核對的範圍見課內說明。${originals ? '' : ' 原課本 PDF 與閱讀示範可透過本機預覽開啟。'}</p>
+    <nav class="course-year-cards" data-course-nav="years" aria-label="按學年瀏覽">
+      ${[1, 2, 3, 4].map(n => `<a class="course-year-card" data-course-year="${n}" href="${courseUrl(year === n ? null : n)}"
+        aria-expanded="${year === n}" aria-controls="course-list"><b>第 ${n} 學年</b><span>${catalog.filter(lesson => lesson.schoolYear === n).length} 課</span></a>`).join('')}
+    </nav>
+    <div id="course-list" data-course-nav="directory" tabindex="-1">${courseList(catalog, year)}</div>`;
+  }
+
+  function start(options = {}) {
+    session = startSession(session, bank, { ...options, reviewCards: getReviewProgress().cards });
+    save();
+    if (parseCourseRoute(location.hash).view !== 'remedial') {
+      location.hash = '/remedial';
+    } else {
+      renderRemedial();
+      remedialPanel.querySelector('#question-prompt')?.focus();
+    }
+  }
+
+  async function renderLesson(route) {
+    const lesson = byKey.get(route.key);
+    const type = route.module;
+    if (!lesson) {
+      lessonPanel.innerHTML = `<h1>找不到這課</h1>${backLink}`;
+      return;
+    }
+    const module = lesson.modules[type];
+    const index = lessonIndex.get(lesson.key);
+    const neighbour = (other, label) => other ? `<a href="${lessonUrl(other.key, type)}">${label}<small>${html(lessonLabel(other))}</small></a>` : '';
+    lessonPanel.innerHTML = `<a class="back-link" href="${courseUrl(lesson.schoolYear, lesson.key)}">← 第 ${lesson.schoolYear} 學年</a>
+      <header class="course-heading"><p class="eyebrow">${html(lesson.book)} · 第 ${lesson.schoolYear} 學年</p>
+      <h1>第 ${lesson.lesson} 課</h1></header>
+    <nav class="lesson-modules" aria-label="本課學習活動">
+      ${Object.entries(MODULES).map(([key, name]) => `<a href="${lessonUrl(lesson.key, key)}" ${key === type ? 'aria-current="page"' : ''}>
+        ${name}${badge(lesson.modules[key])}</a>`).join('')}
+    </nav>
+    <div class="module-heading"><h2>${html(module.title || MODULES[type])}</h2>${badge(module)}</div>
+    ${module.evidence ? `<p class="course-note">${html(module.evidence)}</p>` : ''}
+    <div id="lesson-module-content"></div>
+    <footer class="lesson-footer">
+      ${type !== 'exercises' && lesson.modules.exercises.available ? `<a href="${lessonUrl(lesson.key, 'exercises')}">用五題重溫這課 →</a>` : ''}
+      <button type="button" id="open-lesson-cards">本課溫習卡</button>
+    </footer>
+    <nav class="lesson-neighbours" aria-label="按教材次序轉課">
+      ${neighbour(catalog[index - 1], '← 上一課')}${neighbour(catalog[index + 1], '下一課 →')}
+    </nav>`;
+    lessonPanel.querySelector('#open-lesson-cards').addEventListener('click', () => openReview(lesson, type));
+    const content = lessonPanel.querySelector('#lesson-module-content');
+    if (type === 'vocabulary' || type === 'grammar') {
+      const records = items.filter(item => item.type === type && lessonKey(item) === lesson.key);
+      const related = type === 'grammar' ? references.filter(item => lessonKey(item) === lesson.key) : [];
+      content.innerHTML = `<p class="content-origin">學校教材 · ${module.count} 項</p>
+        <div class="course-material-list">${records.map(materialCard).join('')}</div>
+        ${related.length ? `<h3>學校補充資料</h3><div class="course-material-list">${related.map(materialCard).join('')}</div>` : ''}`;
+      if (route.itemId) {
+        const source = document.getElementById(`source-${route.itemId}`);
+        if (source && content.contains(source)) return source;
+        content.insertAdjacentHTML('afterbegin', '<p class="course-note" role="status">這課未找到指定項目，可查看下方教材。</p>');
+      }
+      return;
+    }
+    if (type === 'exercises') {
+      content.innerHTML = `<article class="exercise-intro"><p class="content-origin">原創練習 · 可選題目 ${module.count} 題</p>
+        <p>作答後可查看繁中解說、教材例句與原課連結。</p>
+        <button class="course-primary" id="start-lesson-exercises" ${module.available ? '' : 'disabled'}>開始本課五題</button></article>`;
+      content.querySelector('button').addEventListener('click', () => start({ lessonKey: lesson.key }));
+      return;
+    }
+
+    const token = renderToken;
+    const media = {
+      isCurrent: () => token === renderToken,
+      async load(id, mediaType) {
+        const response = await privateFetch(assetUrl(id), mediaType);
+        const blob = await response.blob();
+        if (!media.isCurrent()) return null;
+        const url = URL.createObjectURL(blob);
+        objectUrls.push(url);
+        return url;
+      }
+    };
+    if (type === 'reading') await renderReading(content, lesson, media);
+    if (type === 'listening') await renderListening(content, module, media);
+  }
+
+  function questionFeedback(question, answer, index) {
+    const lesson = byKey.get(question.lessonKey);
+    const source = lessonUrl(question.lessonKey, question.module, question.sourceId);
+    const example = lessonUrl(question.lessonKey, question.exampleModule, question.exampleSourceId);
+    return `<div class="question-feedback" ${answer.correct ? '' : 'data-incorrect'}>
+      <h3 id="question-feedback-title" tabindex="-1">${answer.correct ? '答對了' : '正確答案'} · ${html(question.options.find(option => option.id === question.answerId).text)}</h3>
+      <p>${html(question.explanationZh)}</p>
+      <blockquote class="feedback-example"><p lang="ja">${html(question.example.ja)}</p><p>${html(question.example.zh)}</p></blockquote>
+      <div class="feedback-links"><a href="${source}">回看 ${html(lessonLabel(lesson))} · ${MODULES[question.module]} →</a>
+      ${example === source ? '' : `<a href="${example}">查看教材例句 →</a>`}</div>
+      <button type="button" class="course-primary" id="next-question">${index === 4 ? '查看五題結果' : '下一題'}</button>
+    </div>`;
+  }
+
+  function renderRemedial() {
+    let active = session.session;
+    if (active && !active.ids.every(id => questionsById.has(id))) {
+      session = { ...session, session: null };
+      save();
+      active = null;
+    }
+    const heading = `${backLink}<header class="course-heading"><p class="eyebrow">原創練習 · AI 輔助</p>
+      <h1>五題快速補弱</h1></header>`;
+    const wrongCount = Object.keys(session.wrong).filter(id => questionsById.has(id)).length;
+    if (!active || active.finished) {
+      const results = active?.finished ? `<article class="remedial-result"><h2 tabindex="-1">完成五題</h2>
+        <p><b>${Object.values(active.answers).filter(answer => answer.correct).length} / 5</b> 答對</p>
+        <ol>${active.ids.map(id => {
+          const question = questionsById.get(id);
+          return `<li>${active.answers[id].correct ? '答對' : '答錯'} · ${html(question.prompt)}
+          <a href="${lessonUrl(question.lessonKey, question.module, question.sourceId)}">${html(lessonLabel(byKey.get(question.lessonKey)))}</a></li>`;
+        }).join('')}</ol></article>` : '';
+      remedialPanel.innerHTML = `${heading}${results}<div class="remedial-start">
+        <h2>選擇練習方式</h2>
+        <button type="button" class="course-primary" id="start-quick">開始跨學年五題</button>
+        <button type="button" id="start-wrong">跨學年錯題優先</button>
+        <p>原創錯題 ${wrongCount} 題 · 已完成 ${session.completed} 組</p>
+        <p class="course-note">錯題優先會參考溫習卡及原創題的答錯紀錄。少於五題時會加入標示為「補充溫習」的題目。</p>
+      </div>${closeNote}`;
+      remedialPanel.querySelector('#start-quick').addEventListener('click', () => start());
+      remedialPanel.querySelector('#start-wrong').addEventListener('click', () => start({ wrongOnly: true }));
+    } else {
+      const question = questionsById.get(active.ids[active.index]);
+      const answer = active.answers[question.id];
+      const lesson = byKey.get(question.lessonKey);
+      const kind = active.supplementIds.includes(question.id) ? '補充溫習' : active.wrongOnly ? '錯題重試' : '原創題';
+      remedialPanel.innerHTML = `${heading}<article class="remedial-card">
+        <div class="remedial-meta"><b>第 ${active.index + 1} / 5 題</b><span>${kind}</span></div>
+        <p>${html(lessonLabel(lesson))} · ${MODULES[question.module]}</p>
+        <h2 id="question-prompt" tabindex="-1">${html(question.prompt)}</h2>
+        <div class="question-options" role="group" aria-labelledby="question-prompt">${question.options.map(option => {
+          const type = !answer ? '' : option.id === question.answerId ? 'option-correct' : option.id === answer.answerId ? 'option-wrong' : '';
+          return `<button type="button" data-answer="${option.id}" ${answer ? 'disabled' : ''} class="${type}">${html(option.text)}
+            ${type === 'option-correct' ? ' ✓' : ''}</button>`;
+        }).join('')}</div>
+        ${answer ? questionFeedback(question, answer, active.index) : ''}
+      </article>
+      <button type="button" id="new-remedial-session">另開一組跨年五題</button>${closeNote}`;
+      remedialPanel.querySelectorAll('[data-answer]').forEach(button => button.addEventListener('click', () => {
+        session = submitAnswer(session, bank, button.dataset.answer, getReviewProgress().cards);
+        save();
+        renderRemedial();
+        remedialPanel.querySelector('#question-feedback-title')?.focus();
+      }));
+      remedialPanel.querySelector('#next-question')?.addEventListener('click', () => {
+        session = nextQuestion(session);
+        save();
+        renderRemedial();
+        remedialPanel.querySelector('#question-prompt, .remedial-result h2')?.focus();
+      });
+      remedialPanel.querySelector('#new-remedial-session').addEventListener('click', () => start());
+    }
+    remedialPanel.querySelector('#remedial-storage-status').textContent = storageAvailable
+      ? '補弱練習進度儲存在此瀏覽器。' : '瀏覽器未能儲存補弱進度，重新載入後可能遺失。';
+  }
+
+  async function navigate() {
+    const route = parseCourseRoute(location.hash);
+    const previous = activeRoute;
+    const token = ++renderToken;
+    activeRoute = route;
+    activeUrl = location.href;
+    const position = readNavigation(route.view);
+    const resume = resumeReaderPosition;
+    resumeReaderPosition = null;
+    lessonPanel.querySelectorAll('audio').forEach(audio => audio.pause());
+    objectUrls.forEach(url => URL.revokeObjectURL(url));
+    objectUrls = [];
+    const view = route.view === 'missing' ? 'lesson' : route.view;
+    switchView(view, { route: false, lesson: byKey.get(route.key) });
+    if (view === 'courses') {
+      renderCourses(route.year);
+      if (position) {
+        const link = [...coursesPanel.querySelectorAll('a')].find(link => link.getAttribute('href') === position.link
+          && link.closest('[data-course-nav]')?.dataset.courseNav === position.linkSection
+          && link.dataset.courseFocus === position.linkKind);
+        const details = link?.closest('details');
+        if (details) details.open = true;
+        link?.focus({ preventScroll: true });
+        window.scrollTo(0, position.scroll);
+      } else if (route.lesson) {
+        [...coursesPanel.querySelectorAll('.lesson-tile')].find(tile => tile.dataset.lessonKey === route.lesson)
+          ?.querySelector('h3 a').focus();
+      } else if (route.year && previous?.view === 'courses') {
+        coursesPanel.querySelector('#year-lessons-title')?.focus();
+      }
+    }
+    if (view === 'library') restoreLibrary(route, position);
+    if (view === 'remedial') renderRemedial();
+    if (route.view === 'lesson') {
+      const target = await renderLesson(route);
+      if (token !== renderToken) return;
+      const anchor = resume || position?.readerPosition;
+      if (anchor) {
+        const readerTarget = [...lessonPanel.querySelectorAll('[data-sentence-id], [data-block-id]')]
+          .find(node => node.dataset.sentenceId === anchor || node.dataset.blockId === anchor);
+        if (readerTarget) readerTarget.scrollIntoView({ block: 'start' });
+        else if (position) window.scrollTo(0, position.scroll);
+      } else if (position) {
+        target?.focus({ preventScroll: true });
+        window.scrollTo(0, position.scroll);
+      } else target?.focus();
+      rememberLesson(route, anchor || null);
+    }
+    if (route.view === 'missing') lessonPanel.innerHTML = `<h1>找不到這個頁面</h1>${backLink}`;
+  }
+  // Hash routes restore their own positions after rendering the destination.
+  history.scrollRestoration = 'manual';
+  window.addEventListener('hashchange', navigate);
+  await navigate();
+}

@@ -7,7 +7,19 @@ export function initialisePwa(){
   const updateLater=document.querySelector('#pwa-update-later');
   const checkButton=document.querySelector('#check-for-update-button');
   const checkStatus=document.querySelector('#update-check-status');
-  if(!status||!update||!checkButton||!checkStatus||!('serviceWorker'in navigator))return;
+  const download=document.querySelector('#offline-download');
+  const cancel=document.querySelector('#offline-cancel');
+  const remove=document.querySelector('#offline-remove');
+  const progress=document.querySelector('#offline-progress');
+  const size=document.querySelector('#offline-size');
+  const connection=document.querySelector('#offline-connection');
+  if(!status||!update||!checkButton||!checkStatus)return;
+  if(!('serviceWorker'in navigator)){
+    status.textContent='此瀏覽器未能儲存基本教材副本。';
+    status.dataset.state='incomplete';
+    checkButton.disabled=true;
+    return;
+  }
 
   let registration;
   let lastCheck=0;
@@ -15,16 +27,56 @@ export function initialisePwa(){
   let reloadStarted=false;
   let updateShown=false;
   let manualCheckInProgress=false;
+  let pack;
+  let actionPending=false;
 
-  const setStatus=(text,state)=>{
-    if(!navigator.onLine&&state==='ready'){text='離線模式';state='offline';}
+  const worker=()=>navigator.serviceWorker.controller||registration?.active;
+  const labels={
+    online:'未下載基本教材。',
+    ready:'基本教材已可離線使用。',
+    incomplete:'基本教材副本未完整，請連線後重新下載。',
+    removed:'已移除基本教材副本。'
+  };
+  const errors={
+    quota:'儲存空間不足，下載未完成。',
+    network:'下載未完成，請檢查連線後重試。',
+    storage:'目前無法讀寫離線儲存，請稍後重試。'
+  };
+  function renderOffline(){
+    const online=navigator.onLine;
+    connection.hidden=online;
+    const {ready,state,downloading,updateAvailable,completed=0,total=0,bytes,estimatedBytes,error,cancelled}=pack||{};
+    const previous=ready?'舊版基本教材仍可離線使用。':'';
+    let text=labels[state]||'正在檢查基本教材的離線狀態…';
+    if(updateAvailable&&ready)text='有新版基本教材可下載，現有副本仍可離線使用。';
+    if(cancelled)text=`已取消下載。${previous}`;
+    if(error)text=`${errors[error]||errors.storage}${previous}`;
+    if(downloading)text=`正在下載基本教材${total?`（${completed}／${total} 個檔案）`:''}。${previous}`;
     status.textContent=text;
-    status.dataset.state=state;
-    status.hidden=false;
-  };
-  const refreshConnectivity=()=>{
-    if(!navigator.onLine)setStatus('離線模式','offline');
-  };
+    status.dataset.state=ready&&!online&&!downloading?'offline':state||'checking';
+    const displayBytes=ready&&bytes?bytes:estimatedBytes;
+    const nextSize=ready&&bytes&&updateAvailable&&estimatedBytes?`，新版本約 ${(estimatedBytes/1024/1024).toFixed(1)} MB`:'';
+    size.textContent=displayBytes?`${ready&&bytes?'現有副本':'預計下載'}約 ${(displayBytes/1024/1024).toFixed(1)} MB${nextSize}。`:'';
+    progress.hidden=!downloading;
+    if(downloading&&total){
+      progress.max=total;
+      progress.value=completed;
+    }else progress.removeAttribute('value');
+    download.textContent=updateAvailable?'下載離線更新':state==='incomplete'?'重新下載基本教材':'下載基本教材';
+    download.hidden=Boolean(ready&&!updateAvailable&&!downloading);
+    download.disabled=!worker()||!pack||!online||Boolean(downloading)||actionPending;
+    cancel.hidden=!downloading;
+    cancel.disabled=actionPending;
+    remove.hidden=!(ready||state==='incomplete')||Boolean(downloading);
+    remove.disabled=actionPending;
+  }
+  function sendOfflineAction(type){
+    const target=worker();
+    if(!target||actionPending)return;
+    actionPending=true;
+    renderOffline();
+    target.postMessage({type});
+  }
   const showUpdate=()=>{
     if(updateShown)return;
     updateShown=true;
@@ -35,7 +87,7 @@ export function initialisePwa(){
     checkStatus.dataset.state=state;
     checkStatus.hidden=!text;
   };
-  const requestOfflineStatus=()=> (navigator.serviceWorker.controller||registration?.active)?.postMessage({type:'GET_OFFLINE_STATUS'});
+  const requestOfflineStatus=()=>worker()?.postMessage({type:'GET_OFFLINE_STATUS'});
   const reloadForUpdate=()=>{
     if(!activationRequested||reloadStarted)return;
     try{
@@ -65,7 +117,8 @@ export function initialisePwa(){
   const watchInstalling=worker=>{
     if(!worker)return;
     worker.addEventListener('statechange',()=>{
-      if(worker.state==='installed'&&navigator.serviceWorker.controller){
+      const controller=navigator.serviceWorker.controller;
+      if(worker.state==='installed'&&registration?.waiting===worker&&controller&&controller!==worker){
         if(manualCheckInProgress){
           setCheckStatus('正在套用新版本…');
           activateWaitingWorker();
@@ -77,20 +130,25 @@ export function initialisePwa(){
 
   navigator.serviceWorker.addEventListener('message',event=>{
     const message=event.data||{};
-    if(message.type==='OFFLINE_PREPARING')setStatus('正在準備離線資料','preparing');
-    if(message.type==='OFFLINE_READY'){
-      setStatus('已可離線使用','ready');
-      navigator.storage?.persist?.().catch(()=>{});
+    if(message.type==='OFFLINE_STATUS'){
+      const wasReady=pack?.ready;
+      pack=message;
+      actionPending=false;
+      renderOffline();
+      if(!wasReady&&pack.ready)navigator.storage?.persist?.().catch(()=>{});
     }
-    if(message.type==='OFFLINE_STATUS')setStatus(message.ready?'已可離線使用':'離線資料未完成',message.ready?'ready':'incomplete');
-    if(message.type==='OFFLINE_PREPARATION_FAILED')setStatus(message.reason==='quota'?'離線資料未完成（儲存空間不足）':'離線資料未完成','incomplete');
     if(message.type==='UPDATE_ACTIVATED')reloadForUpdate();
   });
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     reloadForUpdate();
+    requestOfflineStatus();
   });
-  window.addEventListener('online',()=>{refreshConnectivity();checkForUpdate();requestOfflineStatus();});
-  window.addEventListener('offline',refreshConnectivity);
+  window.addEventListener('online',()=>{renderOffline();checkForUpdate();requestOfflineStatus();});
+  window.addEventListener('offline',()=>{renderOffline();requestOfflineStatus();});
+  window.addEventListener('jp-study-tools-opened',requestOfflineStatus);
+  download.addEventListener('click',()=>sendOfflineAction('DOWNLOAD_OFFLINE'));
+  cancel.addEventListener('click',()=>sendOfflineAction('CANCEL_OFFLINE'));
+  remove.addEventListener('click',()=>sendOfflineAction('REMOVE_OFFLINE'));
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkForUpdate();});
   updateNow.addEventListener('click',()=>{
     if(!registration?.waiting)return;
@@ -120,7 +178,7 @@ export function initialisePwa(){
     }
   });
 
-  setStatus(navigator.onLine?'正在準備離線資料':'離線資料未完成','preparing');
+  renderOffline();
   navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{
     registration=reg;
     try{sessionStorage.removeItem('jp-study-update-reload');}catch{}
@@ -129,5 +187,8 @@ export function initialisePwa(){
     if(reg.waiting&&navigator.serviceWorker.controller)showUpdate();
     navigator.serviceWorker.ready.then(requestOfflineStatus);
     checkForUpdate();
-  }).catch(()=>setStatus('離線資料未完成','incomplete'));
+  }).catch(()=>{
+    pack={state:'incomplete',error:'storage'};
+    renderOffline();
+  });
 }

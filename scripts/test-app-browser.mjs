@@ -25,9 +25,16 @@ try{
   const context=await browser.newContext({viewport:{width:1440,height:1000}});
   // No production account or analytics requests are needed for UI regression tests.
   await context.route('https://**/*',route=>route.abort());
+  // Suppress the native prompt so the test can exercise the in-page guidance.
+  await context.addInitScript(()=>window.addEventListener('beforeinstallprompt',event=>{
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }));
   const page=await context.newPage();
   page.on('pageerror',error=>errors.push(error.message));
-  await page.goto(`http://127.0.0.1:${server.address().port}`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/#/review`);
+  const primaryNav=page.locator('.primary-nav');
+  const navButton=view=>primaryNav.locator(`[data-view="${view}"]`);
   await page.waitForFunction(()=>document.querySelector('#year-select').options.length>0);
   const manifest=JSON.parse(await readFile(resolve(root,'data/manifest.json'),'utf8'));
   let checkedLessons=0;
@@ -55,8 +62,7 @@ try{
   await page.locator('#flashcard').focus();
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('.card-front').getAttribute('aria-hidden'),'true','hidden card faces are excluded from accessibility navigation');
-  if(await page.locator('#menu-button').getAttribute('aria-expanded')!=='true')await page.locator('#menu-button').click();
-  await page.locator('[data-view="library"]').click();
+  await navButton('library').click();
   assert.equal(await page.locator('.library-card').count(),60,'large result sets are paginated');
   await page.locator('#library-more').click();
   assert.equal(await page.locator('.library-card').count(),120,'pagination exposes the next results');
@@ -71,8 +77,7 @@ try{
   assert.equal(await page.locator('.library-card').count(),1,'school references can be filtered independently');
   await page.locator('.library-details').first().evaluate(node=>node.open=true);
   assert.ok(await page.locator('.library-card table').count()>0,'reference tables are rendered');
-  if(await page.locator('#menu-button').getAttribute('aria-expanded')!=='true')await page.locator('#menu-button').click();
-  await page.locator('[data-view="conjugation"]').click();
+  await navButton('conjugation').click();
   await page.waitForSelector('[data-conjugation-form]');
   for(const section of ['basic','plain','quick','keigo']){
     await page.locator(`[data-conjugation-section="${section}"]`).click();
@@ -85,17 +90,33 @@ try{
     await page.locator('#conjugation-answer-toggle').click();
     assert.ok(await page.locator('.conjugation-verb').count()>0);
   }
-  for(const width of [320,390,430,768,1440]){
+  for(const width of [320,390,430,768,780,781,820,1024,1440]){
     await page.setViewportSize({width,height:900});
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-    for(const view of ['review','library','conjugation']){
-      if(await page.locator('#menu-button').getAttribute('aria-expanded')!=='true')await page.locator('#menu-button').click();
-      await page.locator(`[data-view="${view}"]`).click();
-      await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().right<=1);
+    assert.equal(await primaryNav.count(),1,'the app has a single primary navigation element');
+    assert.equal(await page.getByRole('navigation').count(),1,`one navigation landmark at ${width}px`);
+    assert.equal(await primaryNav.locator('button').count(),5);
+    const layout=await primaryNav.evaluate(nav=>{
+      const bounds=nav.getBoundingClientRect();
+      const sidebar=document.querySelector('#sidebar').getBoundingClientRect();
+      return {
+        bottom:Math.abs(innerHeight-bounds.bottom)<=1&&getComputedStyle(nav).position==='fixed',
+        left:sidebar.width>0&&bounds.width>0&&bounds.left>=sidebar.left-1
+          &&bounds.right<=document.querySelector('main').getBoundingClientRect().left+1
+      };
+    });
+    assert.deepEqual(layout,{bottom:width<=780,left:width>780},`navigation placement at ${width}px`);
+    for(const view of ['courses','remedial','review','library','conjugation']){
+      await navButton(view).click();
+      await page.waitForFunction(view=>document.querySelector(`#${view}-view`).classList.contains('active'),view);
+      assert.equal(await primaryNav.locator('[aria-current]').count(),1);
+      assert.equal(await navButton(view).getAttribute('aria-current'),'page',`${view} is current at ${width}px`);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),`${view} fits viewport ${width}`);
       if(width===390&&process.env.AUDIT_SCREENSHOT_DIR){await mkdir(process.env.AUDIT_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:resolve(process.env.AUDIT_SCREENSHOT_DIR,`${view}-mobile.png`)});}
     }
   }
+  await page.goto(`http://127.0.0.1:${server.address().port}/#/review`);
+  await page.locator('#review-view').waitFor({state:'visible'});
   await page.evaluate(()=>localStorage.setItem('jp-study-today','broken JSON'));
   await page.reload();
   await page.waitForFunction(()=>document.querySelector('#year-select').options.length>0);
@@ -157,25 +178,25 @@ try{
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#view-study').evaluate(node=>node===document.activeElement),true,'detail closes to its original card control');
   const scrollBeforeNav=await page.evaluate(()=>window.scrollY);
-  await page.locator('[data-mobile-view="library"]').click();
+  await navButton('library').click();
   await page.locator('#clear-filters').click();
   await page.locator('#search-input').fill('会社');
-  assert.equal(await page.locator('.mobile-nav').isVisible(),false,'keyboard editing hides fixed bars');
+  assert.equal(await primaryNav.isVisible(),false,'keyboard editing hides fixed bars');
   await page.locator('#search-input').press('Tab');
   await page.locator('[data-chip]').click();
   assert.equal(await page.locator('#search-input').inputValue(),'','search chip can be removed independently');
   await page.locator('#search-input').press('Tab');
   await page.evaluate(()=>window.scrollTo(0,550));
   const libraryScroll=await page.evaluate(()=>window.scrollY);
-  await page.locator('[data-mobile-view="review"]').click();
+  await navButton('review').click();
   await page.waitForFunction(y=>Math.abs(window.scrollY-y)<2,scrollBeforeNav);
-  await page.locator('[data-mobile-view="library"]').click();
+  await navButton('library').click();
   await page.waitForFunction(y=>Math.abs(window.scrollY-y)<2,libraryScroll);
-  await page.locator('[data-mobile-view="conjugation"]').click();
+  await navButton('conjugation').click();
   await page.waitForSelector('[data-conjugation-form]');
   await page.locator('[data-conjugation-form]').last().click();
   await page.waitForFunction(()=>{const parent=document.querySelector('#conjugation-selector').getBoundingClientRect(),active=document.querySelector('#conjugation-selector .active').getBoundingClientRect();return active.left>=parent.left-1&&active.right<=parent.right+1;});
-  await page.locator('[data-mobile-view="review"]').click();
+  await navButton('review').click();
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.locator('#theme-toggle').click();
   for(const width of [320,390,430,768]){
@@ -188,21 +209,51 @@ try{
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   if(process.env.AUDIT_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.AUDIT_SCREENSHOT_DIR,'large-text-mobile.png')});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'enlarged text does not cause page overflow');
+  const toolsButton=page.locator('#tools-button');
+  const toolsDialog=page.getByRole('dialog',{name:'工具'});
+  await toolsButton.focus();
+  await page.keyboard.press('Enter');
+  await toolsDialog.waitFor();
+  const toolControls=['#google-login-button','#offline-download','#install-app-button','#check-for-update-button'];
+  for(const control of toolControls)assert.equal(await toolsDialog.locator(control).isVisible(),true,`${control} is in tools`);
+  assert.ok(await toolsDialog.evaluate(dialog=>{
+    const box=dialog.getBoundingClientRect();
+    return box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight
+      &&Math.abs(box.left-(innerWidth-box.right))<=1&&dialog.scrollWidth<=dialog.clientWidth+1;
+  }),'tools fit at 390px with 200% text');
+  assert.ok(await toolsDialog.evaluate(dialog=>dialog.contains(document.activeElement)),'tools receive keyboard focus');
+  await page.keyboard.press('Tab');
+  assert.ok(await toolsDialog.evaluate(dialog=>dialog.contains(document.activeElement)),'Tab reaches a tool');
+  if(process.env.AUDIT_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.AUDIT_SCREENSHOT_DIR,'tools-mobile-200-percent.png')});
+  await page.keyboard.press('Escape');
+  await toolsDialog.waitFor({state:'hidden'});
+  assert.equal(await toolsButton.evaluate(node=>node===document.activeElement),true,'Escape returns focus to Tools');
   await page.evaluate(()=>document.documentElement.style.fontSize='');
-  await page.waitForFunction(()=>Math.abs(parseFloat(getComputedStyle(document.querySelector('#menu-button')).fontSize)-20.8)<1);
+  await toolsButton.click();
+  await toolsDialog.locator('#install-app-button').click();
+  await toolsDialog.waitFor({state:'hidden'});
+  await page.locator('#install-modal').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#install-modal').waitFor({state:'hidden'});
+  assert.equal(await toolsButton.evaluate(node=>node===document.activeElement),true,'install guidance returns focus to Tools');
   if(process.env.AUDIT_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.AUDIT_SCREENSHOT_DIR,'grammar-dark-mobile.png')});
   await page.setViewportSize({width:1440,height:1000});
+  await toolsButton.click();
+  await toolsDialog.locator('#check-for-update-button').click();
+  await page.waitForFunction(()=>document.querySelector('#update-check-status').textContent==='已是最新版本');
+  await page.locator('#offline-download').click();
   await page.waitForFunction(()=>document.querySelector('#offline-status').dataset.state==='ready');
+  await page.keyboard.press('Escape');
+  await toolsDialog.waitFor({state:'hidden'});
   await context.setOffline(true);
   await page.reload();
   await page.waitForFunction(()=>document.querySelector('#year-select').options.length>0);
   await page.waitForFunction(()=>document.querySelector('#offline-status').dataset.state==='offline');
-  if(await page.locator('#menu-button').getAttribute('aria-expanded')!=='true')await page.locator('#menu-button').click();
-  await page.locator('[data-view="conjugation"]').click();
+  await navButton('conjugation').click();
   await page.waitForSelector('[data-conjugation-form]');
   assert.equal(await page.locator('[data-conjugation-form]').count(),12,'all conjugation references load offline');
   await page.setViewportSize({width:390,height:844});
-  await page.locator('[data-mobile-view="review"]').click();
+  await navButton('review').click();
   await page.locator('#edit-deck').click();
   assert.equal(await page.locator('#draft-type').inputValue(),'grammar','mobile settings work offline');
   await page.keyboard.press('Escape');
@@ -215,7 +266,7 @@ try{
   await blocked.route('https://**/*',route=>route.abort());
   await blocked.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Storage blocked','SecurityError');}}));
   const blockedPage=await blocked.newPage();blockedPage.on('pageerror',error=>errors.push(error.message));
-  await blockedPage.goto(`http://127.0.0.1:${server.address().port}`);
+  await blockedPage.goto(`http://127.0.0.1:${server.address().port}/#/review`);
   await blockedPage.waitForFunction(()=>document.querySelector('#year-select').options.length>0);
   await blockedPage.locator('#mark-correct-button').click();
   assert.equal(await blockedPage.locator('#mark-correct-button').getAttribute('aria-pressed'),'true','storage restrictions do not disable review');
@@ -223,5 +274,5 @@ try{
   await blocked.close();
   assert.deepEqual(errors,[],'all views and startup run without uncaught errors');
   await context.close();
-  console.log(`App browser tests passed: 62 lessons, review, library pagination/content, 12 conjugation forms, five viewport sizes and mobile settings/navigation/details, reverse prompts, corrupt storage, and offline reload.`);
+  console.log('App browser tests passed: 62 lessons, review, library pagination/content, 12 conjugation forms, nine viewport sizes, keyboard access to tools at 200% text, mobile settings/navigation/details, reverse prompts, corrupt storage, and offline reload.');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

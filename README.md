@@ -4,6 +4,44 @@ Live prototype: **https://yuktun.github.io/japanese-study/**
 
 Personal Japanese revision archive based on **大家的日本語 (Minna no Nihongo)** and school materials.
 
+## Year 1–4 course app
+
+The course directory contains 62 lessons in the order defined by [the course map](data/course-map.json). Open any lesson to reach vocabulary, grammar, reading, listening, and exercises. The five-question practice draws from all four years or a selected lesson. Answers show a Traditional Chinese explanation, a translated Japanese sentence from the school material, and a link to the relevant item in the lesson. The 1,846 original questions were compiled with AI assistance and are marked **未核對**. They leave the existing 3,122 vocabulary items, 319 grammar points, and 8 school references in place.
+
+The directory shows four year cards and opens one year at a time. Use **跨年搜尋** to search the existing Library, then **回原課** to jump to the source item. Browser Back restores the search and the selected result. Previous and next lesson links follow school order and keep the current module. **繼續上次** returns to a recently opened lesson and, in the two readers, its saved text position. Each browser keeps up to five recent lessons per guest or signed-in account.
+
+Practice stores its sessions and wrong answers in the current browser. It uses eligible wrong flashcards to help choose questions. Answering a practice question correctly clears that mistake from the practice queue and keeps the flashcard record and bookmark intact.
+
+### Local preview
+
+```bash
+node scripts/serve-local.mjs
+```
+
+Open [the local course directory](http://127.0.0.1:8765/#/courses). The server binds to loopback and disables Google login and account sync in the preview. Browser storage belongs to each origin, so the deployed app and this preview each use their own progress and bookmarks.
+
+On Windows, the server looks for the private source manifest under `%LOCALAPPDATA%\JapaneseStudy\private`. Use `--private-root <path>` or `JP_STUDY_PRIVATE_ROOT` to choose a different source directory. The directory, school vocabulary, grammar, references, flashcards, and practice also work without a private source directory.
+
+| Material | Current coverage in the local preview |
+| --- | --- |
+| Reading | All 62 original lesson PDFs are available. Year 1 初級 I 第 1 課「初めまして」(9 sentences) and Year 3 中級 I 第 1 課「畳」(13 sentences) have source-checked Japanese readers and zoomable scans. Both offer furigana shown, hidden, or revealed on tap and retain that preference across lessons. The other 60 PDFs are marked **未核對**. |
+| Listening | One full recording linked from the 「畳」 reading page is available as **未核對**. Sentence playback requires verified alignment with the source recording. The remaining 61 lessons are marked **未有資料** for listening. |
+| Study guides | 50 private beginner study-guide PDFs are linked separately and marked **未核對**. |
+| Vocabulary and grammar | Existing school PDF data is available across all 62 lessons and marked **未核對** in the directory. |
+
+To cache a lesson's PDF and any available reader or scanned page, select **準備本課閱讀離線副本** in that lesson. Opening the available listening page also attempts to save its audio for offline play. The private media cache is separate from the basic package. In **工具 → 離線使用**, **移除私人教材副本** clears downloaded PDFs, images, readers, and audio while retaining school data and study progress.
+
+### Course regression checks
+
+```bash
+node scripts/test-course-expansion.mjs
+node --test scripts/test-lesson-reader.mjs
+node --test scripts/test-local-server.mjs
+node scripts/test-course-browser.mjs
+```
+
+The browser check uses Playwright. Set `JP_STUDY_PRIVATE_TEST_ROOT` to exercise the private PDF, reader, image, and audio paths. Without it, the check covers the app without private materials. See the browser options under [Browsing and review checks](#browsing-and-review-checks).
+
 ## Course mapping
 
 - Year 1 — 初級 I: Lessons 1–20
@@ -79,11 +117,11 @@ The 2026-10-12 content audit is recorded in `docs/content-audit-2026-10-12.json`
 
 ## Offline use and updates
 
-Japanese Study is an offline-first PWA. Open the site while online and leave it open until the small status indicator says **已可離線使用**. At that point the app shell, every lesson listed in `data/manifest.json`, lesson reference files, and all conjugation reference data have been verified in the browser cache. You can then add the site to an iPhone Home Screen or use it in a desktop browser and continue studying without a connection.
+New installations open online. Go to **工具 → 離線使用 → 下載基本教材** to save the app, vocabulary, grammar, school references, conjugation, and practice. Keep the page open until it reports **基本教材已可離線使用**. The package lists its approximate size and shows progress and cancellation controls. Private lesson materials have independent download and removal controls.
 
-While offline, the indicator reads **離線模式**. If preparation did not complete, it reads **離線資料未完成**; reconnect and open the app again to retry. iOS can evict website storage when device space is low, so offline access is not permanent and may need to be downloaded again.
+The tools panel reports connectivity and package completeness separately. If required files are missing, reconnect and select **重新下載基本教材**. The browser can evict site storage when device space is low. **移除基本教材副本** leaves private lesson files and learning progress in place.
 
-The app checks for updates when it opens, returns to the foreground, and reconnects to the internet. Use **🔄 檢查更新** in the sidebar to immediately call the browser's Service Worker update check after a deployment. If a new worker is ready, it is activated and the app reloads once; otherwise it reports **已是最新版本**. Background checks still show **立即更新** / **稍後** so an active review is not interrupted automatically.
+The app checks for updates when it opens, returns to the foreground, and reconnects. **工具 → 檢查更新** checks for an app update immediately. When a newer basic package is available, **下載離線更新** keeps the previous complete copy available until the replacement passes its checks.
 
 Flashcard answer status, bookmarks, and review progress remain in browser-local storage. They are never placed in the Service Worker cache and are retained through app updates. Optional Google login enables account synchronization as described below.
 
@@ -97,9 +135,9 @@ Pending writes and progress snapshots are saved separately for each account and 
 
 ## Browsing and review checks
 
-On screens up to 780px wide, **溫習 / 資料庫 / 詞形** are available in the bottom navigation. Review settings open from **更改**: changes take effect only after **套用**, while Cancel/Escape preserve the current card. Content type and card direction are remembered locally alongside the selected year and lesson. Each view retains its scroll position during navigation.
+**課程 / 補弱 / 溫習 / 資料庫 / 詞形** use one navigation. It sits at the bottom on screens up to 780px and on the left at wider sizes. Open review settings using **更改**. Changes take effect after **套用**. Cancel and Escape preserve the current card. Content type and card direction are remembered locally alongside the selected year and lesson. The flashcard, Library, and conjugation views retain their scroll positions during navigation.
 
-Review actions remain above the bottom navigation and reserve space according to their rendered height, including enlarged text. They hide while editing an input or using a dialog/drawer. Long grammar explanations scroll with the page; **查看完整教材** opens all available notes, examples, tables, source text, and separately labelled AI supplements. Library filter chips can be removed individually. The course sidebar reports actual vocabulary/grammar counts rather than a decorative progress percentage.
+Review actions remain above the bottom navigation and reserve space according to their rendered height, including enlarged text. They hide while editing an input or using a dialog. Long grammar explanations scroll with the page; **查看完整教材** opens all available notes, examples, tables, source text, and separately labelled AI supplements. Library filter chips can be removed individually. On wide screens the course sidebar reports the vocabulary and grammar counts of the current lesson.
 
 
 The Library includes vocabulary, grammar, and school reference material. Expand **查看完整內容** to read notes, all examples, tables, and available source text. Results load 60 at a time; search still covers the entire archive. Chinese-to-Japanese flashcards exclude records without a school-provided Chinese meaning and disclose the omitted count.
@@ -124,11 +162,11 @@ Japanese pronunciation uses the browser's Japanese speech-synthesis voice. It ma
 
 ### PWA release check
 
-Before releasing app changes, update `CACHE_VERSION` in `sw.js` so browsers install a new, fully prepared cache. Then run:
+Before releasing app changes, update `CACHE_VERSION` in `sw.js` so the browser can offer the new offline package. Then run:
 
 ```bash
 node scripts/test-offline-inventory.mjs
 node scripts/test-pwa-update.mjs
 ```
 
-The service worker replaces obsolete versioned caches only after a complete replacement cache is ready. It never activates a partially downloaded cache or clears browser-local review records.
+The service worker uses a replacement offline package only after it has checked the complete inventory. Cancelling or failing a download preserves the previous complete package and browser-local review records.

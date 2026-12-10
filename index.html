@@ -15,66 +15,47 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23e11d48'/%3E%3Ccircle cx='47' cy='17' r='8' fill='%23fff1f4'/%3E%3Ctext x='13' y='47' font-size='37' fill='white'%3E日%3C/text%3E%3C/svg%3E">
   <script>try{const saved=localStorage.getItem('jp-study-theme');document.documentElement.dataset.theme=saved||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{document.documentElement.dataset.theme='light'}</script>
   <script>(()=>{if(location.hostname!=='sasukimm.github.io'||document.getElementById('goatcounter-script'))return;const script=document.createElement('script');script.id='goatcounter-script';script.dataset.goatcounter='https://sasukimm.goatcounter.com/count';script.async=true;script.src='https://gc.zgo.at/count.js';script.onerror=()=>script.remove();document.head.append(script);})();</script>
-  <link rel="stylesheet" href="./styles.css?v=flashcard-random-mode-1">
+  <link rel="stylesheet" href="./styles.css?v=tools-offline-2">
+  <link rel="stylesheet" href="./src/lesson-reader.css">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" aria-label="Review Room home">
+      <a class="brand" href="#/courses" aria-label="課程首頁">
         <span class="brand-mark">日</span>
         <span><b>Review Room</b><small>日本語の復習</small></span>
       </a>
 
-      <nav class="side-nav" aria-label="主要功能">
-        <button class="nav-item active" data-view="review">
-          <span class="nav-icon">▱</span><span>溫習</span><small>溫習卡</small>
-        </button>
-        <button class="nav-item" data-view="library">
-          <span class="nav-icon">⌕</span><span>資料庫</span><small>資料庫</small>
-        </button>
-        <button class="nav-item" data-view="conjugation">
-          <span class="nav-icon">あ</span><span>詞形</span><small>詞形</small>
-        </button>
+      <nav class="side-nav primary-nav" aria-label="主要功能">
+        <button type="button" class="nav-item active" data-view="courses" data-mobile-view="courses" aria-current="page"><span class="nav-icon" aria-hidden="true">▤</span><span>課程</span></button>
+        <button type="button" class="nav-item" data-view="remedial" data-mobile-view="remedial"><span class="nav-icon" aria-hidden="true">↻</span><span>補弱</span></button>
+        <button type="button" class="nav-item" data-view="review" data-mobile-view="review"><span class="nav-icon" aria-hidden="true">▱</span><span>溫習</span></button>
+        <button type="button" class="nav-item" data-view="library" data-mobile-view="library"><span class="nav-icon" aria-hidden="true">⌕</span><span>資料庫</span></button>
+        <button type="button" class="nav-item" data-view="conjugation" data-mobile-view="conjugation"><span class="nav-icon" aria-hidden="true">あ</span><span>詞形</span></button>
       </nav>
 
-      <div class="course-block">
+      <div class="course-block" id="active-course-context" hidden>
         <p class="side-label">目前課程</p>
         <div class="course-row"><span class="course-dot"></span><div><b id="course-year">Year 1</b><small id="course-book">大家的日本語 · 初級 I</small></div></div>
         <p class="course-inventory" id="course-inventory"></p>
         <p class="course-caption" id="course-lesson">Lesson 1 已加入</p>
       </div>
-      <section class="account-sync" aria-labelledby="account-sync-title">
-        <p class="side-label" id="account-sync-title">帳戶與同步</p>
-        <div id="account-guest-state"><b>本機儲存</b><small>進度保存在此裝置</small><button class="account-button primary" id="google-login-button" type="button">使用 Google 登入</button><p>登入後可在不同裝置同步學習進度</p></div>
-        <div id="account-user-state" hidden><b id="account-name"></b><small id="account-email"></small><p class="sync-status" id="sync-status" role="status" aria-live="polite">正在準備同步…</p><div class="account-actions"><button class="account-button" id="sync-now-button" type="button">立即同步</button><button class="account-button" id="logout-button" type="button">登出</button></div></div>
-      </section>
-
-      <div class="sidebar-footer">
-        <div class="sidebar-note">
-          <span>教材狀態</span>
-          <b><i></i> 學校 PDF 教材</b>
-        </div>
-        <div class="offline-status" id="offline-status" role="status" aria-live="polite" hidden></div>
-        <div class="pwa-update-control">
-          <button class="sidebar-update" id="check-for-update-button" type="button">🔄 <span>檢查更新</span></button>
-          <small id="update-check-status" role="status" aria-live="polite" hidden></small>
-        </div>
-        <button class="sidebar-install" id="install-app-button" type="button">📲 <span>安裝桌面 App</span></button>
-      </div>
     </aside>
-    <div class="drawer-backdrop" id="drawer-backdrop" hidden aria-hidden="true"></div>
 
     <main class="main">
       <header class="topbar">
-        <button class="menu-button" id="menu-button" aria-label="開啟選單" aria-controls="sidebar" aria-expanded="false">☰</button>
-        <div class="crumb"><span>Year 1</span><b>Lesson 01</b></div>
+        <div class="crumb"><span>教材</span><b>課程目錄</b></div>
         <div class="top-actions">
           <button class="theme-toggle" id="theme-toggle" aria-label="切換至夜間模式" title="日間／夜間模式"><span id="theme-icon">☾</span></button>
           <div class="today"><span>今日溫習</span><b id="today-count">0 張</b></div>
+          <button type="button" class="tools-button" id="tools-button" aria-haspopup="dialog" aria-controls="tools-dialog">工具</button>
         </div>
       </header>
 
-      <section id="review-view" class="view active" aria-labelledby="review-title">
+      <section id="courses-view" class="view course-view active" aria-label="課程目錄"><p role="status">載入課程目錄…</p></section>
+      <section id="lesson-view" class="view course-view" aria-label="課堂學習"></section>
+      <section id="remedial-view" class="view course-view" aria-label="五題補弱"></section>
+      <section id="review-view" class="view" aria-labelledby="review-title">
         <div class="review-heading">
           <div><p class="eyebrow">每日溫習</p><h1 id="review-title">溫故知新。</h1><p>睇一眼題目，先喺心入面答，再揭曉答案。</p></div>
           <div class="study-mode-toggle" role="group" aria-label="卡片次序">
@@ -195,11 +176,43 @@
     </main>
   </div>
 
-  <nav class="mobile-nav" aria-label="手機主要功能">
-    <button type="button" data-mobile-view="review" aria-current="page">溫習</button>
-    <button type="button" data-mobile-view="library">資料庫</button>
-    <button type="button" data-mobile-view="conjugation">詞形</button>
-  </nav>
+  <dialog id="tools-dialog" class="study-dialog tools-dialog" aria-labelledby="tools-title">
+    <form method="dialog"><header><h2 id="tools-title">工具</h2><button id="close-tools" autofocus>關閉</button></header></form>
+    <section class="tools-section" aria-labelledby="offline-title">
+      <h3 id="offline-title">離線使用</h3>
+      <h4>基本教材</h4>
+      <p>可下載 62 課生字、文法、補充資料同練習，以及詞形參考。</p>
+      <p id="offline-connection" hidden>目前未連線。</p>
+      <p class="offline-status" id="offline-status" role="status">正在檢查基本教材的離線狀態…</p>
+      <small id="offline-size"></small>
+      <progress id="offline-progress" aria-label="基本教材下載進度" hidden></progress>
+      <div class="tools-actions">
+        <button type="button" class="primary" id="offline-download" disabled>下載基本教材</button>
+        <button type="button" id="offline-cancel" hidden>取消下載</button>
+        <button type="button" id="offline-remove" hidden>移除基本教材副本</button>
+      </div>
+      <p>移除副本會保留書籤、錯題同溫習進度。</p>
+      <div id="private-tools" class="private-tools" hidden>
+        <h4>本機私人教材</h4>
+        <p>請到課內準備 PDF 同文字閱讀嘅離線副本。開啟已有嘅錄音亦會嘗試儲存副本。</p>
+        <p id="private-cache-summary" role="status"></p>
+        <button type="button" id="clear-private-cache">移除私人教材副本</button>
+      </div>
+    </section>
+    <section class="tools-section" aria-labelledby="app-tools-title">
+      <h3 id="app-tools-title">App</h3>
+      <div class="tools-actions">
+        <button id="check-for-update-button" type="button">檢查更新</button>
+        <button id="install-app-button" type="button">安裝 App</button>
+      </div>
+      <small id="update-check-status" class="update-check-status" role="status" hidden></small>
+    </section>
+    <section class="tools-section account-sync" aria-labelledby="account-sync-title">
+      <h3 id="account-sync-title">帳戶與同步</h3>
+      <div id="account-guest-state"><p>進度保存在此裝置。</p><button class="account-button" id="google-login-button" type="button">使用 Google 登入</button><p>登入後可在不同裝置同步學習進度。</p></div>
+      <div id="account-user-state" hidden><b id="account-name"></b><small id="account-email"></small><p class="sync-status" id="sync-status" role="status" aria-live="polite">正在準備同步…</p><div class="tools-actions"><button class="account-button" id="sync-now-button" type="button">立即同步</button><button class="account-button" id="logout-button" type="button">登出</button></div></div>
+    </section>
+  </dialog>
   <dialog id="deck-dialog" class="study-dialog" aria-labelledby="deck-dialog-title">
     <form method="dialog"><header><h2 id="deck-dialog-title">今次溫習</h2><button value="cancel">取消</button></header>
       <div id="deck-draft" class="draft-fields"></div>
@@ -224,6 +237,75 @@
       <button class="install-modal-confirm" id="install-modal-confirm" type="button">明白</button>
     </div>
   </section>
-  <script type="module" src="./app.js?v=pwa-1"></script>
+  <script type="module">
+    const workers = navigator.serviceWorker;
+    const previous = workers?.controller;
+
+    // Earlier workers returned old scripts for new URLs with only a query change.
+    function usesLegacyCache(controller) {
+      if (!controller) return false;
+      return new Promise(resolve => {
+        const finish = legacy => {
+          clearTimeout(timeout);
+          workers.removeEventListener('message', receive);
+          resolve(legacy);
+        };
+        const receive = ({ data, source }) => {
+          if (source === controller && data?.type === 'OFFLINE_STATUS') finish(!data.availableVersion);
+        };
+        const timeout = setTimeout(() => finish(false), 1500);
+        workers.addEventListener('message', receive);
+        controller.postMessage({ type: 'GET_OFFLINE_STATUS' });
+      });
+    }
+
+    function waitForWorkerChange(target, event, check) {
+      return new Promise((resolve, reject) => {
+        function finish() {
+          if (!check()) return;
+          dispose();
+          resolve();
+        }
+        function dispose() {
+          clearTimeout(timeout);
+          target.removeEventListener(event, finish);
+        }
+        const timeout = setTimeout(() => {
+          dispose();
+          reject(new Error('App update did not complete'));
+        }, 8000);
+        target.addEventListener(event, finish);
+        finish();
+      });
+    }
+
+    async function activateCompatibleWorker() {
+      const registration = await workers.getRegistration();
+      await registration.update();
+      const installing = registration.installing;
+      if (!registration.waiting && installing) {
+        await waitForWorkerChange(installing, 'statechange', () =>
+          ['installed', 'activated', 'redundant'].includes(installing.state));
+      }
+      if (workers.controller !== previous) return;
+      const waiting = registration.waiting;
+      if (!waiting) throw new Error('Waiting worker not available');
+      const changed = waitForWorkerChange(workers, 'controllerchange', () => workers.controller !== previous);
+      waiting.postMessage({ type: 'SKIP_WAITING' });
+      await changed;
+    }
+
+    try {
+      if (await usesLegacyCache(previous)) {
+        document.querySelector('#courses-view [role="status"]').textContent = '正在載入新版 App…';
+        await activateCompatibleWorker();
+      }
+      await import('./app.js?v=tools-offline-2');
+    } catch (error) {
+      console.error(error);
+      const status = document.querySelector('#courses-view [role="status"]');
+      if (status) status.textContent = 'App 暫未能載入，請連線後重新整理。';
+    }
+  </script>
 </body>
 </html>

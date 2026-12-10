@@ -16,11 +16,9 @@ const iosChrome=getInstallPlatform({userAgent:'Mozilla/5.0 (iPhone) CriOS/130.0 
 assert.equal(iosChrome.isSafari,false);
 assert.match(installInstructions(iosChrome).content,/Safari/);
 assert.match(installInstructions({isIOS:false,isSafari:false,browser:'edge'}).content,/應用程式/);
-assert.match(html,/id="install-app-button"/,'sidebar install entry exists');
-assert.match(html,/id="install-modal"/,'install modal is outside the sidebar');
-assert.ok(html.indexOf('id="install-modal"')>html.indexOf('</aside>'),'the modal is not clipped by the sidebar drawer');
-assert.match(styles,/sidebar-footer\{position:sticky;bottom:0/,'the sidebar footer remains reachable when sidebar content scrolls');
-assert.match(styles,/safe-area-inset-bottom/,'the sidebar respects device safe areas');
+assert.match(html,/<dialog id="tools-dialog"[\s\S]*?id="install-app-button"[\s\S]*?<\/dialog>/,'install is reachable from Tools at every width');
+assert.ok(html.indexOf('id="install-modal"')>html.indexOf('</aside>'),'install guidance is outside the navigation');
+assert.match(styles,/\.install-modal\{[^}]+env\(safe-area-inset-bottom\)/,'install guidance respects device safe areas');
 assert.equal(manifest.start_url,'./');
 assert.equal(new URL(manifest.start_url,'https://example.github.io/japanese-study/manifest.webmanifest').pathname,'/japanese-study/');
 

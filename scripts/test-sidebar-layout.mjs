@@ -1,16 +1,22 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import {resolve} from 'node:path';
+import { readFile } from 'node:fs/promises';
 
-const root=resolve(import.meta.dirname,'..');
-const [html,css,app]=await Promise.all(['index.html','styles.css','app.js'].map(file=>readFile(resolve(root,file),'utf8')));
+const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const landmarks = [...html.matchAll(/<nav\b[^>]*>[\s\S]*?<\/nav>/g)];
+assert.equal(landmarks.length, 1, 'all viewport widths share one navigation landmark');
 
-assert.match(html,/id="menu-button"[^>]*aria-controls="sidebar"/,'the menu button controls the sidebar');
-assert.match(css,/@media\(max-width:1366px\)/,'iPad layouts use the compact sidebar breakpoint');
-assert.match(css,/@media\(max-width:1366px\)\{\.app-shell\{display:block\}\.sidebar\{position:fixed/,'compact sidebars overlay rather than resize main content');
-assert.match(css,/\.app-shell\.sidebar-collapsed\{grid-template-columns:minmax\(0,1fr\)\}/,'collapsed desktop sidebars release main-content width');
-assert.match(app,/const compactSidebarQuery=window\.matchMedia\('\(max-width:1366px\)'\)/,'the iPad breakpoint is shared by sidebar controls');
-assert.match(app,/drawerBackdrop\.addEventListener\('click',\(\)=>setDrawerOpen\(false\)\)/,'outside taps close the overlay');
-assert.match(app,/if\(event\.key==='Escape'\)\{if\(\$\('#menu-button'\)\.getAttribute\('aria-expanded'\)==='true'\)/,'Escape closes an open sidebar');
+const navigation = landmarks[0][0];
+assert.match(navigation, /class="[^"]*\bprimary-nav\b/);
+const destinations = [...navigation.matchAll(/\bdata-view="([^"]+)"/g)].map(([, view]) => view);
+assert.deepEqual(destinations, ['courses', 'remedial', 'review', 'library', 'conjugation']);
 
-console.log('Sidebar layout tests passed.');
+const toolsButton = html.match(/<button\b[^>]*\bid="tools-button"[^>]*>/)?.[0] ?? '';
+assert.match(toolsButton, /\baria-controls="tools-dialog"/);
+const toolsDialog = html.match(/<dialog\b[^>]*\bid="tools-dialog"[^>]*>[\s\S]*?<\/dialog>/)?.[0] ?? '';
+for (const control of ['google-login-button', 'offline-download', 'offline-cancel', 'offline-remove', 'install-app-button', 'check-for-update-button']) {
+  assert.ok(toolsDialog.includes(`id="${control}"`), `${control} belongs to the tools dialog`);
+}
+assert.match(toolsDialog, /<progress\b[^>]*\bid="offline-progress"[^>]*\baria-label="[^"]+"/);
+assert.doesNotMatch(toolsDialog, /\bdata-view=/);
+
+console.log('Navigation and tools markup tests passed.');
