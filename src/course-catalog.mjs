@@ -11,7 +11,13 @@ const YEAR4_ONLINE = new Map([
     paragraphAudio: {
       // Fingerprint of the checked paragraph text, including its paragraph breaks.
       textHash: '5538705db85b86b67202a3547ec404dbef87413c6e7dc52c324afe6842e41aff',
-      ranges: [[6.46, 50.98], [52.8, 69.22], [70.2, 99.46]]
+      ranges: [[6.46, 50.98], [52.8, 69.22], [70.2, 99.46]],
+      sentenceHash: '0dfac4ae6f54075f727f4e7883867c66d8839a969c5801d9a5ef9c8d5b40de94',
+      sentences: [
+        [6.46, 15.74], [17, 22.62], [23.8, 27.02], [28.26, 34.52], [35.46, 39.14],
+        [40.02, 45.88], [46.6, 50.98], [52.8, 55.78], [56.76, 59.92], [61.18, 69.22],
+        [70.2, 77.86], [79.32, 84.66], [86.04, 91.66], [92.96, 96.54], [97.5, 99.46]
+      ]
     }
   }],
   [6, { printedPage: 82, track: '202406121718176737' }],

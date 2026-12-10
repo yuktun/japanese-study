@@ -158,7 +158,7 @@ async function fetchReaderPage(page) {
   return { blocks, study };
 }
 
-async function loadReader(root, page, isCurrent, extras, audioId, pageData, showScan) {
+async function loadReader(root, page, isCurrent, extras, audioId, pageData, showScan, onlineSource) {
   const pageView = root.querySelector('#page-view');
   const readerView = root.querySelector('#reader-view');
   const showReader = root.querySelector('#show-reader');
@@ -186,7 +186,14 @@ async function loadReader(root, page, isCurrent, extras, audioId, pageData, show
       ? '正文及註音已對照原頁。圖像及附註可在「原頁」查看。'
       : '此處顯示已核對的日文正文。註音、圖像及附註可在「原頁」查看。', activities);
     const ranges = paragraphRanges(activities?.audio, page, blocks, audioId);
-    if (ranges.length) mountParagraphAudio(readerView.querySelector('.reader-body'), ranges, assetUrl(audioId), savedNarrationRate);
+    if (onlineSource?.paragraphAudio && study && ranges.length) {
+      const sentenceCues = await sentenceRanges(onlineSource.paragraphAudio, study).catch(() => []);
+      if (!isCurrent()) return;
+      mountTextbookModes(readerView, blocks.map(block => activities?.translations?.[block.id]),
+        ranges, sentenceCues, assetUrl(audioId));
+    } else if (ranges.length) {
+      mountParagraphAudio(readerView.querySelector('.reader-body'), ranges, assetUrl(audioId), savedNarrationRate);
+    }
   } catch {
     if (!isCurrent()) return;
     setMode(false);
@@ -284,9 +291,11 @@ async function renderOnlineReading(content, lesson, pageId, media) {
   const { pages } = lesson.modules.reading.online;
   const page = pages.find(entry => `p-${entry.page}` === pageId) || pages[0];
   const narration = lesson.modules.listening;
-  content.innerHTML = `<section class="original-section online-material">
-    <p class="content-origin">原課本 · 文字版 · 原書第 ${page.printedPage} 頁</p>
-    <h3 lang="ja">${narration.online?.paragraphAudio ? '<ruby>地図<rt>ちず</rt></ruby>' : '読みましょう'}</h3>
+  const textbookModes = Boolean(narration.online?.paragraphAudio);
+  const compact = textbookModes && !media.getAccountId();
+  content.innerHTML = `<section class="original-section online-material${compact ? ' reader-access-row' : ''}">
+    ${compact ? '' : `<p class="content-origin">原課本 · ${textbookModes ? '' : '文字版 · '}原書第 ${page.printedPage} 頁</p>
+    <h3 lang="ja">${textbookModes ? '<ruby>地図<rt>ちず</rt></ruby>' : '読みましょう'}</h3>`}
     ${pages.length > 1 ? `<nav class="reader-pages" aria-label="本篇閱讀頁">
       ${pages.map(entry => `<a href="${lessonUrl(lesson.key, 'reading', `p-${entry.page}`)}"
         ${entry === page ? 'aria-current="page"' : ''}>原書第 ${entry.printedPage} 頁</a>`).join('')}
@@ -302,14 +311,56 @@ async function renderOnlineReading(content, lesson, pageId, media) {
   ]);
 }
 
-async function onlineParagraphRanges(source, blocks) {
-  const cues = source?.paragraphAudio;
-  if (cues?.ranges.length !== blocks.length || !globalThis.crypto?.subtle) return [];
-  const text = new TextEncoder().encode(JSON.stringify(blocks.map(block => block.text.normalize('NFC').trim())));
+async function verifiedRanges(entries, cues, expectedHash) {
+  if (cues?.length !== entries.length || !globalThis.crypto?.subtle) return [];
+  const text = new TextEncoder().encode(JSON.stringify(entries.map(entry => entry.text.normalize('NFC').trim())));
   const digest = await crypto.subtle.digest('SHA-256', text);
   const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-  if (hash !== cues.textHash) return [];
-  return cues.ranges.map(([start, end], index) => ({ id: blocks[index].id, start, end }));
+  if (hash !== expectedHash) return [];
+  return cues.map(([start, end], index) => ({ id: entries[index].id, start, end }));
+}
+
+function sentenceRanges(cues, study) {
+  const sentences = study.blocks.flatMap(block => block.sentences.map(sentence => ({
+    id: sentence.id,
+    text: sentence.tokens.map(token => typeof token === 'string' ? token : token.text).join('')
+  })));
+  return verifiedRanges(sentences, cues.sentences, cues.sentenceHash);
+}
+
+function mountTextbookModes(view, translations, ranges, sentenceCues, source) {
+  const body = view.querySelector('.reader-body');
+  const blocks = [...body.querySelectorAll('[data-block-id]')];
+  const bilingual = Array.isArray(translations) && translations.length === blocks.length
+    && translations.every(text => typeof text === 'string' && text.trim().length);
+  const playback = (ranges.length || sentenceCues.length)
+    ? mountParagraphAudio(body, ranges, source, savedNarrationRate, sentenceCues) : null;
+  if (!bilingual && !sentenceCues.length) return;
+  const chinese = bilingual ? blocks.map((block, index) => {
+    const line = view.ownerDocument.createElement('p');
+    line.className = 'reader-translation';
+    line.lang = 'zh-Hant';
+    line.hidden = true;
+    line.textContent = translations[index];
+    block.querySelector('p').before(line);
+    return line;
+  }) : [];
+  const toolbar = view.ownerDocument.createElement('div');
+  toolbar.className = 'reader-text-modes';
+  toolbar.setAttribute('role', 'group');
+  toolbar.setAttribute('aria-label', '課文顯示方式');
+  toolbar.innerHTML = `<button type="button" aria-pressed="true">原文</button>
+    <button type="button" aria-pressed="false">${bilingual ? '繁中翻譯' : '逐句跟讀'}</button>`;
+  body.before(toolbar);
+  const [original, translation] = toolbar.querySelectorAll('button');
+  function select(show) {
+    original.setAttribute('aria-pressed', String(!show));
+    translation.setAttribute('aria-pressed', String(show));
+    chinese.forEach(line => { line.hidden = !show; });
+    playback?.showSentenceControls(show);
+  }
+  original.addEventListener('click', () => select(false));
+  translation.addEventListener('click', () => select(true));
 }
 
 async function loadOnlineReader(view, id, media, source) {
@@ -320,8 +371,9 @@ async function loadOnlineReader(view, id, media, source) {
     return;
   }
   if (!uid) {
-    view.innerHTML = `<p>用你的 Google 帳戶登入即可閱讀全文。</p>
-      <button type="button" class="course-primary">用 Google 登入</button><p class="course-note" role="status"></p>`;
+    view.innerHTML = source?.paragraphAudio
+      ? '<div class="reader-access-action"><span>《地図》課文</span><button type="button">登入閱讀 →</button></div><p class="course-note reader-access-status" role="status"></p>'
+      : '<p>用你的 Google 帳戶登入即可閱讀全文。</p><button type="button" class="course-primary">用 Google 登入</button><p class="course-note" role="status"></p>';
     const button = view.querySelector('button');
     button.addEventListener('click', async () => {
       button.disabled = true;
@@ -345,10 +397,14 @@ async function loadOnlineReader(view, id, media, source) {
     const blocks = data.version === 1 && readerBlocks(JSON.parse(data.readerJson), page);
     const study = blocks && validateReaderStudy(JSON.parse(data.studyJson), page, blocks);
     if (!study) throw new Error('Invalid reader');
-    const ranges = await onlineParagraphRanges(source, blocks).catch(() => []);
+    const cues = source?.paragraphAudio;
+    const [ranges, sentences] = cues ? await Promise.all([
+      verifiedRanges(blocks, cues.ranges, cues.textHash).catch(() => []),
+      sentenceRanges(cues, study).catch(() => [])
+    ]) : [[], []];
     if (!isCurrent()) return;
     renderReaderView(view, blocks, study, '正文及假名讀音已對照原書。');
-    if (ranges.length) mountParagraphAudio(view.querySelector('.reader-body'), ranges, source.url, savedNarrationRate);
+    if (cues) mountTextbookModes(view, ranges.length ? data.translations : null, ranges, sentences, source.url);
   } catch {
     if (!isCurrent()) return;
     view.innerHTML = `<p role="status">暫時載入唔到全文，請檢查連線後重試。</p>
@@ -386,7 +442,7 @@ async function renderReading(content, lesson, media, pageId) {
       </nav>` : ''}
     ${pageId && !requested && page ? '<p class="course-note" role="status">找不到指定閱讀頁，已開啟本篇第一頁。</p>' : ''}
     ${page ? readerLayout(page) : '<p>原文尚待核對。</p>'}
-    ${module.learningId ? '<details class="official-learning"><summary>課文繁中翻譯同理解練習</summary><div></div></details>' : ''}
+    ${module.learningId ? `<details class="official-learning"><summary>${narration.online?.paragraphAudio ? '課文理解練習' : '課文繁中翻譯同理解練習'}</summary><div></div></details>` : ''}
     <div class="private-source-actions"><button type="button" id="download-private">準備本課閱讀離線副本</button></div>
     <p class="private-offline-status" id="private-offline-status" role="status">正在檢查閱讀離線副本…</p>
     ${referenceLinks(lesson, pdf)}
@@ -402,7 +458,7 @@ async function renderReading(content, lesson, media, pageId) {
       const practice = textbookPractice(await activities, prepared, lesson);
       if (!practice) throw new Error('Unavailable textbook practice');
       if (!media.isCurrent()) return;
-      renderReadingPractice(root, practice, { official: true, mode: 'translation',
+      renderReadingPractice(root, practice, { official: true, mode: narration.online?.paragraphAudio ? 'questions' : 'translation',
         vocabulary: media.vocabulary, accountId: media.getAccountId() });
     } catch {
       if (media.isCurrent()) root.textContent = '課文譯文及練習暫未能載入。';
@@ -470,7 +526,7 @@ async function renderReading(content, lesson, media, pageId) {
       if (!scan.open || page.readerId) return;
       void showScan();
     });
-    await loadReader(content, page, media.isCurrent, activities, narration.audioId, pageData, showScan);
+    await loadReader(content, page, media.isCurrent, activities, narration.audioId, pageData, showScan, narration.online);
   }
   if (media.isCurrent()) await refreshStatus();
 }
@@ -877,8 +933,10 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       ? Boolean(module.pages?.some(page => page.readerId) || (onlineReader && getAccountId() && module.online)
         || (textbookRecording && module.online && !module.assetId))
       : Boolean(module.audioId || module.online || dialogue);
+    const practicePlaceholder = '<div class="lesson-reading-practice"><p role="status">正在載入本課練習…</p></div>';
     content.innerHTML = `${original ? '<div class="lesson-original"></div>' : ''}
-      <div class="lesson-reading-practice"><p role="status">正在載入本課練習…</p></div>
+      ${textbookRecording && type === 'reading' ? `<details class="lesson5-extra-practice"${route.mode ? ' open' : ''}>
+        <summary>App 原創閱讀練習</summary>${practicePlaceholder}</details>` : practicePlaceholder}
       ${type === 'reading' && !original
         ? referenceLinks(lesson, module.assetId && assetUrl(module.assetId)) : ''}`;
     const originalView = content.querySelector('.lesson-original');
@@ -897,6 +955,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
           mode: route.mode,
           listening: type === 'listening',
           hideSpeech: textbookRecording,
+          bilingualTranslation: textbookRecording,
           vocabulary: media.vocabulary,
           accountId: getAccountId(),
           speak: !textbookRecording && speak && (text => {
@@ -908,8 +967,12 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         if (media.isCurrent()) practiceView.innerHTML = '<p class="course-note" role="status">暫時未能載入本課練習。</p>';
       }
     };
+    const optionalPractice = content.querySelector('.lesson5-extra-practice');
+    if (optionalPractice && !optionalPractice.open) {
+      optionalPractice.addEventListener('toggle', () => { if (optionalPractice.open) void loadPractice(); }, { once: true });
+    }
     await Promise.all([
-      loadPractice(),
+      (!optionalPractice || optionalPractice.open) && loadPractice(),
       originalView && (type === 'reading' || dialogue ? renderReading(originalView, lesson, media, route.itemId)
         : renderListening(originalView, module, media))
     ]);

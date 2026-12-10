@@ -1,4 +1,4 @@
-export function mountParagraphAudio(root, ranges, source, rate) {
+export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges = []) {
   const doc = root.ownerDocument;
   const audio = doc.createElement('audio');
   audio.hidden = true;
@@ -10,11 +10,15 @@ export function mountParagraphAudio(root, ranges, source, rate) {
   root.append(status, audio);
   let active;
   let timer;
+  const paragraphButtons = [];
+  const sentenceControls = [];
 
   function resetButton(request) {
-    request.button.textContent = '播放本段';
     request.button.setAttribute('aria-pressed', 'false');
-    request.button.setAttribute('aria-label', request.label);
+    if (request.label) {
+      request.button.textContent = '播放本段';
+      request.button.setAttribute('aria-label', request.label);
+    }
   }
 
   function stop() {
@@ -39,10 +43,10 @@ export function mountParagraphAudio(root, ranges, source, rate) {
   function fail(request) {
     if (active !== request) return;
     stop();
-    status.textContent = '暫時未能播放本段，請再試。';
+    status.textContent = '暫時未能播放原聲，請再試。';
   }
 
-  audio.addEventListener('pause', stop);
+  audio.addEventListener('pause', () => { if (audio.paused) stop(); });
   audio.addEventListener('ended', stop);
   audio.addEventListener('error', () => fail(active));
   audio.addEventListener('loadedmetadata', () => {
@@ -52,38 +56,72 @@ export function mountParagraphAudio(root, ranges, source, rate) {
   });
   audio.addEventListener('seeked', tick);
 
+  function play(request) {
+    const { button, range } = request;
+    if (active?.button === button && request.label) return stop();
+    if (active) resetButton(active);
+    clearTimeout(timer);
+    const attempt = { ...request };
+    active = attempt;
+    status.textContent = '';
+    button.setAttribute('aria-pressed', 'true');
+    if (request.label) {
+      button.textContent = '停止播放';
+      button.setAttribute('aria-label', request.stopLabel);
+    }
+    audio.muted = true;
+    if (audio.error) audio.load();
+    audio.defaultPlaybackRate = rate();
+    audio.playbackRate = rate();
+    audio.currentTime = range.start;
+    audio.play().then(() => { if (active === attempt) tick(); }).catch(() => fail(attempt));
+  }
+
   for (const [index, block] of [...root.querySelectorAll('[data-block-id]')].entries()) {
     const range = ranges.find(item => item.id === block.dataset.blockId);
     if (!range) continue;
     const button = doc.createElement('button');
     button.className = 'paragraph-audio-button';
     button.type = 'button';
-    button.textContent = '播放本段';
-    button.setAttribute('aria-pressed', 'false');
-    const label = `播放第 ${index + 1} 段原聲`;
-    button.setAttribute('aria-label', label);
-    button.addEventListener('click', () => {
-      if (active?.button === button) {
-        stop();
-        return;
-      }
-      // Avoid a delayed pause event from the previous clip cancelling a new seek.
-      if (active) resetButton(active);
-      clearTimeout(timer);
-      const request = { button, range, label };
-      active = request;
-      status.textContent = '';
-      button.textContent = '停止播放';
-      button.setAttribute('aria-pressed', 'true');
-      button.setAttribute('aria-label', `停止播放第 ${index + 1} 段原聲`);
-      audio.muted = true;
-      if (audio.error) audio.load();
-      audio.defaultPlaybackRate = rate();
-      audio.playbackRate = rate();
-      audio.currentTime = range.start;
-      audio.play().then(() => { if (active === request) tick(); }).catch(() => fail(request));
-    });
+    const request = { button, range, label: `播放第 ${index + 1} 段原聲`, stopLabel: `停止播放第 ${index + 1} 段原聲` };
+    resetButton(request);
+    button.addEventListener('click', () => play(request));
     block.append(button);
+    paragraphButtons.push(button);
   }
-  return { stop };
+  const sentencesById = new Map(sentenceRanges.map(item => [item.id, item]));
+  for (const sentence of root.querySelectorAll('[data-sentence-id]')) {
+    const range = sentencesById.get(sentence.dataset.sentenceId);
+    if (!range) continue;
+    const trigger = () => {
+      if (sentence.getAttribute('role') === 'button') play({ button: sentence, range });
+    };
+    sentence.addEventListener('click', trigger);
+    sentence.addEventListener('keydown', event => {
+      if (sentence.getAttribute('role') === 'button' && ['Enter', ' '].includes(event.key)) {
+        event.preventDefault();
+        trigger();
+      }
+    });
+    sentenceControls.push(sentence);
+  }
+  return {
+    stop,
+    showSentenceControls(show) {
+      stop();
+      status.textContent = '';
+      paragraphButtons.forEach(button => { button.hidden = show && sentenceControls.length > 0; });
+      for (const sentence of sentenceControls) {
+        if (show) {
+          sentence.setAttribute('role', 'button');
+          sentence.setAttribute('aria-pressed', 'false');
+          sentence.tabIndex = 0;
+        } else {
+          sentence.removeAttribute('role');
+          sentence.removeAttribute('aria-pressed');
+          sentence.removeAttribute('tabindex');
+        }
+      }
+    }
+  };
 }

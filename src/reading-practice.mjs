@@ -246,7 +246,8 @@ export function renderReadingPractice(root, data, options = {}) {
   function paragraphs({ translation = false, withPlayback = false } = {}) {
     return `<ol class="rp-paragraphs">${data.paragraphs.map((paragraph, index) => `<li${!listening && !official ? ` data-reading-position="practice-p${index + 1}"` : ''}${withPlayback ? ` data-practice-paragraph="${index}"${index === selectedParagraph ? ' data-selected' : ''}` : ''}>
       <span class="rp-paragraph-label">${paragraphLabel(index)}</span>
-      <p${translation ? '' : ' lang="ja"'}>${translation ? html(paragraph.zh) : ruby(paragraph.tokens, paragraph.ja)}</p>
+      ${translation ? `<p lang="zh-Hant">${html(paragraph.zh)}</p>` : ''}
+      ${!translation || options.bilingualTranslation ? `<p lang="ja">${ruby(paragraph.tokens, paragraph.ja)}</p>` : ''}
     </li>`).join('')}</ol>`;
   }
 

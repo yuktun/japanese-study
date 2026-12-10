@@ -510,6 +510,28 @@ try {
       await route(routePath);
       if (entry.reading.pages[0].readerId) {
         await reader.locator('.reader-block').first().waitFor();
+        if (key === year4FirstIntermediate && entry.reading.learningId) {
+          const modes = lesson.locator('#reader-view .reader-text-modes');
+          await modes.waitFor();
+          const paragraphs = reader.locator('.paragraph-audio-button');
+          assert.equal(await paragraphs.count(), 3);
+          assert.equal(await paragraphs.first().isVisible(), true);
+          assert.equal(await reader.locator('.reader-sentence[role="button"]').count(), 0);
+          await modes.locator('button').nth(1).click();
+          assert.equal(await reader.locator('.reader-translation:visible').count(), 3);
+          assert.equal(await paragraphs.first().isVisible(), false);
+          const sentences = reader.locator('.reader-sentence[role="button"]');
+          assert.equal(await sentences.count(), 15);
+          await sentences.last().press('Enter');
+          await page.waitForFunction(() => {
+            const audio = document.querySelector('#reader-view .reader-body audio');
+            return audio && !audio.paused && !audio.muted && audio.currentTime > 97.6 && audio.currentTime < 99.46;
+          });
+          await modes.locator('button').first().click();
+          assert.equal(await reader.locator('audio').evaluate(audio => audio.paused), true);
+          assert.equal(await paragraphs.first().isVisible(), true);
+          assert.equal(await reader.locator('.reader-translation:visible').count(), 0);
+        }
         if (entry.reading.pages[0].studyId) {
           assert.ok(await reader.locator('[data-sentence-id]').count());
           const annotations = reader.locator('rt');
@@ -676,10 +698,12 @@ try {
       assert.equal(await initial.locator('.reading-practice').count(), 0);
       const firstPlayer = await earlyAudio.elementHandle();
       bundleGate.resolve();
-      await initial.locator('.reading-practice').waitFor({ timeout: 12000 });
+      await initial.locator('.reader-access-action button').waitFor({ timeout: 12000 });
       assert.equal(await initial.locator('html').getAttribute('data-lesson5-first-paint'), null);
       assert.equal(await firstPlayer.evaluate(audio => audio === document.querySelector('#lesson5-audio-entry audio')), true);
       assert.equal(await initial.locator('#lesson-view audio[controls]').count(), 1);
+      assert.equal(await initial.locator('.reading-practice').count(), 0);
+      assert.equal(await initial.locator('.lesson5-extra-practice').getAttribute('open'), null);
       assert.equal(await initial.locator('#lesson-view [data-practice-action="play"]').count(), 0);
       await initial.locator('a[href="#/lesson/y4-intermediate-1-l06/reading"]').click();
       await initial.locator('.reading-practice [data-practice-action="play"]').waitFor({ timeout: 12000 });
@@ -689,7 +713,11 @@ try {
       await publicContext.close();
     }
     await route(`/lesson/${year4FirstIntermediate}/reading`);
+    await lesson.locator('.lesson5-extra-practice summary').click();
     await lesson.locator('.reading-practice').waitFor();
+    await lesson.locator('[data-practice-mode="translation"]').click();
+    assert.equal(await lesson.locator('.rp-paragraphs p[lang="ja"]').count(), 3);
+    assert.equal(await lesson.locator('.rp-paragraphs p[lang="zh-Hant"]').count(), 3);
     assert.equal(await lesson.locator('[data-practice-action="play"]').count(), 0);
     assert.match(await lesson.locator('.online-narration audio').getAttribute('src'), /sound202406121718176293\.mp3$/);
     await route(`/lesson/${year4FirstIntermediate}/listening`);

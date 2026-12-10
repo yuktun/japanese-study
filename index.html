@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="日語溫習">
   <title>日本語 Review Room</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="modulepreload" href="./assets/app.bundle.js?v=year4-lesson5-mp3">
+  <link rel="modulepreload" href="./assets/app.bundle.js?v=year4-lesson5-reader">
   <link rel="preload" href="./data/course-boot.json?v=fast-study-1" as="fetch" crossorigin="anonymous">
   <link rel="apple-touch-icon" href="./assets/japanese-study-icon.png">
   <link rel="icon" type="image/png" sizes="1254x1254" href="./assets/japanese-study-icon.png">
@@ -26,7 +26,7 @@
     html[data-lesson5-first-paint] #lesson5-audio-entry audio{display:block;width:100%}
     html[data-lesson5-first-paint] #lesson5-audio-entry a{color:inherit}
   </style>
-  <link rel="stylesheet" href="./assets/app.bundle.css?v=fast-study-2" id="app-stylesheet" media="print"
+  <link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-reader" id="app-stylesheet" media="print"
     onload="this.media='all';delete document.documentElement.dataset.lesson5FirstPaint">
   <script>
     (() => {
@@ -37,7 +37,7 @@
       else sheet.media = 'all';
     })();
   </script>
-  <noscript><link rel="stylesheet" href="./assets/app.bundle.css?v=fast-study-2"></noscript>
+  <noscript><link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-reader"></noscript>
 </head>
 <body>
   <div class="app-shell">
@@ -372,7 +372,7 @@
         document.querySelector('#courses-view [role="status"]').textContent = '正在載入新版 App…';
         await activateCompatibleWorker();
       }
-      await import('./assets/app.bundle.js?v=year4-lesson5-mp3');
+      await import('./assets/app.bundle.js?v=year4-lesson5-reader');
     } catch (error) {
       console.error(error);
       const status = document.querySelector('#courses-view [role="status"]');

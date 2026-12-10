@@ -54,6 +54,10 @@ const fifth = combined.find(lesson => lesson.key === 'y4-intermediate-1-l05').mo
 const sixth = combined.find(lesson => lesson.key === 'y4-intermediate-1-l06').modules;
 assert.deepEqual([moduleStatus(fifth.reading), moduleStatus(fifth.listening)], ['verified', 'online']);
 assert.equal(fifth.listening.online.paragraphAudio.ranges.length, 3);
+assert.equal(fifth.listening.online.paragraphAudio.sentences.length, 15);
+assert.ok(fifth.listening.online.paragraphAudio.sentences.every(([start, end], i, entries) =>
+  end > start && (!i || start >= entries[i - 1][1])
+  && fifth.listening.online.paragraphAudio.ranges.some(([first, last]) => start >= first && end <= last)));
 assert.equal(sixth.listening.online.paragraphAudio, undefined);
 const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 assert.equal(index.match(/data-recording="([^"]+)"/)?.[1], fifth.listening.online.url);
