@@ -12,7 +12,7 @@ The directory shows four year cards and opens one year at a time. Use **跨年�
 
 Practice stores its sessions and wrong answers in the current browser. It uses eligible wrong flashcards to help choose questions. Answering a practice question correctly clears that mistake from the practice queue and keeps the flashcard record and bookmark intact.
 
-The public app links to the original textbook reading pages for all eight Year 4 lessons and plays their full-passage recordings from [天天日文](https://ttrw.jp/textbook/second?id=53). These resources require a connection. The public offline package covers the course directory, vocabulary, grammar and practice. On Windows, the local preview also uses the private files listed below.
+On the website, sign in to your Google account to open your Year 4 text reader. The reading passages and annotations are served from your private account, with a connection. Full-passage recordings play online from 天天日文. The offline package covers the course directory, vocabulary, grammar and practice. On Windows, the local preview also uses the private files listed below.
 
 ### Local preview
 
@@ -30,6 +30,8 @@ On Windows, the server looks for the private source manifest under `%LOCALAPPDAT
 | Listening | The Year 3 pilot and all eight Year 4 lessons have original full-passage recordings, available in the Listening module and alongside the reading. Each has speed controls. They are marked **未核對** for sentence alignment. The remaining 53 lessons are marked **未有資料** for listening. |
 | Study guides | 50 private beginner study-guide PDFs are linked separately and marked **未核對**. |
 | Vocabulary and grammar | Existing school PDF data is available across all 62 lessons and marked **未核對** in the directory. |
+
+Year 4's checked text reader shows katakana pronunciation by default. Select **原書假名** to see the original annotations. The reader remembers your choice and keeps the Japanese text as printed.
 
 To cache a lesson's PDF and any available reader or scanned page, select **準備本課閱讀離線副本** in that lesson. Opening the available listening page also attempts to save its audio for offline play. The private media cache is separate from the basic package. In **工具 → 離線使用**, **移除私人教材副本** clears downloaded PDFs, images, readers, and audio while retaining school data and study progress.
 

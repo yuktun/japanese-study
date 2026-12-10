@@ -290,7 +290,6 @@ body:has(.study-dialog[open]){overflow:hidden}
 .course-view audio{max-width:100%;width:100%}
 .reading-narration{margin:12px 0;padding:10px 13px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft)}
 .reading-narration summary{cursor:pointer;font-weight:700}
-.course-view .online-reading-link{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;background:#be123c;color:#fff;font-weight:700}
 .online-reading-player{border-top:1px solid var(--line);margin-top:16px}
 .reader-pages{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 .reader-pages a{display:inline-flex;align-items:center;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);text-decoration:none}

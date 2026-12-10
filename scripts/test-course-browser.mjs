@@ -468,7 +468,29 @@ try {
       await route(routePath);
       if (entry.reading.pages[0].readerId) {
         await reader.locator('.reader-block').first().waitFor();
-        if (entry.reading.pages[0].studyId) assert.ok(await reader.locator('[data-sentence-id]').count());
+        if (entry.reading.pages[0].studyId) {
+          assert.ok(await reader.locator('[data-sentence-id]').count());
+          const annotations = reader.locator('rt');
+          assert.ok(await annotations.count());
+          assert.doesNotMatch((await annotations.allTextContents()).join(''), /[ぁ-ゖ]/u);
+          if (key === year4Readers[0][0]) {
+            const kana = lesson.getByRole('group', { name: '注音字體' });
+            const katakana = kana.getByRole('button', { name: '片假名', exact: true });
+            const original = kana.getByRole('button', { name: '原書假名' });
+            assert.equal(await katakana.getAttribute('aria-pressed'), 'true');
+            const sentenceIds = await reader.locator('[data-sentence-id]').evaluateAll(nodes => nodes.map(node => node.dataset.sentenceId));
+            await original.press('Enter');
+            assert.match((await annotations.allTextContents()).join(''), /[ぁ-ゖ]/u);
+            assert.equal(await original.getAttribute('aria-pressed'), 'true');
+            await page.reload();
+            await original.waitFor();
+            assert.equal(await original.getAttribute('aria-pressed'), 'true');
+            await katakana.press('Enter');
+            assert.equal(await katakana.getAttribute('aria-pressed'), 'true');
+            assert.deepEqual(await reader.locator('[data-sentence-id]').evaluateAll(nodes => nodes.map(node => node.dataset.sentenceId)), sentenceIds);
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+          }
+        }
         await page.locator('#show-page').click();
       }
       await page.waitForFunction(() => document.querySelector('#original-page-image')?.naturalWidth > 0);
@@ -487,6 +509,11 @@ try {
         await waitRoute(pageLink);
         assert.match(await page.locator('.reader-pages [aria-current="page"]').innerText(), new RegExp(String(next.printedPage)));
         assert.match(await page.locator('.private-source-actions a').getAttribute('href'), new RegExp(`#page=${next.page}$`));
+        if (next.studyId) {
+          const annotations = reader.locator('rt');
+          await annotations.first().waitFor({ state: 'attached' });
+          assert.doesNotMatch((await annotations.allTextContents()).join(''), /[ぁ-ゖ]/u);
+        }
         await page.locator('#download-private').click();
         await page.waitForFunction(() => document.querySelector('#private-offline-status')?.textContent.includes('已可離線'));
         continuedReading = { path: pageLink, next };
@@ -590,12 +617,12 @@ try {
     assert.equal(await directoryStatusCount('listening', 'online'), 8);
     const year4Last = '/lesson/y4-intermediate-1-l12';
     await route(`${year4Last}/reading`);
-    const source = lesson.getByRole('link', { name: /開啟原課文 PDF/ });
+    const source = lesson.locator('.online-reading-text');
     await source.waitFor();
-    assert.match(await source.getAttribute('href'), /^https:\/\/ttrw\.jp\/static\/textbook\/1026\/.+#page=11$/);
+    assert.match(await source.innerText(), /登入/);
+    assert.equal(await lesson.locator('a[href*="/static/textbook/"]').count(), 0);
     await lesson.getByRole('link', { name: '原書第 167 頁' }).click();
     await waitRoute(`${year4Last}/reading?item=p-12`);
-    assert.match(await source.getAttribute('href'), /#page=12$/);
     assert.equal(await lesson.getByRole('link', { name: '原書第 167 頁' }).getAttribute('aria-current'), 'page');
     const audio = lesson.locator('audio');
     const src = await audio.getAttribute('src');
@@ -621,9 +648,9 @@ try {
   await waitOfflineState('offline');
   if (!sourceRoot) {
     await route('/lesson/y4-intermediate-1-l12/reading?item=p-12');
-    const source = lesson.getByRole('link', { name: /開啟原課文 PDF/ });
-    assert.match(await source.getAttribute('href'), /#page=12$/);
-    assert.match(await lesson.locator('.course-note').first().innerText(), /需連線/);
+    const source = lesson.locator('.online-reading-text');
+    assert.match(await source.innerText(), /連線/);
+    assert.equal(await lesson.getByRole('link', { name: '原書第 167 頁' }).getAttribute('aria-current'), 'page');
   }
   await route('/remedial');
   await quiz.locator('#question-feedback-title').waitFor();

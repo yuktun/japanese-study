@@ -4,7 +4,7 @@ import {orderCurriculumLessons} from './src/curriculum-order.mjs?v=curriculum-or
 import {initialisePwa} from './src/pwa-client.mjs?v=pwa-1';
 import {configureJapanesePlaybackAudioSession} from './src/japanese-speech.mjs?v=ios-audio-session-1';
 import {initialiseInstallApp} from './src/install-app.mjs?v=install-app-1';
-import {createProgressSync} from './src/progress-sync.mjs?v=firebase-sync-1';
+import {createProgressSync} from './src/progress-sync.mjs?v=year4-text';
 import {REVIEW_STORAGE_KEY} from './src/progress-storage.mjs?v=firebase-sync-1';
 
 import {studyDetailsHtml,studySearchText} from './src/study-content.mjs';
@@ -47,7 +47,11 @@ async function loadData(){
     await initialiseCourseApp({
       manifest,items:state.all,references:state.references,switchView,localPreview,
       getReviewProgress:()=>state.reviewProgress,openReview:openLessonReview,
-      getAccountId:()=>accountId,restoreLibrary:restoreLibraryNavigation
+      getAccountId:()=>accountId,restoreLibrary:restoreLibraryNavigation,
+      onlineReader:localPreview ? null : {
+        load:(uid,pageId)=>progressSync.readLessonPage(uid,pageId),
+        signIn:()=>progressSync.login()
+      }
     });
   }catch(error){
     console.error(error);

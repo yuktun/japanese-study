@@ -5,16 +5,15 @@ export const MODULES = {
 };
 const BOOK_KEYS = { '初級 I': 'beginner-1', '初級 II': 'beginner-2', '中級 I': 'intermediate-1' };
 const YEAR4_PUBLIC_SOURCE = 'https://ttrw.jp';
-// 公開教材目錄 https://ttrw.jp/textbook/second?id=53
 const YEAR4_ONLINE = new Map([
-  [5, { pdfId: 1019, printedPage: 68, track: '202406121718176293' }],
-  [6, { pdfId: 1020, printedPage: 82, track: '202406121718176737' }],
-  [7, { pdfId: 1021, printedPage: 96, track: '202406121718177082' }],
-  [8, { pdfId: 1022, printedPage: 110, track: '202406121718177430' }],
-  [9, { pdfId: 1023, printedPage: 124, track: '202406121718177750' }],
-  [10, { pdfId: 1024, printedPage: 138, track: '202406121718178242' }],
-  [11, { pdfId: 1025, printedPage: 152, track: '202406121718178584' }],
-  [12, { pdfId: 1026, printedPage: 166, track: '202406121718178942' }]
+  [5, { printedPage: 68, track: '202406121718176293' }],
+  [6, { printedPage: 82, track: '202406121718176737' }],
+  [7, { printedPage: 96, track: '202406121718177082' }],
+  [8, { printedPage: 110, track: '202406121718177430' }],
+  [9, { printedPage: 124, track: '202406121718177750' }],
+  [10, { printedPage: 138, track: '202406121718178242' }],
+  [11, { printedPage: 152, track: '202406121718178584' }],
+  [12, { printedPage: 166, track: '202406121718178942' }]
 ]);
 
 export function lessonKey(lesson) {
@@ -57,7 +56,7 @@ function onlineMaterials(lesson) {
   const pages = [{ page: 11, printedPage: source.printedPage }];
   if (lesson.lesson === 12) pages.push({ page: 12, printedPage: source.printedPage + 1 });
   return {
-    reading: { url: `${YEAR4_PUBLIC_SOURCE}/static/textbook/${source.pdfId}/${encodeURIComponent(`大家的日语中级1第${lesson.lesson}课.pdf`)}`, pages },
+    reading: { pages, requiresAccount: true },
     listening: { url: `${YEAR4_PUBLIC_SOURCE}/static/sound/sound${source.track}.mp3` }
   };
 }
@@ -90,7 +89,13 @@ export function buildCatalog(manifest, items, privateLessons = {}) {
 }
 
 export const moduleStatus = module => module.review === 'missing' && module.online ? 'online' : module.review;
-export const statusLabel = module => ({ verified: '已核對', unverified: '未核對', online: '線上可用', missing: '未有資料' }[moduleStatus(module)]);
+export const statusLabel = module => ({
+  verified: '已核對', unverified: '未核對', online: module.online?.requiresAccount ? '登入閱讀' : '線上可用', missing: '未有資料'
+}[moduleStatus(module)]);
+
+export function isOnlineReaderPage(id) {
+  return typeof id === 'string' && /^y4-intermediate-1-(?:l(?:0[5-9]|1[0-2])-p-11|l12-p-12)$/.test(id);
+}
 
 export function readerBlocks(reader, page) {
   if (reader?.sourcePageId !== page.assetId || !Array.isArray(reader.blocks) || !reader.blocks.length) return null;

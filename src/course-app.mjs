@@ -139,7 +139,7 @@ function readerLayout(page) {
   </div>`;
 }
 
-async function loadReader(root, page, isCurrent) {
+async function loadReader(root, page, isCurrent, defaultScript) {
   const pageView = root.querySelector('#page-view');
   const readerView = root.querySelector('#reader-view');
   const showReader = root.querySelector('#show-reader');
@@ -169,23 +169,9 @@ async function loadReader(root, page, isCurrent) {
       }
     }
     if (!isCurrent()) return;
-    readerView.innerHTML = `<div class="reader-controls" role="group" aria-label="正文文字大小">
-      <button type="button" id="reader-smaller" aria-label="縮小正文字體">A−</button>
-      <button type="button" id="reader-larger" aria-label="放大正文字體">A＋</button>
-    </div>
-    <div class="reader-body" lang="ja"></div>
-    <p class="content-origin">${study
+    renderReaderView(readerView, blocks, study, defaultScript, study
       ? '正文及註音已對照原頁。圖像及附註可在「原頁」查看。'
-      : '此處顯示已核對的日文正文。註音、圖像及附註可在「原頁」查看。'}</p>`;
-    if (study) renderReaderStudy(readerView, study);
-    else renderReaderBlocks(readerView, blocks);
-    let size = 1.2;
-    const resize = increment => {
-      size = Math.min(2.4, Math.max(1, size + increment));
-      readerView.querySelector('.reader-body').style.fontSize = `${size}rem`;
-    };
-    readerView.querySelector('#reader-smaller').addEventListener('click', () => resize(-0.2));
-    readerView.querySelector('#reader-larger').addEventListener('click', () => resize(0.2));
+      : '此處顯示已核對的日文正文。註音、圖像及附註可在「原頁」查看。');
   } catch {
     if (!isCurrent()) return;
     setMode(false);
@@ -193,6 +179,24 @@ async function loadReader(root, page, isCurrent) {
     root.querySelector('.reader-switch').insertAdjacentHTML('afterend',
       '<p class="content-origin" role="status">文字版暫未能載入，可查看原頁。</p>');
   }
+}
+
+function renderReaderView(view, blocks, study, defaultScript, note) {
+  view.innerHTML = `<div class="reader-controls" role="group" aria-label="正文文字大小">
+    <button type="button" id="reader-smaller" aria-label="縮小正文字體">A−</button>
+    <button type="button" id="reader-larger" aria-label="放大正文字體">A＋</button>
+  </div>
+  <div class="reader-body" lang="ja"></div>
+  <p class="content-origin">${html(note)}</p>`;
+  if (study) renderReaderStudy(view, study, { defaultScript });
+  else renderReaderBlocks(view, blocks);
+  let size = 1.2;
+  const resize = increment => {
+    size = Math.min(2.4, Math.max(1, size + increment));
+    view.querySelector('.reader-body').style.fontSize = `${size}rem`;
+  };
+  view.querySelector('#reader-smaller').addEventListener('click', () => resize(-0.2));
+  view.querySelector('#reader-larger').addEventListener('click', () => resize(0.2));
 }
 
 async function loadPageImage(root, page, media) {
@@ -217,23 +221,67 @@ async function loadPageImage(root, page, media) {
 }
 
 async function renderOnlineReading(content, lesson, pageId, media) {
-  const { url, pages } = lesson.modules.reading.online;
+  const { pages } = lesson.modules.reading.online;
   const page = pages.find(entry => `p-${entry.page}` === pageId) || pages[0];
   const narration = lesson.modules.listening;
   content.innerHTML = `<section class="original-section online-material">
-    <p class="content-origin">原課本 · 天天日文公開版本 · 頁碼已核對</p>
+    <p class="content-origin">原課本 · 文字版 · 原書第 ${page.printedPage} 頁</p>
     <h3 lang="ja">読みましょう</h3>
     ${pages.length > 1 ? `<nav class="reader-pages" aria-label="本篇閱讀頁">
       ${pages.map(entry => `<a href="${lessonUrl(lesson.key, 'reading', `p-${entry.page}`)}"
         ${entry === page ? 'aria-current="page"' : ''}>原書第 ${entry.printedPage} 頁</a>`).join('')}
       </nav>` : ''}
-    <a class="online-reading-link" href="${html(url)}#page=${page.page}" target="_blank" rel="noopener noreferrer">開啟原課文 PDF ↗</a>
-    <p class="course-note">原書第 ${page.printedPage} 頁 · PDF 第 ${page.page} 頁 · 需連線</p>
+    <div class="online-reading-text"></div>
     ${narration.available ? '<div class="online-reading-player"></div>' : ''}
   </section>`;
   const player = content.querySelector('.online-reading-player');
-  if (player && narration.audioId) await renderNarration(player, narration, media);
-  else if (player) renderOnlineNarration(player, narration.online);
+  if (player && !narration.audioId) renderOnlineNarration(player, narration.online);
+  await Promise.all([
+    loadOnlineReader(content.querySelector('.online-reading-text'), `${lesson.key}-p-${page.page}`, media),
+    player && narration.audioId ? renderNarration(player, narration, media) : undefined
+  ]);
+}
+
+async function loadOnlineReader(view, id, media) {
+  const { onlineReader, getAccountId } = media;
+  const uid = getAccountId();
+  if (!onlineReader) {
+    view.textContent = '網站文字版需連線並登入。';
+    return;
+  }
+  if (!uid) {
+    view.innerHTML = `<p>用你的 Google 帳戶登入即可閱讀全文。</p>
+      <button type="button" class="course-primary">用 Google 登入</button><p class="course-note" role="status"></p>`;
+    const button = view.querySelector('button');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try { await onlineReader.signIn(); }
+      catch (error) {
+        if (button.isConnected) view.querySelector('[role="status"]').textContent = error.message;
+      } finally { button.disabled = false; }
+    });
+    return;
+  }
+  const isCurrent = () => media.isCurrent() && getAccountId() === uid;
+  view.innerHTML = '<p role="status">正在載入正文…</p>';
+  try {
+    const data = await onlineReader.load(uid, id);
+    if (!isCurrent()) return;
+    if (!data) {
+      view.textContent = '目前登入嘅帳戶未有本課文字版。';
+      return;
+    }
+    const page = { assetId: id };
+    const blocks = data.version === 1 && readerBlocks(JSON.parse(data.readerJson), page);
+    const study = blocks && validateReaderStudy(JSON.parse(data.studyJson), page, blocks);
+    if (!study) throw new Error('Invalid reader');
+    renderReaderView(view, blocks, study, 'katakana', '正文及假名讀音已對照原書。');
+  } catch {
+    if (!isCurrent()) return;
+    view.innerHTML = `<p role="status">暫時載入唔到全文，請檢查連線後重試。</p>
+      <button type="button">重試</button>`;
+    view.querySelector('button').addEventListener('click', () => loadOnlineReader(view, id, media), { once: true });
+  }
 }
 
 async function renderReading(content, lesson, media, pageId) {
@@ -327,7 +375,10 @@ async function renderReading(content, lesson, media, pageId) {
       button.disabled = false;
     }
   });
-  if (page) await Promise.all([loadReader(content, page, media.isCurrent), loadPageImage(content, page, media)]);
+  if (page) {
+    const defaultScript = lesson.schoolYear === 4 ? 'katakana' : 'original';
+    await Promise.all([loadReader(content, page, media.isCurrent, defaultScript), loadPageImage(content, page, media)]);
+  }
   if (media.isCurrent()) await refreshStatus();
 }
 
@@ -422,7 +473,7 @@ async function renderListening(content, module, media) {
 }
 
 export async function initialiseCourseApp({ manifest, items, references, switchView, openReview,
-  getReviewProgress, getAccountId, restoreLibrary, localPreview }) {
+  getReviewProgress, getAccountId, restoreLibrary, localPreview, onlineReader }) {
   const coursesPanel = document.querySelector('#courses-view');
   const lessonPanel = document.querySelector('#lesson-view');
   const remedialPanel = document.querySelector('#remedial-view');
@@ -500,9 +551,21 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const url = location.href;
     scrollFrame = setTimeout(() => { if (url === location.href) saveCoursePosition(); }, 100);
   }, { passive: true });
-  window.addEventListener('pagehide', () => saveCoursePosition());
+  const clearOnlineReader = () => lessonPanel.querySelector('.online-reading-text')?.replaceChildren();
+  window.addEventListener('pagehide', () => {
+    saveCoursePosition();
+    if (onlineReader) {
+      ++renderToken;
+      clearOnlineReader();
+    }
+  });
+  window.addEventListener('pageshow', event => {
+    if (onlineReader && event.persisted && activeRoute?.module === 'reading') void navigate();
+  });
   window.addEventListener('jp-study-account-changed', () => {
+    clearOnlineReader();
     if (activeRoute?.view === 'courses') renderCourses(activeRoute.year);
+    if (onlineReader && activeRoute?.module === 'reading') void navigate();
   });
 
   function save() {
@@ -605,6 +668,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const token = renderToken;
     const media = {
       isCurrent: () => token === renderToken,
+      getAccountId, onlineReader,
       async load(id, mediaType) {
         const response = await privateFetch(assetUrl(id), mediaType);
         const blob = await response.blob();
@@ -698,6 +762,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const route = parseCourseRoute(location.hash);
     const previous = activeRoute;
     const token = ++renderToken;
+    clearOnlineReader();
     activeRoute = route;
     activeUrl = location.href;
     const position = readNavigation(route.view);

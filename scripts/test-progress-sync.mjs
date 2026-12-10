@@ -6,14 +6,15 @@ import {normalizeReviewProgress,resetReviewStatuses,toggleReviewBookmark,setRevi
 const memoryStorage=()=>{const values=new Map();return {getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};};
 const deferred=()=>{let resolve;const promise=new Promise(done=>resolve=done);return {promise,resolve};};
 function harness({storage=memoryStorage(),cloud=new Map(),progress={cards:{}},choice='merge'}={}){
-  let local=cloneProgress(progress),callback,failWrite=false,readGate=null,writeGate=null;
-  const statuses=[],errors=[],writes=[];
+  let local=cloneProgress(progress),callback,failWrite=false,readGate=null,writeGate=null,readerGate=null;
+  const statuses=[],errors=[],writes=[],readerReads=[];
   let migrations=0;
   const sdk={
     collection:(_,a,uid)=>uid,
-    doc:(_,a,uid,b,key)=>({uid,key:decodeURIComponent(key)}),
+    doc:(_,a,uid,collection,key)=>({uid,collection,key:decodeURIComponent(key)}),
     serverTimestamp:()=>new Date(),
     async getDocs(uid){if(readGate)await readGate.promise;return {docs:[...(cloud.get(uid)?.values()||[])].map(record=>({data:()=>record}))};},
+    async getDocFromServer(path){readerReads.push(path);if(readerGate)await readerGate.promise;return {exists:()=>true,data:()=>({version:1})};},
     writeBatch:()=>{const batch=[];return {set:(path,record)=>batch.push({path,record}),async commit(){
       if(writeGate)await writeGate.promise;
       if(failWrite)throw new Error('Simulated connection failure');
@@ -24,9 +25,10 @@ function harness({storage=memoryStorage(),cloud=new Map(),progress={cards:{}},ch
     onStatus:value=>statuses.push(value),onError:error=>errors.push(error),onMigration:async()=>{migrations++;return choice;},
     authFactory:async onUser=>{callback=onUser;return {firestoreSdk:sdk,db:{},signOut:()=>callback(null),signIn:()=>callback({uid:'A'})};}
   });
-  return {sync,storage,cloud,statuses,errors,writes,
+  return {sync,storage,cloud,statuses,errors,writes,readerReads,
     emit:user=>callback(user),get progress(){return local;},set progress(value){local=cloneProgress(value);},
-    get migrations(){return migrations;},set failWrite(value){failWrite=value;},set readGate(value){readGate=value;},set writeGate(value){writeGate=value;}
+    get migrations(){return migrations;},set failWrite(value){failWrite=value;},set readGate(value){readGate=value;},set writeGate(value){writeGate=value;},
+    set readerGate(value){readerGate=value;}
   };
 }
 const card={id:'a'},early='2026-01-01T00:00:00.000Z',late='2026-01-02T00:00:00.000Z';
@@ -79,6 +81,23 @@ assert.equal(accounts.sync.user.uid,'B');assert.ok(accounts.writes.every(entry=>
 accounts.progress=setReviewStatus(accounts.progress,{id:'onlyB'},'correct',late);accounts.sync.queue(accounts.progress,['onlyB']);await accounts.sync.flush();await accounts.sync.logout();
 accounts.progress=setReviewStatus(accounts.progress,{id:'newGuest'},'incorrect',late);
 await accounts.emit({uid:'C'});assert.ok(accounts.progress.cards.newGuest,'new guest snapshot includes changes made after the previous logout');assert.equal(accounts.progress.cards.onlyB,undefined,'account B records never leak into C');await accounts.sync.logout();
+
+const readers=harness();
+const readerPage='y4-intermediate-1-l12-p-12';
+await readers.sync.initialise();
+assert.equal(await readers.sync.readLessonPage('A',readerPage),null,'a guest does not send a reader request');
+await readers.emit({uid:'A'});
+assert.equal(await readers.sync.readLessonPage('B',readerPage),null,'a different UID does not send a reader request');
+assert.equal(await readers.sync.readLessonPage('A','y4-intermediate-1-l05-p-12'),null,'invalid reader pages do not send a request');
+assert.deepEqual(await readers.sync.readLessonPage('A',readerPage),{version:1});
+assert.deepEqual(readers.readerReads,[{uid:'A',collection:'lessonReaders',key:readerPage}]);
+const readerGate=deferred();
+readers.readerGate=readerGate;
+const pendingReader=readers.sync.readLessonPage('A',readerPage);
+await readers.emit({uid:'B'});
+readerGate.resolve();
+assert.equal(await pendingReader,null,'late reader data from a prior account is discarded');
+await readers.sync.logout();
 
 // A deferred migration stays local until the user chooses again, including on retry.
 const deferredMigration=harness({progress:original,choice:'later'});await deferredMigration.sync.initialise();await deferredMigration.emit({uid:'A'});await deferredMigration.sync.retry();

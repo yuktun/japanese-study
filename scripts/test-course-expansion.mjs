@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { buildCatalog, courseUrl, lessonKey, materialUrl, MODULES, moduleStatus, parseCourseRoute, readerBlocks, statusLabel } from '../src/course-catalog.mjs';
+import { buildCatalog, courseUrl, isOnlineReaderPage, lessonKey, materialUrl, MODULES, moduleStatus, parseCourseRoute, readerBlocks, statusLabel } from '../src/course-catalog.mjs';
 import { recentLessonStore } from '../src/navigation-state.mjs';
 import { buildQuestionBank, normalizeRemedial, startSession, submitAnswer, nextQuestion, validQuestion } from '../src/remedial.mjs';
 
@@ -30,15 +30,17 @@ for (const lesson of catalog) {
   assert.equal(statusLabel(lesson.modules.grammar), '未核對');
   const { reading, listening } = lesson.modules;
   const year4 = lesson.schoolYear === 4;
-  assert.equal(statusLabel(reading), year4 ? '線上可用' : '未有資料');
+  assert.equal(statusLabel(reading), year4 ? '登入閱讀' : '未有資料');
   assert.equal(statusLabel(listening), year4 ? '線上可用' : '未有資料');
   if (!year4) continue;
-  const pdf = new URL(reading.online.url);
-  assert.equal(pdf.origin, 'https://ttrw.jp');
-  assert.match(decodeURIComponent(pdf.pathname), new RegExp(`/static/textbook/\\d+/大家的日语中级1第${lesson.lesson}课\\.pdf$`));
+  assert.equal(reading.online.requiresAccount, true);
+  assert.equal(Object.hasOwn(reading.online, 'url'), false);
   assert.deepEqual(reading.online.pages.map(page => page.page), lesson.lesson === 12 ? [11, 12] : [11]);
+  assert.ok(reading.online.pages.every(page => isOnlineReaderPage(`${lesson.key}-p-${page.page}`)));
   assert.match(listening.online.url, /^https:\/\/ttrw\.jp\/static\/sound\/sound\d+\.mp3$/);
 }
+assert.equal(isOnlineReaderPage('y4-intermediate-1-l05-p-12'), false);
+assert.equal(isOnlineReaderPage('y3-intermediate-1-l01-p-11'), false);
 const combined = buildCatalog(manifest, records, {
   'y4-intermediate-1-l05': { reading: { assetId: 'test-original', review: 'verified' } },
   'y4-intermediate-1-l06': { listening: { audioId: 'test-narration', review: 'unverified' } }

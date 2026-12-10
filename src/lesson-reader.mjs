@@ -1,12 +1,18 @@
 const FURIGANA_KEY = 'jp-study-reader-furigana-v1';
+const KANA_SCRIPT_KEY = 'jp-study-reader-kana-script-v1';
 const FURIGANA_MODES = {
   show: '顯示',
   hide: '隱藏',
   tap: '點按顯示'
 };
+const KANA_SCRIPTS = { original: '原書假名', katakana: '片假名' };
 const SENTENCE_ID = /^[a-z0-9-]{1,80}$/;
 const READING = /^[ぁ-ゖァ-ヺー]+$/u;
 const KANJI = /\p{Script=Han}/u;
+
+export function katakanaReading(reading) {
+  return reading.replace(/[ぁ-ゖ]/gu, kana => String.fromCharCode(kana.charCodeAt(0) + 0x60));
+}
 
 function reconstruct(tokens) {
   if (!Array.isArray(tokens) || !tokens.length) return null;
@@ -81,17 +87,19 @@ function fillReaderBody(body, blocks, annotate) {
 }
 
 export function renderReaderBlocks(root, blocks) {
-  root.querySelector('.reader-furigana-controls')?.remove();
+  root.querySelector('.reader-annotation-controls')?.remove();
   const body = root.querySelector('.reader-body');
   delete body.dataset.furiganaMode;
   fillReaderBody(body, blocks);
 }
 
-export function renderReaderStudy(root, study, { storage } = {}) {
+export function renderReaderStudy(root, study, { storage, defaultScript = 'original' } = {}) {
   const document = root.ownerDocument;
   const body = root.querySelector('.reader-body');
-  root.querySelector('.reader-furigana-controls')?.remove();
+  root.querySelector('.reader-annotation-controls')?.remove();
 
+  const settings = document.createElement('div');
+  settings.className = 'reader-annotation-controls';
   const controls = document.createElement('div');
   controls.className = 'reader-controls reader-furigana-controls';
   controls.setAttribute('role', 'group');
@@ -103,14 +111,21 @@ export function renderReaderStudy(root, study, { storage } = {}) {
   announcement.className = 'reader-ruby-announcement';
   announcement.lang = 'ja';
   announcement.setAttribute('role', 'status');
-  controls.append(announcement);
-  body.before(controls);
+  const scriptControls = document.createElement('div');
+  scriptControls.className = 'reader-controls reader-kana-controls';
+  scriptControls.setAttribute('role', 'group');
+  scriptControls.setAttribute('aria-label', '注音字體');
+  settings.append(controls, scriptControls, announcement);
+  body.before(settings);
 
   let mode = 'show';
+  let script = defaultScript;
   try {
     if (storage === undefined) storage = document.defaultView.localStorage;
     const saved = storage?.getItem(FURIGANA_KEY);
     if (Object.hasOwn(FURIGANA_MODES, saved)) mode = saved;
+    const savedScript = storage?.getItem(KANA_SCRIPT_KEY);
+    if (Object.hasOwn(KANA_SCRIPTS, savedScript)) script = savedScript;
   } catch {
     // The controls still work when storage is unavailable.
   }
@@ -127,7 +142,7 @@ export function renderReaderStudy(root, study, { storage } = {}) {
       reading.textContent = token.reading;
       ruby.append(token.text, reading);
       element.append(ruby);
-      annotations.push({ ruby, reading, text: token.text });
+      annotations.push({ ruby, reading, text: token.text, originalReading: token.reading });
     }
   });
 
@@ -174,5 +189,34 @@ export function renderReaderStudy(root, study, { storage } = {}) {
     controls.append(button);
     return button;
   });
+  const updateReadingScript = () => {
+    for (const { reading, originalReading } of annotations) {
+      reading.textContent = script === 'katakana' ? katakanaReading(originalReading) : originalReading;
+    }
+    for (const button of scriptButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.kanaScript === script));
+    }
+    announcement.textContent = '';
+  };
+  const scriptButtons = Object.entries(KANA_SCRIPTS).map(([value, name]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    button.dataset.kanaScript = value;
+    button.addEventListener('click', () => {
+      if (script === value) return;
+      script = value;
+      updateReadingScript();
+      try {
+        storage?.setItem(KANA_SCRIPT_KEY, script);
+      } catch {
+        // The selection remains active for this view.
+      }
+    });
+    scriptControls.append(button);
+    return button;
+  });
+
+  updateReadingScript();
   setRubyMode();
 }

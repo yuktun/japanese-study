@@ -1,23 +1,40 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function owns(uid) { return request.auth != null && request.auth.uid == uid; }
-    function validProgress() {
-      return request.resource.data.keys().hasOnly(['schemaVersion','cardId','status','bookmarked','lastReviewed','updatedAt'])
-        && request.resource.data.keys().hasAll(['schemaVersion','cardId','status','bookmarked','lastReviewed','updatedAt'])
-        && request.resource.data.schemaVersion == 1
-        && request.resource.data.cardId is string
-        && request.resource.data.cardId.size() > 0 && request.resource.data.cardId.size() <= 160
-        && (request.resource.data.status == null || request.resource.data.status in ['correct','incorrect'])
-        && request.resource.data.bookmarked is bool
-        && (request.resource.data.lastReviewed == null || request.resource.data.lastReviewed is string)
-        && (request.resource.data.lastReviewed == null || request.resource.data.lastReviewed.size() <= 40)
-        && request.resource.data.updatedAt is timestamp;
+    // Preserve the deployed owner boundaries for both existing study apps.
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
     }
-    match /users/{uid}/progress/{cardId} {
-      allow read: if owns(uid);
-      allow create, update: if owns(uid) && validProgress();
-      allow delete: if false;
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+      match /progress/{documentId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+    match /jpy5Users/{userId} {
+      allow read, write: if isOwner(userId);
+      match /{document=**} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+    // Approval is managed only by a trusted administrator, never a client.
+    match /jpy5TeacherAccess/{userId} {
+      allow read, write: if false;
+    }
+    match /jpy5TeacherNotes/{noteId} {
+      allow get: if noteId == 'lesson14'
+        && request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && get(/databases/$(database)/documents/jpy5TeacherAccess/$(request.auth.uid)).data.lesson14 == true;
+      allow list, write: if false;
+    }
+    // Admin-managed Year 4 reader pages. The app only reads individual pages under the signed-in user's UID.
+    match /users/{uid}/lessonReaders/{pageId} {
+      allow get: if isOwner(uid)
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && pageId.matches('y4-intermediate-1-(l(0[5-9]|1[0-2])-p-11|l12-p-12)');
     }
   }
 }

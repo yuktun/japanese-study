@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { validateReaderStudy } from '../src/lesson-reader.mjs';
+import { katakanaReading, validateReaderStudy } from '../src/lesson-reader.mjs';
 
 const page = { assetId: 'test-page' };
 const readerBlocks = [
@@ -22,6 +22,12 @@ const study = {
     { blockId: 'line2', sentences: [{ id: 'third-sentence', tokens: ['そうです。'] }] }
   ]
 };
+
+test('converts annotation kana and preserves small kana, katakana and long sound marks', () => {
+  assert.equal(katakanaReading('がっこう'), 'ガッコウ');
+  assert.equal(katakanaReading('ちゅうがくセーター'), 'チュウガクセーター');
+  assert.equal(katakanaReading('ゔゕゖ'), 'ヴヵヶ');
+});
 
 test('joins annotations to the exact source page, ordered blocks, speakers and whitespace', () => {
   const joined = validateReaderStudy(study, page, readerBlocks);

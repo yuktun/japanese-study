@@ -1,5 +1,6 @@
 import {createAuthService} from './auth-service.mjs';
 import {GUEST_PROGRESS_KEY,cloneProgress,firestoreRecord,hasProgress,mergeProgress,progressFromFirestore} from './progress-storage.mjs';
+import {isOnlineReaderPage} from './course-catalog.mjs';
 
 const migrationKey=uid=>`jp-study-sync-migration-${uid}`;
 const accountKey=uid=>`jp-study-sync-account-${uid}`;
@@ -133,6 +134,13 @@ export function createProgressSync({getProgress,setProgress,onStatus,onUser,onMi
   return {
     initialise,
     async login(){if(!service)await initialise();if(!service)throw new Error('登入服務尚未準備好，請連線後再試。');return service.signIn();},
+    async readLessonPage(uid, pageId){
+      if (!service || !uid || user?.uid !== uid || !isOnlineReaderPage(pageId)) return null;
+      const requestedGeneration = generation;
+      const { doc, getDocFromServer } = service.firestoreSdk;
+      const snapshot = await getDocFromServer(doc(service.db, 'users', uid, 'lessonReaders', pageId));
+      return generation === requestedGeneration && snapshot.exists() ? snapshot.data() : null;
+    },
     async logout(){
       if(session?.active)while(session.pending.size){if(!await flush())throw new Error('尚有未同步進度。');}
       return service?.signOut();

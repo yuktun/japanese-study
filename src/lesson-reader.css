@@ -1,3 +1,15 @@
+.reader-annotation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-block: 12px;
+}
+
+.reader-annotation-controls > .reader-controls {
+  margin: 0;
+}
+
 .reader-furigana-controls {
   align-items: center;
 }
@@ -8,7 +20,7 @@
   margin-inline-end: 4px;
 }
 
-.reader-furigana-controls button[aria-pressed="true"] {
+.reader-annotation-controls button[aria-pressed="true"] {
   border-color: var(--purple-strong);
   background: var(--purple-soft);
   color: var(--purple-strong);
