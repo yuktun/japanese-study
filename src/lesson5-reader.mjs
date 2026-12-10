@@ -217,10 +217,11 @@ export function initialiseLesson5Reader({ local, loadLocalReader, getLocalAudio,
       delete root.dataset.view;
       return;
     }
-    if (root.dataset.view !== route.module) segmentController?.stop();
+    const changedModule = root.dataset.view !== route.module;
+    if (changedModule) segmentController?.stop();
     root.dataset.view = route.module;
     if (route.module === 'reading') {
-      if (hash !== location.hash) {
+      if (changedModule || hash !== location.hash) {
         const next = [...PRACTICE_MODES, 'translation'].includes(route.mode) ? route.mode : 'original';
         if (status.textContent) mode = next;
         else selectMode(next);

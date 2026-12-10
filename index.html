@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="日語溫習">
   <title>日本語 Review Room</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="modulepreload" href="./assets/app.bundle.js?v=year4-lesson5-study">
+  <link rel="modulepreload" href="./assets/app.bundle.js?v=year4-lesson5-study2">
   <script>
     (() => {
       const reader = /^#\/lesson\/y4-intermediate-1-l05\/reading(\?|$)/.test(location.hash);
@@ -46,7 +46,7 @@
     html[data-lesson5-first-paint] #lesson5-audio-entry a{color:inherit}
     #lesson5-reader-entry[data-view="listening"] [data-reader-only]{display:none}
   </style>
-  <link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-study" id="app-stylesheet" media="print"
+  <link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-study2" id="app-stylesheet" media="print"
     onload="this.media='all';delete document.documentElement.dataset.lesson5FirstPaint">
   <script>
     (() => {
@@ -56,7 +56,7 @@
       else sheet.media = 'all';
     })();
   </script>
-  <noscript><link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-study"></noscript>
+  <noscript><link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-study2"></noscript>
 </head>
 <body>
   <div class="app-shell">
@@ -447,7 +447,7 @@
         document.querySelector('#courses-view [role="status"]').textContent = '正在載入新版 App…';
         await activateCompatibleWorker();
       }
-      await import('./assets/app.bundle.js?v=year4-lesson5-study');
+      await import('./assets/app.bundle.js?v=year4-lesson5-study2');
     } catch (error) {
       console.error(error);
       const status = document.querySelector('#courses-view [role="status"]');
