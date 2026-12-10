@@ -659,7 +659,7 @@ try {
       await publicContext.route('**/*', async request => {
         const url = new URL(request.request().url());
         if (url.origin !== publicOrigin) return request.abort();
-        if (url.pathname === '/assets/app.bundle.js' || url.pathname === '/data/course-boot.json') {
+        if (['/assets/app.bundle.js', '/assets/app.bundle.css', '/data/course-boot.json'].includes(url.pathname)) {
           await bundleGate.promise;
         }
         const response = await fetch(base + url.pathname + url.search);
@@ -671,11 +671,13 @@ try {
       await initial.goto(deepLink, { waitUntil: 'commit' });
       const earlyAudio = initial.locator('#lesson5-audio-entry audio');
       await earlyAudio.waitFor({ timeout: 8000 });
+      assert.equal(await initial.locator('html').getAttribute('data-lesson5-first-paint'), 'true');
       assert.match(await earlyAudio.getAttribute('src'), /sound202406121718176293\.mp3$/);
       assert.equal(await initial.locator('.reading-practice').count(), 0);
       const firstPlayer = await earlyAudio.elementHandle();
       bundleGate.resolve();
       await initial.locator('.reading-practice').waitFor({ timeout: 12000 });
+      assert.equal(await initial.locator('html').getAttribute('data-lesson5-first-paint'), null);
       assert.equal(await firstPlayer.evaluate(audio => audio === document.querySelector('#lesson5-audio-entry audio')), true);
       assert.equal(await initial.locator('#lesson-view audio[controls]').count(), 1);
       assert.equal(await initial.locator('#lesson-view [data-practice-action="play"]').count(), 0);
