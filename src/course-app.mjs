@@ -1,4 +1,4 @@
-import { buildCatalog, courseUrl, lessonKey, lessonUrl, MODULES, parseCourseRoute, readerBlocks, statusLabel } from './course-catalog.mjs';
+import { buildCatalog, courseUrl, lessonKey, lessonUrl, MODULES, moduleStatus, parseCourseRoute, readerBlocks, statusLabel } from './course-catalog.mjs';
 import { buildQuestionBank, REMEDIAL_KEY, normalizeRemedial, startSession, submitAnswer, nextQuestion } from './remedial.mjs';
 import { escapeHtml as html, studyDetailsHtml } from './study-content.mjs';
 import { readNavigation, recentLessonStore, saveNavigation } from './navigation-state.mjs';
@@ -8,7 +8,7 @@ const PRIVATE_CACHE = 'jp-study-private-v1';
 const META_URL = '/__local/catalog.json';
 const assetUrl = id => `/__local/asset/${encodeURIComponent(id)}`;
 const lessonLabel = lesson => `第 ${lesson.schoolYear} 學年 · ${lesson.book} · 第 ${lesson.lesson} 課`;
-const badge = module => `<span class="module-status status-${module.review}">${statusLabel(module)}</span>`;
+const badge = module => `<span class="module-status status-${moduleStatus(module)}">${statusLabel(module)}</span>`;
 const backLink = '<a class="back-link" href="#/courses">← 課程目錄</a>';
 const closeNote = '<p id="remedial-storage-status" role="status"></p>';
 const NARRATION_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -216,8 +216,32 @@ async function loadPageImage(root, page, media) {
   }
 }
 
+async function renderOnlineReading(content, lesson, pageId, media) {
+  const { url, pages } = lesson.modules.reading.online;
+  const page = pages.find(entry => `p-${entry.page}` === pageId) || pages[0];
+  const narration = lesson.modules.listening;
+  content.innerHTML = `<section class="original-section online-material">
+    <p class="content-origin">原課本 · 天天日文公開版本 · 頁碼已核對</p>
+    <h3 lang="ja">読みましょう</h3>
+    ${pages.length > 1 ? `<nav class="reader-pages" aria-label="本篇閱讀頁">
+      ${pages.map(entry => `<a href="${lessonUrl(lesson.key, 'reading', `p-${entry.page}`)}"
+        ${entry === page ? 'aria-current="page"' : ''}>原書第 ${entry.printedPage} 頁</a>`).join('')}
+      </nav>` : ''}
+    <a class="online-reading-link" href="${html(url)}#page=${page.page}" target="_blank" rel="noopener noreferrer">開啟原課文 PDF ↗</a>
+    <p class="course-note">原書第 ${page.printedPage} 頁 · PDF 第 ${page.page} 頁 · 需連線</p>
+    ${narration.available ? '<div class="online-reading-player"></div>' : ''}
+  </section>`;
+  const player = content.querySelector('.online-reading-player');
+  if (player && narration.audioId) await renderNarration(player, narration, media);
+  else if (player) renderOnlineNarration(player, narration.online);
+}
+
 async function renderReading(content, lesson, media, pageId) {
   const module = lesson.modules.reading;
+  if (moduleStatus(module) === 'online') {
+    await renderOnlineReading(content, lesson, pageId, media);
+    return;
+  }
   if (!module.available) {
     content.innerHTML = '<div class="course-empty"><h3>未有閱讀資料</h3><p>可先使用本課生字、文法與原創練習。</p></div>';
     return;
@@ -231,7 +255,7 @@ async function renderReading(content, lesson, media, pageId) {
   const narration = lesson.modules.listening;
   content.innerHTML = `<section class="original-section">
     <p class="content-origin">原課本 · 私人本機來源</p>
-    ${page && narration.audioId ? '<details class="reading-narration"><summary>課文朗讀</summary><div class="narration-content"></div></details>' : ''}
+    ${page && narration.available ? '<details class="reading-narration"><summary>課文朗讀</summary><div class="narration-content"></div></details>' : ''}
     ${pages.length > 1 ? `<nav class="reader-pages" aria-label="本篇閱讀頁">
       ${pages.map(entry => `<a href="${lessonUrl(lesson.key, 'reading', `p-${entry.page}`)}"
         ${entry === page ? 'aria-current="page"' : ''}>原書第 ${html(entry.printedPage)} 頁</a>`).join('')}
@@ -258,7 +282,9 @@ async function renderReading(content, lesson, media, pageId) {
       return;
     }
     const body = narrationDetails.querySelector('.narration-content');
-    if (!body.hasChildNodes()) renderNarration(body, narration, media);
+    if (body.hasChildNodes()) return;
+    if (narration.audioId) renderNarration(body, narration, media);
+    else renderOnlineNarration(body, narration.online);
   });
 
   const required = [[module.assetId, 'application/pdf']];
@@ -329,6 +355,30 @@ function initialiseNarrationRate(root, audio) {
   });
 }
 
+function narrationControls(url, preload) {
+  return `<audio controls preload="${preload}" src="${html(url)}">此瀏覽器未支援音訊播放。</audio>
+    <label class="narration-rate" for="narration-rate">播放速度
+      <select id="narration-rate">${NARRATION_RATES.map(rate => `<option value="${rate}">${rate}×</option>`).join('')}</select>
+    </label>`;
+}
+
+function renderOnlineNarration(content, source) {
+  const url = html(source.url);
+  content.innerHTML = `<div class="online-narration">
+    <p class="content-origin">課文朗讀 · 天天日文 · 需連線 · 未逐句核對</p>
+    ${narrationControls(source.url, 'none')}
+    <p class="course-note" role="status"></p>
+    <a href="${url}" target="_blank" rel="noopener noreferrer">另開錄音 ↗</a>
+  </div>`;
+  const audio = content.querySelector('audio');
+  initialiseNarrationRate(content, audio);
+  const status = content.querySelector('[role="status"]');
+  audio.addEventListener('error', () => {
+    status.textContent = '暫時未能播放，請檢查網絡連線後再試，或另開錄音。';
+  });
+  audio.addEventListener('playing', () => { status.textContent = ''; });
+}
+
 async function renderNarration(content, module, media) {
   content.innerHTML = `<p class="content-origin">原課本朗讀 · 整段播放 · 未逐句核對</p>
     <p id="audio-status" role="status">正在載入音訊…</p><div id="private-audio"></div>`;
@@ -337,10 +387,7 @@ async function renderNarration(content, module, media) {
     const url = await media.load(module.audioId, 'audio/');
     if (!url) return;
     const player = content.querySelector('#private-audio');
-    player.innerHTML = `<audio controls preload="metadata" src="${url}">此瀏覽器未支援音訊播放。</audio>
-      <label class="narration-rate" for="narration-rate">播放速度
-        <select id="narration-rate">${NARRATION_RATES.map(rate => `<option value="${rate}">${rate}×</option>`).join('')}</select>
-      </label>`;
+    player.innerHTML = narrationControls(url, 'metadata');
     const audio = player.querySelector('audio');
     initialiseNarrationRate(player, audio);
     const showPlaybackError = () => {
@@ -362,6 +409,11 @@ async function renderNarration(content, module, media) {
 }
 
 async function renderListening(content, module, media) {
+  if (moduleStatus(module) === 'online') {
+    content.innerHTML = '<section class="original-section online-material"></section>';
+    renderOnlineNarration(content.firstElementChild, module.online);
+    return;
+  }
   if (!module.audioId) {
     content.innerHTML = '<div class="course-empty"><h3>未有可確認的聽力音訊</h3><p>可先閱讀本課教材。</p></div>';
     return;

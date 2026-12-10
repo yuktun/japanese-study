@@ -12,6 +12,8 @@ The directory shows four year cards and opens one year at a time. Use **跨年�
 
 Practice stores its sessions and wrong answers in the current browser. It uses eligible wrong flashcards to help choose questions. Answering a practice question correctly clears that mistake from the practice queue and keeps the flashcard record and bookmark intact.
 
+The public app links to the original textbook reading pages for all eight Year 4 lessons and plays their full-passage recordings from [天天日文](https://ttrw.jp/textbook/second?id=53). These resources require a connection. The public offline package covers the course directory, vocabulary, grammar and practice. On Windows, the local preview also uses the private files listed below.
+
 ### Local preview
 
 ```bash

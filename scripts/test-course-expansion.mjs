@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { buildCatalog, courseUrl, lessonKey, materialUrl, MODULES, parseCourseRoute, readerBlocks, statusLabel } from '../src/course-catalog.mjs';
+import { buildCatalog, courseUrl, lessonKey, materialUrl, MODULES, moduleStatus, parseCourseRoute, readerBlocks, statusLabel } from '../src/course-catalog.mjs';
 import { recentLessonStore } from '../src/navigation-state.mjs';
 import { buildQuestionBank, normalizeRemedial, startSession, submitAnswer, nextQuestion, validQuestion } from '../src/remedial.mjs';
 
@@ -28,9 +28,25 @@ for (const lesson of catalog) {
   assert.deepEqual(Object.keys(lesson.modules), Object.keys(MODULES));
   assert.equal(statusLabel(lesson.modules.vocabulary), '未核對');
   assert.equal(statusLabel(lesson.modules.grammar), '未核對');
-  assert.equal(statusLabel(lesson.modules.reading), '未有資料');
-  assert.equal(statusLabel(lesson.modules.listening), '未有資料');
+  const { reading, listening } = lesson.modules;
+  const year4 = lesson.schoolYear === 4;
+  assert.equal(statusLabel(reading), year4 ? '線上可用' : '未有資料');
+  assert.equal(statusLabel(listening), year4 ? '線上可用' : '未有資料');
+  if (!year4) continue;
+  const pdf = new URL(reading.online.url);
+  assert.equal(pdf.origin, 'https://ttrw.jp');
+  assert.match(decodeURIComponent(pdf.pathname), new RegExp(`/static/textbook/\\d+/大家的日语中级1第${lesson.lesson}课\\.pdf$`));
+  assert.deepEqual(reading.online.pages.map(page => page.page), lesson.lesson === 12 ? [11, 12] : [11]);
+  assert.match(listening.online.url, /^https:\/\/ttrw\.jp\/static\/sound\/sound\d+\.mp3$/);
 }
+const combined = buildCatalog(manifest, records, {
+  'y4-intermediate-1-l05': { reading: { assetId: 'test-original', review: 'verified' } },
+  'y4-intermediate-1-l06': { listening: { audioId: 'test-narration', review: 'unverified' } }
+});
+const fifth = combined.find(lesson => lesson.key === 'y4-intermediate-1-l05').modules;
+const sixth = combined.find(lesson => lesson.key === 'y4-intermediate-1-l06').modules;
+assert.deepEqual([moduleStatus(fifth.reading), moduleStatus(fifth.listening)], ['verified', 'online']);
+assert.deepEqual([moduleStatus(sixth.reading), moduleStatus(sixth.listening)], ['online', 'unverified']);
 assert.deepEqual(parseCourseRoute(''), { view: 'courses' });
 assert.deepEqual(parseCourseRoute(courseUrl(3, 'y3-intermediate-1-l01')), {
   view: 'courses', year: 3, lesson: 'y3-intermediate-1-l01'

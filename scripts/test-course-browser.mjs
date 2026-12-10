@@ -582,9 +582,33 @@ try {
     await closeTools();
     await page.reload();
     await waitForCount('.course-year-card', 4);
-    assert.equal(await directoryStatusCount('reading', 'missing'), 62);
+    assert.equal(await directoryStatusCount('reading', 'missing'), 54);
+    assert.equal(await directoryStatusCount('reading', 'online'), 8);
   } else {
-    assert.equal(await directoryStatusCount('reading', 'missing'), 62);
+    assert.equal(await directoryStatusCount('reading', 'missing'), 54);
+    assert.equal(await directoryStatusCount('reading', 'online'), 8);
+    assert.equal(await directoryStatusCount('listening', 'online'), 8);
+    const year4Last = '/lesson/y4-intermediate-1-l12';
+    await route(`${year4Last}/reading`);
+    const source = lesson.getByRole('link', { name: /開啟原課文 PDF/ });
+    await source.waitFor();
+    assert.match(await source.getAttribute('href'), /^https:\/\/ttrw\.jp\/static\/textbook\/1026\/.+#page=11$/);
+    await lesson.getByRole('link', { name: '原書第 167 頁' }).click();
+    await waitRoute(`${year4Last}/reading?item=p-12`);
+    assert.match(await source.getAttribute('href'), /#page=12$/);
+    assert.equal(await lesson.getByRole('link', { name: '原書第 167 頁' }).getAttribute('aria-current'), 'page');
+    const audio = lesson.locator('audio');
+    const src = await audio.getAttribute('src');
+    assert.equal(await audio.getAttribute('preload'), 'none');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      'the public textbook and player fit on a mobile viewport');
+    await lesson.locator('#narration-rate').selectOption('0.75');
+    await route(`${year4Last}/listening`);
+    assert.equal(await audio.getAttribute('src'), src);
+    assert.equal(await lesson.locator('#narration-rate').inputValue(), '0.75');
+    assert.equal(await audio.evaluate(element => element.playbackRate), 0.75);
+    await route('/courses');
+    await waitForCount('.course-year-card', 4);
     await verifyCoreLifecycle();
     console.log('Private media checks require JP_STUDY_PRIVATE_TEST_ROOT.');
   }
@@ -595,6 +619,12 @@ try {
   await yearCard(4).press('Enter');
   await waitForCount('.lesson-tile', 8);
   await waitOfflineState('offline');
+  if (!sourceRoot) {
+    await route('/lesson/y4-intermediate-1-l12/reading?item=p-12');
+    const source = lesson.getByRole('link', { name: /開啟原課文 PDF/ });
+    assert.match(await source.getAttribute('href'), /#page=12$/);
+    assert.match(await lesson.locator('.course-note').first().innerText(), /需連線/);
+  }
   await route('/remedial');
   await quiz.locator('#question-feedback-title').waitFor();
   assert.deepEqual(await readLocal(progressKey), seeded);
