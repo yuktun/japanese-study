@@ -677,6 +677,18 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     if (activeRoute?.view === 'courses') renderCourses(activeRoute.year);
     if (onlineReader && ['reading', 'listening'].includes(activeRoute?.module)) void navigate();
   });
+  window.addEventListener('jp-study-reference-loaded', event => {
+    if (activeRoute?.module !== 'grammar' || activeRoute.key !== event.detail) return;
+    const section = lessonPanel.querySelector('.lesson-references');
+    if (!section) return;
+    showReferences(section, activeRoute.key);
+    const notice = lessonPanel.querySelector('[data-missing-source]');
+    const source = notice && document.getElementById(`source-${activeRoute.itemId}`);
+    if (source && section.contains(source)) {
+      notice.remove();
+      source.focus();
+    }
+  });
 
   function save() {
     try {
@@ -724,6 +736,12 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     }
   }
 
+  function showReferences(section, key) {
+    const related = references.filter(item => lessonKey(item) === key);
+    section.innerHTML = related.length ? `<h3>學校補充資料</h3>
+      <div class="course-material-list">${related.map(materialCard).join('')}</div>` : '';
+  }
+
   async function renderLesson(route) {
     const lesson = byKey.get(route.key);
     const type = route.module;
@@ -755,10 +773,10 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const content = lessonPanel.querySelector('#lesson-module-content');
     if (type === 'vocabulary' || type === 'grammar') {
       const records = items.filter(item => item.type === type && lessonKey(item) === lesson.key);
-      const related = type === 'grammar' ? references.filter(item => lessonKey(item) === lesson.key) : [];
       content.innerHTML = `<p class="content-origin">學校教材 · ${module.count} 項</p>
         <div class="course-material-list">${records.map(materialCard).join('')}</div>
-        ${related.length ? `<h3>學校補充資料</h3><div class="course-material-list">${related.map(materialCard).join('')}</div>` : ''}`;
+        ${type === 'grammar' ? '<div class="lesson-references"></div>' : ''}`;
+      if (type === 'grammar') showReferences(content.querySelector('.lesson-references'), lesson.key);
       content.addEventListener('click', event => {
         const button = event.target.closest('[data-material-review]');
         if (!button) return;
@@ -768,7 +786,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       if (route.itemId) {
         const source = document.getElementById(`source-${route.itemId}`);
         if (source && content.contains(source)) return source;
-        content.insertAdjacentHTML('afterbegin', '<p class="course-note" role="status">這課未找到指定項目，可查看下方教材。</p>');
+        content.insertAdjacentHTML('afterbegin', '<p class="course-note" role="status" data-missing-source>這課暫未找到指定項目，可查看下方教材。</p>');
       }
       return;
     }

@@ -151,6 +151,26 @@ const verifyCoreLifecycle = async () => {
 };
 
 try {
+  const slowContext = await browser.newContext({ serviceWorkers: 'block' });
+  const slowPage = await slowContext.newPage();
+  let releaseReference;
+  const referenceGate = new Promise(resolve => { releaseReference = resolve; });
+  try {
+    await slowPage.route(url => url.pathname.endsWith('/data/year1/lesson03/reference.json'), async target => {
+      await referenceGate;
+      await target.continue();
+    });
+    await slowPage.goto(`${base}/#/lesson/y1-beginner-1-l01/reading`);
+    await slowPage.locator('.lesson-reading-practice [data-practice-mode="original"]').waitFor({ timeout: 12000 });
+    await slowPage.goto(`${base}/#/lesson/y1-beginner-1-l03/grammar?item=y1-l03-r001`);
+    await slowPage.locator('[data-missing-source]').waitFor({ timeout: 12000 });
+    releaseReference();
+    await slowPage.locator('#source-y1-l03-r001').waitFor({ timeout: 12000 });
+    await slowPage.waitForFunction(() => document.activeElement.id === 'source-y1-l03-r001');
+  } finally {
+    releaseReference();
+    await slowContext.close();
+  }
   await page.goto(base);
   await waitForCount('.course-year-card', 4);
   await waitOfflineState('online');

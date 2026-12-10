@@ -1,4 +1,4 @@
-import {initialiseCourseApp} from './src/course-app.mjs';
+import {initialiseCourseApp} from './src/course-app.mjs?v=course-reading-2';
 import {filterReviewDeck,normalizeReviewProgress,resetReviewStatuses,reviewCounts,reviewKeyFor,reviewRecordFor,sequenceForReviewMode,setReviewStatus,toggleReviewBookmark} from './src/flashcard-review.mjs?v=flashcard-mode-reset-1';
 import {orderCurriculumLessons} from './src/curriculum-order.mjs?v=curriculum-order-1';
 import {initialisePwa} from './src/pwa-client.mjs?v=pwa-1';
@@ -8,7 +8,7 @@ import {createProgressSync} from './src/progress-sync.mjs?v=year4-text';
 import {REVIEW_STORAGE_KEY} from './src/progress-storage.mjs?v=firebase-sync-1';
 
 import {studyDetailsHtml,studySearchText} from './src/study-content.mjs';
-import {materialUrl,parseCourseRoute} from './src/course-catalog.mjs';
+import {lessonKey,materialUrl,parseCourseRoute} from './src/course-catalog.mjs';
 import {saveNavigation} from './src/navigation-state.mjs';
 
 const localPreview=['127.0.0.1','localhost','[::1]'].includes(location.hostname);
@@ -18,9 +18,27 @@ const $$=selector=>[...document.querySelectorAll(selector)];
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const compactLessonLayout=window.matchMedia('(max-width:780px)');
 
+async function loadLessonReference(lesson){
+  try{
+    const response=await fetch(`${lesson.reference}?v=year1-complete`,{cache:'no-cache'});
+    if(!response.ok)throw new Error(`${lesson.reference} 載入失敗 (${response.status})`);
+    const items=await response.json();
+    if(!Array.isArray(items))throw new Error(`${lesson.reference} 格式無效`);
+    state.references.push(...items);
+    const order=new Map(state.lessons.map((entry,index)=>[lessonKey(entry),index]));
+    state.references.sort((a,b)=>(order.get(lessonKey(a))-order.get(lessonKey(b))) || (a.sourceOrder-b.sourceOrder));
+    if(state.view==='library'){
+      const focused=document.activeElement?.dataset.librarySource;
+      renderLibrary(false,{limit:libraryLimit,open:libraryOpenDetails()});
+      if(focused)$$('#library-grid [data-library-source]').find(link=>link.dataset.librarySource===focused)?.focus({preventScroll:true});
+    }
+    window.dispatchEvent(new CustomEvent('jp-study-reference-loaded',{detail:lessonKey(lesson)}));
+  }catch(error){console.warn(error);}
+}
+
 async function loadData(){
   try{
-    const manifestResponse=await fetch('./data/manifest.json?v=year1-complete-2',{cache:'no-cache'});
+    const manifestResponse=await fetch('./data/manifest.json?v=course-reading-2',{cache:'no-cache'});
     if(!manifestResponse.ok)throw new Error(`教材清單載入失敗 (${manifestResponse.status})`);
     const manifest=await manifestResponse.json();
     if(!Array.isArray(manifest.lessons))throw new Error('教材清單格式無效');
@@ -32,17 +50,7 @@ async function loadData(){
       if(!Array.isArray(items))throw new Error(`${lesson[type]} 格式無效`);
       return items.map(item=>({...item,type}));
     })));
-    const referenceGroups=await Promise.all(manifest.lessons.filter(lesson=>lesson.reference).map(async lesson=>{
-      try{
-        const response=await fetch(`${lesson.reference}?v=year1-complete`,{cache:'no-cache'});
-        if(!response.ok)throw new Error(`${lesson.reference} 載入失敗 (${response.status})`);
-        const items=await response.json();
-        if(!Array.isArray(items))throw new Error(`${lesson.reference} 格式無效`);
-        return items;
-      }catch(error){console.warn(error);return [];}
-    }));
     state.all=groups.flat();
-    state.references=referenceGroups.flat();
     initialiseFilters();resetDeck();renderLibrary();$('#edit-deck').disabled=false;
     await initialiseCourseApp({
       manifest,items:state.all,references:state.references,switchView,localPreview,
@@ -53,6 +61,7 @@ async function loadData(){
         signIn:()=>progressSync.login()
       }
     });
+    manifest.lessons.filter(lesson=>lesson.reference).forEach(lesson=>void loadLessonReference(lesson));
   }catch(error){
     console.error(error);
     $('#card-content').innerHTML='<p class="card-prompt">資料暫時載入唔到</p><h2 style="font-size:1.5rem">請重新整理頁面</h2>';
@@ -411,8 +420,9 @@ function restoreLibraryNavigation(route,position){
       $$('#library-grid [data-library-source]').find(link=>link.dataset.librarySource===position.focusedItem)?.focus({preventScroll:true});
       window.scrollTo(0,position.scroll);
     });
-  }else if(route.focusSearch){
-    requestAnimationFrame(()=>{
+  }else{
+    renderLibrary(false,{limit:libraryLimit,open:libraryOpenDetails()});
+    if(route.focusSearch)requestAnimationFrame(()=>{
       if(state.view==='library')$('#search-input').focus();
     });
   }

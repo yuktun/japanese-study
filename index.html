@@ -301,7 +301,7 @@
         document.querySelector('#courses-view [role="status"]').textContent = '正在載入新版 App…';
         await activateCompatibleWorker();
       }
-      await import('./app.js?v=course-reading');
+      await import('./app.js?v=course-reading-2');
     } catch (error) {
       console.error(error);
       const status = document.querySelector('#courses-view [role="status"]');
