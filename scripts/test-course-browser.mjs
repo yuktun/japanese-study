@@ -451,12 +451,55 @@ try {
     assert.ok(await page.locator('audio').evaluate(audio => Number.isFinite(audio.duration) && audio.duration > 0));
     assert.equal(await page.locator('.module-heading .module-status').innerText(), '未核對');
 
-    assert.equal(await directoryStatusCount('reading', 'verified'), 2);
-    assert.equal(await directoryStatusCount('reading', 'unverified'), 60);
-    assert.equal(await directoryStatusCount('listening', 'missing'), 61);
+    const { lessons: privateLessons } = await (await fetch(`${base}/__local/catalog.json`)).json();
+    const available = Object.values(privateLessons);
+    const checked = available.filter(entry => entry.reading?.review === 'verified').length;
+    const pdfs = available.filter(entry => entry.reading?.assetId).length;
+    const tracks = available.filter(entry => entry.listening?.audioId).length;
+    assert.equal(await directoryStatusCount('reading', 'verified'), checked);
+    assert.equal(await directoryStatusCount('reading', 'unverified'), pdfs - checked);
+    assert.equal(await directoryStatusCount('listening', 'missing'), studyManifest.lessons.length - tracks);
+
+    const year4Readers = Object.entries(privateLessons)
+      .filter(([key, entry]) => key.startsWith('y4-') && entry.reading?.pages.length);
+    let continuedReading;
+    for (const [key, entry] of year4Readers) {
+      const routePath = `/lesson/${key}/reading`;
+      await route(routePath);
+      if (entry.reading.pages[0].readerId) {
+        await reader.locator('.reader-block').first().waitFor();
+        if (entry.reading.pages[0].studyId) assert.ok(await reader.locator('[data-sentence-id]').count());
+        await page.locator('#show-page').click();
+      }
+      await page.waitForFunction(() => document.querySelector('#original-page-image')?.naturalWidth > 0);
+      if (entry.listening?.audioId) {
+        await page.locator('.reading-narration summary').click();
+        await page.waitForFunction(() => document.querySelector('.reading-narration audio')?.readyState >= 1);
+        const rate = page.locator('#narration-rate');
+        assert.equal(await rate.locator('option').count(), 8);
+        await rate.selectOption('0.75');
+        assert.equal(await page.locator('audio').evaluate(player => player.playbackRate), 0.75);
+      }
+      if (entry.reading.pages.length > 1) {
+        const next = entry.reading.pages[1];
+        const pageLink = `${routePath}?item=p-${next.page}`;
+        await page.locator('.reader-pages a').nth(1).click();
+        await waitRoute(pageLink);
+        assert.match(await page.locator('.reader-pages [aria-current="page"]').innerText(), new RegExp(String(next.printedPage)));
+        assert.match(await page.locator('.private-source-actions a').getAttribute('href'), new RegExp(`#page=${next.page}$`));
+        await page.locator('#download-private').click();
+        await page.waitForFunction(() => document.querySelector('#private-offline-status')?.textContent.includes('已可離線'));
+        continuedReading = { path: pageLink, next };
+        await page.goBack();
+        await waitRoute(routePath);
+        await page.waitForFunction(number => document.querySelector('.reader-pages a[aria-current="page"]')?.href.endsWith(`item=p-${number}`), entry.reading.pages[0].page);
+      }
+    }
     assert.ok((await privateEntries()).some(url => url.includes(`/asset/${beginner}-original-v1`)),
       'the lesson download stores private files before downloading the core pack');
     assert.equal(await corePack(), null, 'private lesson downloads do not prepare the core pack');
+    await route('/courses?year=4');
+    await waitForCount('.course-year-card', 4);
     await verifyCoreLifecycle();
 
     const shell = await page.evaluate(async name => {
@@ -466,6 +509,14 @@ try {
     assert.equal(shell, '<!doctype html>', 'PDF navigations never replace the cached app shell');
 
     await context.setOffline(true);
+    if (continuedReading) {
+      await route(continuedReading.path);
+      await page.reload();
+      const selectedPage = page.locator('.reader-pages [aria-current="page"]');
+      await selectedPage.waitFor();
+      assert.match(await selectedPage.innerText(), new RegExp(String(continuedReading.next.printedPage)));
+      await page.waitForFunction(() => document.querySelector('#private-offline-status')?.textContent.includes('已可離線'));
+    }
     for (const [key, sentenceCount] of readerCases) {
       await route(`/lesson/${key}/reading`);
       await page.reload();

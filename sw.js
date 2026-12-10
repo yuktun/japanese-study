@@ -1,5 +1,5 @@
 /* Bump CACHE_VERSION and check ESTIMATED_BYTES when releasing app or lesson changes. */
-const CACHE_VERSION='2026-12-10-offline-package-2';
+const CACHE_VERSION='2026-12-10-year4-reading-2';
 const ESTIMATED_BYTES=3600000;
 const LEGACY_CACHE_PREFIX='jp-study-offline-';
 const SCOPED_PACKAGE_PREFIX=`${LEGACY_CACHE_PREFIX}package-`;

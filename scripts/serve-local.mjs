@@ -13,12 +13,13 @@ const TYPES = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.pdf': 'application/pdf',
-  '.mp3': 'audio/mpeg'
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4'
 };
 const STATIC = /^(?:index\.html|app\.js|styles\.css|sw\.js|manifest\.webmanifest|(?:src|data|assets)\/[a-zA-Z0-9_./-]+)$/;
 const ASSET_ID = /^[a-z0-9-]{1,120}$/;
 const LESSON_ID = /^y[1-4]-(?:beginner-[12]|intermediate-1)-l\d{2}$/;
-const PRIVATE_TYPES = new Set(['.pdf', '.png', '.jpg', '.mp3', '.json']);
+const PRIVATE_TYPES = new Set(['.pdf', '.png', '.jpg', '.mp3', '.m4a', '.json']);
 const withinRoot = path => path && path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
 
 export async function safeFile(root, file) {
@@ -64,7 +65,7 @@ function projectCatalog(manifest) {
     if (!LESSON_ID.test(key) || !lesson || typeof lesson !== 'object') continue;
     const reading = assetId(manifest, lesson.reading?.assetId, ['.pdf']);
     const guide = assetId(manifest, lesson.guide?.assetId, ['.pdf']);
-    const audio = assetId(manifest, lesson.listening?.audioId, ['.mp3']);
+    const audio = assetId(manifest, lesson.listening?.audioId, ['.mp3', '.m4a']);
     const result = {};
     if (reading) {
       const pages = Array.isArray(lesson.reading.pages) ? lesson.reading.pages.flatMap(page => {

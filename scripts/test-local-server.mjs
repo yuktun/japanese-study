@@ -64,6 +64,7 @@ test('local preview serves only its public files and registered private media', 
     writeFile(join(root, '.git', 'config'), 'not public'),
     writeFile(join(privateFiles, 'fixture-original.pdf'), pdf),
     writeFile(join(privateFiles, 'fixture-audio.mp3'), audio),
+    writeFile(join(privateFiles, 'fixture-aac.m4a'), audio),
     writeFile(join(privateFiles, 'fixture-page.png'), Buffer.from([137, 80, 78, 71])),
     writeFile(join(privateFiles, 'fixture-reader.json'), '{}'),
     writeFile(join(privateFiles, 'fixture-study.json'), '{"version":1}'),
@@ -79,6 +80,7 @@ test('local preview serves only its public files and registered private media', 
     assets: {
       'fixture-pdf': { file: 'files/fixture-original.pdf' },
       'fixture-audio': { file: 'files/fixture-audio.mp3' },
+      'fixture-aac': { file: 'files/fixture-aac.m4a' },
       'page-one': { file: 'files/fixture-page.png' },
       'reader-one': { file: 'files/fixture-reader.json' },
       'study-one': { file: 'files/fixture-study.json' },
@@ -113,6 +115,7 @@ test('local preview serves only its public files and registered private media', 
         listening: { audioId: 'fixture-audio', file: 'files/fixture-audio.mp3' },
         guide: { assetId: 'fixture-pdf', sourcePath: privateRoot }
       },
+      'y4-intermediate-1-l05': { listening: { audioId: 'fixture-aac', file: 'files/fixture-aac.m4a' } },
       [invalidLessonKey]: { reading: { assetId: '../files/fixture-original.pdf' } }
     }
   }));
@@ -203,6 +206,7 @@ test('local preview serves only its public files and registered private media', 
     assert.equal(lesson.reading.review, 'verified');
     assert.equal(lesson.reading.evidence, 'Synthetic evidence.');
     assert.equal(lesson.listening.audioId, 'fixture-audio');
+    assert.equal(catalog.lessons['y4-intermediate-1-l05'].listening.audioId, 'fixture-aac');
     assert.equal(lesson.guide.assetId, 'fixture-pdf');
     assert.deepEqual(lesson.reading.pages, [{
       page: 2,
@@ -224,10 +228,11 @@ test('local preview serves only its public files and registered private media', 
     assert.deepEqual(JSON.parse(study.body), { version: 1 });
   });
 
-  await t.test('serves PDF and MP3 bytes with single byte ranges', async () => {
+  await t.test('serves PDF, MP3 and M4A bytes with single byte ranges', async () => {
     for (const [id, bytes, mime] of [
       ['fixture-pdf', pdf, 'application/pdf'],
-      ['fixture-audio', audio, 'audio/mpeg']
+      ['fixture-audio', audio, 'audio/mpeg'],
+      ['fixture-aac', audio, 'audio/mp4']
     ]) {
       const path = `/__local/asset/${id}`;
       const full = await request(server, path);

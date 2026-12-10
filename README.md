@@ -24,8 +24,8 @@ On Windows, the server looks for the private source manifest under `%LOCALAPPDAT
 
 | Material | Current coverage in the local preview |
 | --- | --- |
-| Reading | All 62 original lesson PDFs are available. Year 1 初級 I 第 1 課「初めまして」(9 sentences) and Year 3 中級 I 第 1 課「畳」(13 sentences) have source-checked Japanese readers and zoomable scans. Both offer furigana shown, hidden, or revealed on tap and retain that preference across lessons. The other 60 PDFs are marked **未核對**. |
-| Listening | One full recording linked from the 「畳」 reading page is available as **未核對**. Sentence playback requires verified alignment with the source recording. The remaining 61 lessons are marked **未有資料** for listening. |
+| Reading | All 62 original lesson PDFs are available. The two Year 1 and 3 pilots and all eight Year 4 lessons have source-checked Japanese readers and zoomable scans. The Year 4 set contains nine reading pages with furigana. An article spanning two pages supports direct links to either page. The other 52 PDFs are marked **未核對**. |
+| Listening | The Year 3 pilot and all eight Year 4 lessons have original full-passage recordings, available in the Listening module and alongside the reading. Each has speed controls. They are marked **未核對** for sentence alignment. The remaining 53 lessons are marked **未有資料** for listening. |
 | Study guides | 50 private beginner study-guide PDFs are linked separately and marked **未核對**. |
 | Vocabulary and grammar | Existing school PDF data is available across all 62 lessons and marked **未核對** in the directory. |
 

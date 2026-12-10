@@ -287,6 +287,13 @@ body:has(.study-dialog[open]){overflow:hidden}
 .remedial-result p{line-height:2}
 .remedial-result a{display:inline-block}
 .course-view audio{max-width:100%;width:100%}
+.reading-narration{margin:12px 0;padding:10px 13px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft)}
+.reading-narration summary{cursor:pointer;font-weight:700}
+.reader-pages{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.reader-pages a{display:inline-flex;align-items:center;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);text-decoration:none}
+.reader-pages a[aria-current]{border-color:var(--purple-strong);background:var(--purple-soft);font-weight:700}
+.narration-rate{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;color:var(--ink);font-size:.9rem}
+.narration-rate select{min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
 
 .course-view h1,.course-view h2,.course-view h3{overflow-wrap:anywhere}
 html[data-theme="dark"] .status-verified{background:#163e32;color:#a1e7c8}
