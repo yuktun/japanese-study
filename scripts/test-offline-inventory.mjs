@@ -107,7 +107,7 @@ const legacyLessonAssets=manifest.lessons.flatMap(lesson=>['vocabulary','grammar
 assert.ok(legacyLessonAssets.length>0);
 assert.equal(new Set(legacyLessonAssets).size,legacyLessonAssets.length,'every manifest lesson resource is listed exactly once');
 const currentUrls=first.core.map(asset=>new URL(asset,scope).href);
-for(const asset of [...first.core,...legacyLessonAssets]){
+for(const asset of [...first.core,'./app.js','./styles.css',...legacyLessonAssets]){
   payloads.set(new URL(asset,scope).href,await readFile(resolve(root,asset==='./'?'index.html':asset)));
 }
 const payloadBytes=currentUrls.reduce((sum,url)=>sum+payloads.get(url).byteLength,0);
@@ -197,7 +197,7 @@ assert.equal((await next.status()).version,first.version,'a malformed bundle kee
 assert.ok(!(await caches.keys()).some(name=>name.includes(next.version)));
 payloads.set(bootUrl,validBundle);
 
-const appScript=`${scope}app.js`;
+const appScript=`${scope}assets/app.bundle.js`;
 const originalScript=payloads.get(appScript);
 payloads.set(appScript,Buffer.from('updated script'));
 assert.equal(await (await next.request(`${appScript}?release=new`)).text(),`online ${appScript}?release=new`,'runtime assets use the network first');
@@ -225,7 +225,7 @@ assert.equal(await (await otherCache.match(`${otherScope}data/manifest.json`)).t
 entries.clear();
 const legacyCacheName='jp-study-offline-2026-10-12-mobile-ux-1';
 const legacyCache=await caches.open(legacyCacheName);
-for(const url of [scope,`${scope}index.html`,appScript,`${scope}styles.css`,manifestUrl,...legacyLessonAssets.map(asset=>new URL(asset,scope).href)]){
+for(const url of [scope,`${scope}index.html`,`${scope}app.js`,`${scope}styles.css`,manifestUrl,...legacyLessonAssets.map(asset=>new URL(asset,scope).href)]){
   await legacyCache.put(url,new Response(payloads.get(url)));
 }
 await legacyCache.put(scope,new Response('legacy app shell'));
@@ -238,6 +238,8 @@ const migration=worker();
 await migration.dispatch('activate');
 assert.equal((await migration.status()).ready,true);
 assert.equal(await (await migration.request(`${scope}index.html`,{mode:'navigate'})).text(),'legacy app shell');
+assert.equal(await (await migration.request(`${scope}app.js?v=legacy`)).text(),payloads.get(`${scope}app.js`).toString());
+assert.equal(await (await migration.request(`${scope}styles.css?v=legacy`)).text(),payloads.get(`${scope}styles.css`).toString());
 await migration.send('REMOVE_OFFLINE');
 assert.equal(await legacyCache.match(scope),undefined);
 assert.equal(await (await legacyCache.match(otherLegacyUrl)).text(),'other scope legacy marker');

@@ -1,6 +1,6 @@
 /* Bump CACHE_VERSION and check ESTIMATED_BYTES when releasing app or lesson changes. */
-const CACHE_VERSION='2026-12-10-fast-study-1';
-const ESTIMATED_BYTES=3430000;
+const CACHE_VERSION='2026-12-10-fast-study-2';
+const ESTIMATED_BYTES=3360000;
 const LEGACY_CACHE_PREFIX='jp-study-offline-';
 const SCOPED_PACKAGE_PREFIX=`${LEGACY_CACHE_PREFIX}package-`;
 const PACKAGE_PREFIX=`${SCOPED_PACKAGE_PREFIX}${encodeURIComponent(self.registration.scope)}-`;
@@ -10,29 +10,10 @@ const PRIVATE_CACHE='jp-study-private-v1';
 const CORE_ASSETS=[
   './',
   './index.html',
-  './styles.css',
   './manifest.webmanifest',
   './assets/japanese-study-icon.png',
-  './app.js',
-  './src/flashcard-review.mjs',
-  './src/course-catalog.mjs',
-  './src/course-app.mjs',
-  './src/navigation-state.mjs',
-  './src/lesson-reader.mjs',
-  './src/lesson-reader.css',
-  './src/reading-practice.mjs',
-  './src/reading-practice.css',
-  './src/paragraph-audio.mjs',
-  './src/remedial.mjs',
-  './src/study-content.mjs',
-  './src/curriculum-order.mjs',
-  './src/pwa-client.mjs',
-  './src/japanese-speech.mjs',
-  './src/install-app.mjs',
-  './src/firebase-config.mjs',
-  './src/auth-service.mjs',
-  './src/progress-storage.mjs',
-  './src/progress-sync.mjs',
+  './assets/app.bundle.js',
+  './assets/app.bundle.css',
   './data/manifest.json',
   './data/course-boot.json',
   './data/course-map.json',
@@ -67,7 +48,7 @@ function appPage(url){
 }
 
 function packAsset(url){
-  return CORE_URL_SET.has(url)||PACK_DIRECTORIES.some(directory=>url.startsWith(directory));
+  return CORE_URL_SET.has(url)||LEGACY_REQUIRED_URLS.includes(url)||PACK_DIRECTORIES.some(directory=>url.startsWith(directory));
 }
 
 function legacyCache(name){

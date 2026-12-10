@@ -176,7 +176,15 @@ node scripts/build-course-boot.mjs
 node scripts/validate-data.mjs
 ```
 
-Before releasing app changes, update `CACHE_VERSION` in `sw.js` so the browser can offer the new offline package. Then run:
+After editing the app JavaScript or stylesheets, regenerate the browser bundles:
+
+```bash
+npm ci
+npm run build:web
+npm run check:web
+```
+
+Before releasing app changes, update the browser bundle versions in `index.html` and `CACHE_VERSION` in `sw.js` so the browser can offer the new offline package. Then run:
 
 ```bash
 node scripts/test-offline-inventory.mjs

@@ -173,17 +173,20 @@ try {
     await slowContext.close();
   }
   const startupData = new Set();
-  const recordStartupData = request => {
+  const startupCode = new Set();
+  const recordStartupRequests = request => {
     const { pathname } = new URL(request.url());
     if (pathname.startsWith('/data/')) startupData.add(pathname);
+    if (/\.(?:m?js|css)$/.test(pathname) && pathname !== '/sw.js') startupCode.add(pathname);
   };
-  page.on('request', recordStartupData);
+  page.on('request', recordStartupRequests);
   await page.goto(base);
   await waitForCount('.course-year-card', 4);
   await route('/lesson/y1-beginner-1-l01/reading');
   await page.locator('.lesson-reading-practice').waitFor();
   assert.deepEqual([...startupData], ['/data/course-boot.json'], 'the directory and first article share one public data file');
-  page.off('request', recordStartupData);
+  assert.deepEqual([...startupCode].sort(), ['/assets/app.bundle.css', '/assets/app.bundle.js'], 'the first article loads a single script and stylesheet');
+  page.off('request', recordStartupRequests);
   await page.evaluate(key => localStorage.removeItem(key), recentGuestKey);
   await route('/courses');
   await waitOfflineState('online');
