@@ -198,7 +198,7 @@ export function renderUnifiedReading(host, {
   const localAudioId = lesson.local?.listening?.audioId || null;
   const audioUrl = ttrwAudio?.url || (localAudioId ? assetUrl(localAudioId) : '');
   const audioLabel = ttrwAudio?.label
-    || (localAudioId ? '課本原聲 · 點擊段落或播放全文' : '日語語音朗讀 · 點擊段落或播放全文');
+    || (localAudioId ? '課本原聲 · 點擊段落或播放全文' : '');
   const hasRealAudio = Boolean(audioUrl);
 
   let showFurigana = true;
@@ -212,7 +212,6 @@ export function renderUnifiedReading(host, {
   let practiceController = null;
   let rendered = false;
   let audioRate = typeof getRate === 'function' ? getRate() : 1;
-  let ttsPlaying = false;
   const peekedBlocks = new Set();
 
   const pdfUrl = lesson.local?.reading?.assetId ? assetUrl(lesson.local.reading.assetId) : '';
@@ -312,16 +311,16 @@ export function renderUnifiedReading(host, {
     </aside>
   </div>
 
-  <div class="intermediate-audio-dock">
+  <div class="intermediate-audio-dock"${hasRealAudio ? '' : ' hidden'}>
     <div class="intermediate-player">
       ${hasRealAudio ? `<audio preload="metadata" src="${html(audioUrl)}" data-dock-audio></audio>` : ''}
     </div>
     <div class="audio-dock-bar" data-reader-only>
-      <button type="button" class="dock-play-btn" data-dock-play aria-label="播放或暫停課文朗讀">▶</button>
+      <button type="button" class="dock-play-btn" data-dock-play aria-label="播放或暫停課本原聲">▶</button>
       <div class="dock-center">
         <div class="dock-meta">
           <span class="dock-label" data-dock-label>${html(audioLabel)}</span>
-          <span class="dock-time" data-dock-time>${hasRealAudio ? '0:00 / 0:00' : '點擊朗讀'}</span>
+          <span class="dock-time" data-dock-time>0:00 / 0:00</span>
         </div>
         <div class="dock-track" data-dock-track role="slider" tabindex="0" aria-label="朗讀進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="dock-fill" data-dock-fill></div>
@@ -378,48 +377,6 @@ export function renderUnifiedReading(host, {
     if (delta) {
       try { localStorage.setItem(TEXT_SIZE_KEY, String(size)); } catch {}
     }
-  }
-
-  function stopTts() {
-    ttsPlaying = false;
-    try { window.speechSynthesis?.cancel(); } catch {}
-    if (!hasRealAudio) {
-      dockPlay.textContent = '▶';
-      dockTime.textContent = '點擊朗讀';
-      dockFill.style.width = '0%';
-    }
-    bodyEl.querySelectorAll('.paragraph-audio-button').forEach(btn => btn.setAttribute('aria-pressed', 'false'));
-  }
-
-  function speakParagraphs(startIndex = 0, singleOnly = false) {
-    if (!readingData?.paragraphs?.length || !('speechSynthesis' in window)) return;
-    stopTts();
-    const list = singleOnly
-      ? [readingData.paragraphs[startIndex]].filter(Boolean)
-      : readingData.paragraphs.slice(startIndex);
-    if (!list.length) return;
-    ttsPlaying = true;
-    dockPlay.textContent = '⏸';
-    let pos = 0;
-    const next = () => {
-      if (!ttsPlaying || pos >= list.length) {
-        stopTts();
-        return;
-      }
-      const p = list[pos];
-      dockTime.textContent = `第 ${p.index + 1} / ${readingData.paragraphs.length} 段`;
-      dockFill.style.width = `${((p.index + 1) / readingData.paragraphs.length) * 100}%`;
-      bodyEl.querySelectorAll('.paragraph-audio-button').forEach(btn => {
-        btn.setAttribute('aria-pressed', String(Number(btn.dataset.speakPara) === p.index));
-      });
-      const utter = new SpeechSynthesisUtterance(p.ja);
-      utter.lang = 'ja-JP';
-      utter.rate = audioRate;
-      utter.onend = () => { pos += 1; next(); };
-      utter.onerror = () => stopTts();
-      window.speechSynthesis.speak(utter);
-    };
-    next();
   }
 
   function ensurePracticeMounted() {
@@ -494,7 +451,7 @@ export function renderUnifiedReading(host, {
           <span class="reader-block-badge">${html(badge)}${p.speaker ? ` · ${html(p.speaker)}` : ''}</span>
           <div class="reader-block-actions">
             ${p.zh ? `<button type="button" class="paragraph-peek-button" data-peek-block="${html(p.id)}" aria-pressed="${showZh}" aria-label="顯示或隱藏第 ${p.index + 1} 段繁中翻譯">譯</button>` : ''}
-            <button type="button" class="paragraph-audio-button" data-speak-para="${p.index}" aria-pressed="false" aria-label="播放第 ${p.index + 1} 段">▶ 朗讀</button>
+            ${hasRealAudio && Number.isFinite(p.start) ? `<button type="button" class="paragraph-audio-button" data-speak-para="${p.index}" aria-pressed="false" aria-label="播放第 ${p.index + 1} 段">▶ 朗讀</button>` : ''}
           </div>
         </div>
         <p>${renderTokens(p.tokens, p.ja, showFurigana)}</p>
@@ -614,13 +571,11 @@ export function renderUnifiedReading(host, {
         if (Number.isFinite(para.start)) dockAudio.currentTime = para.start;
         dockAudio.playbackRate = audioRate;
         void dockAudio.play().catch(() => {});
-      } else {
-        speakParagraphs(idx, true);
       }
     }
   });
 
-  // Audio Dock
+  // Audio Dock (authentic ttrw.jp / local recording only — no TTS)
   if (hasRealAudio && dockAudio) {
     dockAudio.playbackRate = audioRate;
     listen(dockPlay, 'click', () => {
@@ -667,11 +622,6 @@ export function renderUnifiedReading(host, {
         dockAudio.src = assetUrl(localAudioId);
         dockLabel.textContent = '本機離線原聲';
       }
-    });
-  } else {
-    listen(dockPlay, 'click', () => {
-      if (ttsPlaying) stopTts();
-      else speakParagraphs(0, false);
     });
   }
 
@@ -754,7 +704,6 @@ export function renderUnifiedReading(host, {
     focusTarget: titleEl,
     dispose() {
       lifecycle.abort();
-      stopTts();
       practiceController?.stop?.();
       if (dockAudio) {
         dockAudio.pause();
