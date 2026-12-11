@@ -6,12 +6,16 @@ import {runInNewContext} from 'node:vm';
 
 const root=resolve(import.meta.dirname,'..');
 const workerSource=await readFile(resolve(root,'sw.js'),'utf8');
+const readerManifestPath='./assets/reader-manifest.js';
+const readerManifestSource=await readFile(resolve(root,readerManifestPath),'utf8');
 const scope='https://example.test/study/';
 const manifestUrl=`${scope}data/manifest.json`;
 const bootUrl=`${scope}data/course-boot.json`;
 const markerUrl=`${scope}__jp_study_offline_ready__`;
 const privateUrl='https://example.test/__local/asset/private-pdf';
 const readerUrl='https://japanese-study-sync-readers.web.app/lesson-05.json';
+const nonPublicReaderUrl='https://japanese-study-sync-readers.web.app/lesson-06.json';
+const readerStartAssets=['./assets/reader-start.js','./assets/reader-start.css'];
 const otherScope='https://example.test/other/';
 const otherCacheName=`jp-study-offline-package-${encodeURIComponent(otherScope)}-1`;
 const messages=[];
@@ -76,7 +80,11 @@ function worker(source=workerSource){
     async skipWaiting(){}
   };
   const workerInfo=runInNewContext(`${source}\n;({version:CACHE_VERSION,core:CORE_ASSETS,estimate:ESTIMATED_BYTES})`,{
-    self,caches,URL,Request,Response,fetch,AbortController,crypto:{randomUUID},setTimeout,clearTimeout
+    self,caches,URL,Request,Response,fetch,AbortController,crypto:{randomUUID},setTimeout,clearTimeout,
+    importScripts(path){
+      assert.equal(path,readerManifestPath);
+      runInNewContext(readerManifestSource,{self});
+    }
   });
   async function dispatch(type,event={}){
     const tasks=[];
@@ -104,6 +112,7 @@ function worker(source=workerSource){
 }
 
 const first=worker();
+for(const asset of [...readerStartAssets,readerManifestPath])assert.ok(first.core.includes(asset),`${asset} is in the offline inventory`);
 const manifest=JSON.parse(await readFile(resolve(root,'data/manifest.json'),'utf8'));
 const legacyLessonAssets=manifest.lessons.flatMap(lesson=>['vocabulary','grammar','reference','reading'].map(key=>lesson[key]).filter(Boolean));
 assert.ok(legacyLessonAssets.length>0);
@@ -158,6 +167,8 @@ assert.deepEqual(otherMessages,[],'other scopes do not receive progress or activ
 
 const originalCacheName=(await caches.keys()).find(name=>name.includes(first.version));
 const originalCache=await caches.open(originalCacheName);
+assert.ok(!(await originalCache.keys()).some(request=>request.url.includes('/__local/')||request.url===nonPublicReaderUrl),
+  'the basic package contains no private or account-gated reader assets');
 const readerResponse=await originalCache.match(readerUrl);
 assert.equal(await readerResponse.clone().text(),readerFixture.toString());
 await originalCache.delete(readerUrl);
@@ -222,6 +233,11 @@ assert.equal(await (await next.request(`${appScript}?release=old`)).text(),origi
 assert.equal(await (await next.request(`${scope}index.html#/review`,{mode:'navigate'})).text(),payloads.get(scope).toString(),'offline navigation with a hash reads the original app shell');
 assert.equal(await (await next.request(readerUrl,{mode:'cors'})).text(),readerFixture.toString(),'the opted-in public reader opens offline');
 assert.equal(await next.request(`${readerUrl}?other=1`,{mode:'cors'}),undefined,'the worker only handles the exact reader URL');
+assert.equal(await next.request(nonPublicReaderUrl,{mode:'cors'}),undefined,'the worker leaves gated readers outside the public cache');
+for(const asset of readerStartAssets){
+  const url=new URL(asset,scope).href;
+  assert.equal(await (await next.request(`${url}?v=reader`)).text(),payloads.get(url).toString());
+}
 offline=false;
 
 unavailableUrl=readerUrl;
@@ -242,6 +258,27 @@ const privateResponse=await next.request(privateUrl,{headers:{Range:'bytes=0-6'}
 assert.equal(privateResponse.status,206);
 assert.equal(await privateResponse.text(),'private');
 assert.equal(await (await otherCache.match(`${otherScope}data/manifest.json`)).text(),'other app');
+
+// A complete bundled package from before the reader split still serves its matching application shell.
+entries.clear();
+const older=worker(workerSource
+  .replace(`CACHE_VERSION='${first.version}'`,`CACHE_VERSION='before-shared-reader'`)
+  .replace(/^[ \t]*['"]\.\/assets\/reader-(?:start\.(?:js|css)|manifest\.js)['"],?\r?\n/gm,''));
+{
+  offline=false;
+  unavailableUrl=undefined;
+  const currentShell=payloads.get(scope);
+  payloads.set(scope,Buffer.from('previous application shell'));
+  await older.dispatch('activate');
+  await older.send('DOWNLOAD_OFFLINE');
+  payloads.set(scope,currentShell);
+  offline=true;
+  const upgraded=worker();
+  await upgraded.dispatch('activate');
+  assert.equal((await upgraded.status()).version,older.version);
+  assert.equal((await upgraded.status()).updateAvailable,true);
+  assert.equal(await (await upgraded.request(`${scope}index.html`,{mode:'navigate'})).text(),'previous application shell');
+}
 
 // Smoke-test migration from the automatic packages created by deployed workers.
 entries.clear();

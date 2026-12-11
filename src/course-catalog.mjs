@@ -1,36 +1,10 @@
 import { orderCurriculumLessons } from './curriculum-order.mjs';
+import { getIntermediateReadingLesson, intermediateReadingLessons } from './intermediate-reading-lessons.mjs';
 
 export const MODULES = {
   vocabulary: '生字', grammar: '文法', reading: '閱讀', listening: '聽力', exercises: '練習'
 };
 const BOOK_KEYS = { '初級 I': 'beginner-1', '初級 II': 'beginner-2', '中級 I': 'intermediate-1' };
-const YEAR4_PUBLIC_SOURCE = 'https://ttrw.jp';
-export const LESSON5_KEY = 'y4-intermediate-1-l05';
-const YEAR4_ONLINE = new Map([
-  [5, {
-    printedPage: 68, track: '202406121718176293',
-    paragraphAudio: {
-      // Fingerprint of the checked paragraph text, including its paragraph breaks.
-      textHash: '5538705db85b86b67202a3547ec404dbef87413c6e7dc52c324afe6842e41aff',
-      ranges: [[6.46, 50.98], [52.8, 69.22], [70.2, 99.46]],
-      sentenceHash: '0dfac4ae6f54075f727f4e7883867c66d8839a969c5801d9a5ef9c8d5b40de94',
-      sentences: [
-        [6.46, 15.74], [17, 22.62], [23.8, 27.02], [28.26, 34.52], [35.46, 39.14],
-        [40.02, 45.88], [46.6, 50.98], [52.8, 55.78], [56.76, 59.92], [61.18, 69.22],
-        [70.2, 77.86], [79.32, 84.66], [86.04, 91.66], [92.96, 96.54], [97.5, 99.46]
-      ]
-    }
-  }],
-  [6, { printedPage: 82, track: '202406121718176737' }],
-  [7, { printedPage: 96, track: '202406121718177082' }],
-  [8, { printedPage: 110, track: '202406121718177430' }],
-  [9, { printedPage: 124, track: '202406121718177750' }],
-  [10, { printedPage: 138, track: '202406121718178242' }],
-  [11, { printedPage: 152, track: '202406121718178584' }],
-  [12, { printedPage: 166, track: '202406121718178942' }]
-]);
-
-export const lesson5Recording = YEAR4_ONLINE.get(5);
 
 export function lessonKey(lesson) {
   return `y${lesson.schoolYear}-${BOOK_KEYS[lesson.book]}-l${String(lesson.lesson).padStart(2, '0')}`;
@@ -67,14 +41,12 @@ export function parseCourseRoute(hash) {
   return { view: 'lesson', key: match[1], module: match[2], itemId: parameters.get('item'), ...(mode ? { mode } : {}) };
 }
 
-function onlineMaterials(lesson) {
-  const source = lesson.schoolYear === 4 && lesson.book === '中級 I' && YEAR4_ONLINE.get(lesson.lesson);
+function onlineMaterials(key) {
+  const source = getIntermediateReadingLesson(key);
   if (!source) return {};
-  const pages = [{ page: 11, printedPage: source.printedPage }];
-  if (lesson.lesson === 12) pages.push({ page: 12, printedPage: source.printedPage + 1 });
   return {
-    reading: { pages, requiresAccount: lesson.lesson !== 5 },
-    listening: { url: `${YEAR4_PUBLIC_SOURCE}/static/sound/sound${source.track}.mp3`, paragraphAudio: source.paragraphAudio }
+    reading: { pages: source.pages, requiresAccount: !source.publicReader },
+    listening: { url: source.recording.url, shared: source.sharedListening }
   };
 }
 
@@ -91,7 +63,7 @@ export function buildCatalog(manifest, items, privateLessons = {}) {
   return lessons.map(lesson => {
     const key = lessonKey(lesson);
     const local = privateLessons?.[key] || {};
-    const online = onlineMaterials(lesson);
+    const online = onlineMaterials(key);
     const modules = Object.fromEntries(Object.keys(MODULES).map(type => {
       const source = ['reading', 'listening'].includes(type) ? local[type] : null;
       const isSchoolData = type === 'vocabulary' || type === 'grammar';
@@ -100,7 +72,7 @@ export function buildCatalog(manifest, items, privateLessons = {}) {
       const review = available && source?.review === 'verified' ? 'verified' : available ? 'unverified' : 'missing';
       const evidence = source?.evidence || (isSchoolData && available ? '沿用學校 PDF 的遷移資料。' : '');
       const practice = Boolean(lesson.reading && (type === 'reading'
-        || (type === 'listening' && !online.listening?.paragraphAudio)));
+        || (type === 'listening' && !online.listening?.shared)));
       return [type, { ...source, count, available: available || Boolean(online[type]) || practice,
         review, evidence, online: online[type], practice }];
     }));
@@ -116,7 +88,7 @@ export const statusLabel = module => ({
 }[moduleStatus(module)]);
 
 export function isOnlineReaderPage(id) {
-  return typeof id === 'string' && /^y4-intermediate-1-(?:l(?:0[5-9]|1[0-2])-p-11|l12-p-12)$/.test(id);
+  return intermediateReadingLessons.some(lesson => lesson.pages.some(page => page.assetId === id));
 }
 
 export function readerBlocks(reader, page) {

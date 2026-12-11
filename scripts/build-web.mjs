@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { build, transform } from 'esbuild';
+import { publicIntermediateReaders } from '../src/intermediate-reading-lessons.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const target = ['es2020', 'safari16.4'];
@@ -26,10 +27,25 @@ const bundleScript = build({
 });
 const bundleStyles = Promise.all(stylesheets.map(readSource))
   .then(contents => transform(contents.join('\n'), { ...options, loader: 'css' }));
-const [script, styles] = await Promise.all([bundleScript, bundleStyles]);
+const bundleReaderStart = build({
+  ...options,
+  absWorkingDir: root,
+  entryPoints: { 'reader-start': 'src/reader-start.mjs' },
+  outdir: 'assets',
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  write: false
+});
+const bundleReaderManifest = transform(`self.intermediatePublicReaders = ${JSON.stringify(publicIntermediateReaders)};`, options);
+const [script, styles, readerStart, readerManifest] = await Promise.all([
+  bundleScript, bundleStyles, bundleReaderStart, bundleReaderManifest
+]);
 const outputs = [
   ['assets/app.bundle.js', script.outputFiles[0].text],
-  ['assets/app.bundle.css', styles.code]
+  ['assets/app.bundle.css', styles.code],
+  ...readerStart.outputFiles.map(file => [relative(root, file.path), file.text]),
+  ['assets/reader-manifest.js', readerManifest.code]
 ];
 
 for (const [path, source] of outputs) {

@@ -4,7 +4,8 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createLocalServer } from './serve-local.mjs';
-import { buildCatalog, LESSON5_KEY, lesson5Recording } from '../src/course-catalog.mjs';
+import { buildCatalog } from '../src/course-catalog.mjs';
+import { getIntermediateReadingLesson, publicIntermediateReaders } from '../src/intermediate-reading-lessons.mjs';
 import { buildQuestionBank } from '../src/remedial.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -71,9 +72,10 @@ const closeTools = async () => {
 const waitOfflineState = state => page.waitForFunction(state => navigator.serviceWorker.controller
   && document.querySelector('#offline-status').dataset.state === state, state);
 const lessonPath = './data/course-boot.json';
-const publicLesson5Url = 'https://japanese-study-sync-readers.web.app/lesson-05.json';
+const year4ReaderKeys = Array.from({ length: 8 }, (_, index) => `y4-intermediate-1-l${String(index + 5).padStart(2, '0')}`);
+const publicLesson5Url = publicIntermediateReaders[0].url;
 const lesson5Fixture = (() => {
-  const sourcePageId = `${LESSON5_KEY}-p-11`;
+  const sourcePageId = `${year4ReaderKeys[0]}-p-11`;
   const textOf = tokens => tokens.map(token => typeof token === 'string' ? token : token.text).join('');
   const studyBlocks = [7, 3, 5].map((count, index) => ({
     blockId: `sample-p${index + 1}`,
@@ -83,7 +85,7 @@ const lesson5Fixture = (() => {
   }));
   const blocks = studyBlocks.map(block => ({ id: block.blockId, text: block.sentences.map(sentence => textOf(sentence.tokens)).join('') }));
   const hash = values => createHash('sha256').update(JSON.stringify(values)).digest('hex');
-  const recordings = lesson5Recording.paragraphAudio;
+  const recordings = getIntermediateReadingLesson(year4ReaderKeys[0]).recording.paragraphAudio;
   return {
     payload: {
       version: 1, title: '試験用の記事', titleTokens: [{ text: '試験用', reading: 'しけんよう' }, 'の', { text: '記事', reading: 'きじ' }],
@@ -145,21 +147,21 @@ const filename = async (name, target = page) => {
 };
 
 const verifyLesson5Reader = async target => {
-  const entry = target.locator('#lesson5-reader-entry');
-  const toolbar = entry.locator('[data-lesson5-controls]');
+  const entry = target.locator('#intermediate-reader-entry');
+  const toolbar = entry.locator('[data-intermediate-controls]');
   const body = entry.locator('.reader-body');
   const blocks = body.locator('.reader-block');
   const translations = body.locator('.reader-translation:visible');
   const sentences = body.locator('.reader-sentence[role="button"]');
   const paragraphAudio = body.locator('.paragraph-audio-button');
-  const audio = toolbar.locator('#lesson5-audio-entry audio');
+  const audio = toolbar.locator('#intermediate-audio-entry audio');
   const display = toolbar.locator('button[data-reader-display]');
   const original = toolbar.locator('[data-reader-mode="original"]');
   const exercise = toolbar.locator('[data-reader-mode="practice"]');
   const translation = toolbar.locator('[data-reader-translation]');
   const shadowing = toolbar.locator('[data-reader-sentences]');
   const furigana = toolbar.locator('[data-reader-furigana]');
-  const practice = entry.locator('[data-lesson5-practice] [data-practice-embedded]');
+  const practice = entry.locator('[data-intermediate-practice] [data-practice-embedded]');
   const pills = practice.locator('button[data-practice-mode]');
   await paragraphAudio.first().waitFor();
   assert.equal(await blocks.count(), 3);
@@ -188,10 +190,14 @@ const verifyLesson5Reader = async target => {
         .map(control => control.boundingBox()));
     const middle = rect => rect.y + rect.height / 2;
     const audioMessageHeight = statusBox ? statusBox.height + 8 : 0;
-    assert.ok(barBox.height - audioMessageHeight <= 110, `collapsed controls stay compact at ${width}px (${barBox.height}px)`);
+    assert.ok(Math.abs(barBox.height - audioMessageHeight - 96) <= 1, `collapsed controls stay 96px high at ${width}px`);
     assert.ok(audioBox.y + audioBox.height <= originalBox.y + 1, `action buttons sit below the audio at ${width}px`);
     assert.ok([exerciseBox, displayBox].every(box => Math.abs(middle(originalBox) - middle(box)) <= 1),
       `reading, practice, and settings share one row at ${width}px`);
+    assert.ok(originalBox.x < exerciseBox.x && exerciseBox.x < displayBox.x, `control order is preserved at ${width}px`);
+    const paragraphBox = await blocks.first().boundingBox();
+    assert.ok(paragraphBox.y >= barBox.y + barBox.height - 1 && paragraphBox.y < 844,
+      `the first paragraph starts below the toolbar within the viewport at ${width}px`);
     if (width === 320) {
       await display.click();
       const settings = await toolbar.locator('[data-reader-display-settings]').boundingBox();
@@ -283,9 +289,22 @@ const verifyLesson5Reader = async target => {
   assert.equal(await translations.count(), 0);
   assert.equal(await sentences.count(), 15, 'hiding translation preserves sentence audio');
   await display.click();
-  assert.equal(await entry.locator('.lesson5-extra-practice').getAttribute('open'), null);
+  assert.equal(await entry.locator('.intermediate-extra-practice').getAttribute('open'), null);
   assert.equal(await entry.locator('a[href*="drive.google.com"], a[href*="docs.google.com"], a[href$=".pdf"]').count(), 0);
   await target.setViewportSize({ width: 393, height: 844 });
+};
+
+const sharedReader = (target, key) => target.locator(`#intermediate-reader-entry[data-lesson-key="${key}"][data-view="reading"]`);
+const sharedRoute = key => `#/lesson/${key}/reading`;
+const verifyReaderNavigation = async (entry, index) => {
+  const key = year4ReaderKeys[index];
+  const tabs = entry.locator('[data-intermediate-tabs] a');
+  assert.deepEqual(await tabs.evaluateAll(links => links.map(link => link.getAttribute('href'))),
+    ['vocabulary', 'grammar', 'reading', 'listening', 'exercises'].map(module => `#/lesson/${key}/${module}`));
+  assert.equal(await entry.locator('[data-intermediate-tabs] [aria-current="page"]').getAttribute('href'), sharedRoute(key));
+  for (const neighbour of [year4ReaderKeys[index - 1], year4ReaderKeys[index + 1]].filter(Boolean)) {
+    assert.equal(await entry.locator(`a[href="${sharedRoute(neighbour)}"]`).count(), 1);
+  }
 };
 const verifyCoreLifecycle = async () => {
   await waitOfflineState('online');
@@ -360,7 +379,9 @@ try {
   await route('/lesson/y1-beginner-1-l01/reading');
   await page.locator('.lesson-reading-practice').waitFor();
   assert.deepEqual([...startupData], ['/data/course-boot.json'], 'the directory and first article share one public data file');
-  assert.deepEqual([...startupCode].sort(), ['/assets/app.bundle.css', '/assets/app.bundle.js'], 'the first article loads a single script and stylesheet');
+  assert.deepEqual([...startupCode].sort(), [
+    '/assets/app.bundle.css', '/assets/app.bundle.js', '/assets/reader-start.css', '/assets/reader-start.js'
+  ], 'initial navigation uses the application and reader startup bundles');
   page.off('request', recordStartupRequests);
   await page.evaluate(key => localStorage.removeItem(key), recentGuestKey);
   await route('/courses');
@@ -379,7 +400,7 @@ try {
   const year3LastBeginner = 'y3-beginner-2-l50';
   const year3FirstIntermediate = 'y3-intermediate-1-l01';
   const year3LastIntermediate = 'y3-intermediate-1-l04';
-  const year4FirstIntermediate = LESSON5_KEY;
+  const year4FirstIntermediate = year4ReaderKeys[0];
 
   assert.equal(await directory.locator('.lesson-tile').count(), 0, 'only the four years are shown on entry');
   assert.match(await directory.locator('.course-summary').innerText(), /62\s*課堂/);
@@ -623,39 +644,90 @@ try {
     const initial = await publicContext.newPage();
     const deepLink = `${publicOrigin}/#/lesson/${year4FirstIntermediate}/reading`;
     await initial.goto(deepLink, { waitUntil: 'commit' });
-    const earlyAudio = initial.locator('#lesson5-audio-entry audio');
+    const earlyAudio = initial.locator('#intermediate-audio-entry audio');
     await earlyAudio.waitFor({ timeout: 8000 });
-    assert.equal(await initial.locator('html').getAttribute('data-lesson5-first-paint'), 'true');
+    assert.equal(await initial.locator('html').getAttribute('data-intermediate-first-paint'), 'true');
     assert.match(await earlyAudio.getAttribute('src'), /sound202406121718176293\.mp3$/);
     assert.equal(await initial.locator('.reading-practice:visible').count(), 0);
     const firstPlayer = await earlyAudio.elementHandle();
     bundleGate.resolve();
     await verifyLesson5Reader(initial);
     assert.equal(publicReaderRequests, 1, 'the early fetch is reused when the full reader starts');
-    assert.equal(await initial.locator('html').getAttribute('data-lesson5-first-paint'), null);
-    assert.equal(await firstPlayer.evaluate(audio => audio === document.querySelector('#lesson5-audio-entry audio')), true);
+    assert.equal(await initial.locator('html').getAttribute('data-intermediate-first-paint'), null);
+    assert.equal(await firstPlayer.evaluate(audio => audio === document.querySelector('#intermediate-audio-entry audio')), true);
     assert.equal(await initial.locator('#lesson-view audio[controls]:visible').count(), 1);
-    assert.equal(await initial.locator('#lesson5-reader-entry [data-practice-action="play"]').count(), 0);
+    assert.equal(await initial.locator('#intermediate-reader-entry [data-practice-action="play"]').count(), 0);
     await initial.goto(`${deepLink}?mode=evidence`);
-    await initial.locator('[data-lesson5-practice] [data-practice-mode="evidence"][aria-pressed="true"]').waitFor();
+    await initial.locator('[data-intermediate-practice] [data-practice-mode="evidence"][aria-pressed="true"]').waitFor();
     await initial.goto(`${deepLink}?mode=translation`);
-    await initial.locator('#lesson5-reader-entry .reader-translation:visible').first().waitFor();
-    assert.equal(await initial.locator('#lesson5-reader-entry [data-reader-mode="original"]').getAttribute('aria-pressed'), 'true');
+    await initial.locator('#intermediate-reader-entry .reader-translation:visible').first().waitFor();
+    assert.equal(await initial.locator('#intermediate-reader-entry [data-reader-mode="original"]').getAttribute('aria-pressed'), 'true');
     await initial.goBack();
-    await initial.locator('[data-lesson5-practice] [data-practice-mode="evidence"][aria-pressed="true"]').waitFor();
+    await initial.locator('[data-intermediate-practice] [data-practice-mode="evidence"][aria-pressed="true"]').waitFor();
     await initial.goto(deepLink);
-    await initial.locator('#lesson5-reader-entry .reader-body:visible').waitFor();
-    assert.equal(await initial.locator('#lesson5-reader-entry .reader-translation:visible').count(), 0);
-    await initial.locator('#lesson5-reader-entry .lesson5-extra-practice summary').click();
-    const extra = initial.locator('#lesson5-reader-entry [data-lesson5-extension] .reading-practice');
+    await initial.locator('#intermediate-reader-entry .reader-body:visible').waitFor();
+    assert.equal(await initial.locator('#intermediate-reader-entry .reader-translation:visible').count(), 0);
+    await initial.locator('#intermediate-reader-entry .intermediate-extra-practice summary').click();
+    const extra = initial.locator('#intermediate-reader-entry [data-intermediate-extension] .reading-practice');
     await extra.waitFor();
     await extra.locator('[data-practice-mode="translation"]').click();
     assert.equal(await extra.locator('.rp-paragraphs p[lang="ja"]').count(), 3);
     assert.equal(await extra.locator('.rp-paragraphs p[lang="zh-Hant"]').count(), 3);
     assert.equal(await extra.locator('[data-practice-action="play"]').count(), 0);
-    await initial.locator('#lesson5-reader-entry a[href="#/lesson/y4-intermediate-1-l06/reading"]').click();
-    await initial.locator('.reading-practice:visible [data-practice-action="play"]').waitFor({ timeout: 12000 });
-    assert.equal(await earlyAudio.isVisible(), false);
+    const original = sharedReader(initial, year4FirstIntermediate);
+    const text = original.locator('.reader-body');
+    await original.locator('[data-reader-display]').click();
+    await original.locator('[data-reader-larger]').click();
+    await original.locator('[data-reader-sentences]').click();
+    const largeSize = await text.evaluate(node => getComputedStyle(node).fontSize);
+    await initial.reload();
+    await text.waitFor();
+    assert.equal(await text.evaluate(node => getComputedStyle(node).fontSize), largeSize);
+    assert.equal(await text.locator('.reader-sentence[role="button"]').count(), 0, 'sentence preference survives reload');
+    const answerHistory = await initial.evaluate(key => Object.keys(localStorage).some(name =>
+      name.startsWith(`jp-study-reading-practice-v1:guest:${key}:reading:official:`)), year4FirstIntermediate);
+    assert.equal(answerHistory, true, 'official exercise progress survives reload on its existing storage keys');
+
+    const lesson5Player = await original.locator('audio').elementHandle();
+    let previousEntry = original;
+    for (const [index, key] of year4ReaderKeys.entries()) {
+      const entry = sharedReader(initial, key);
+      if (index) {
+        await previousEntry.locator(`a[href="${sharedRoute(key)}"]`).click();
+        await entry.locator('[data-reader-sign-in]').waitFor();
+        assert.equal(await entry.locator('.reader-body').isVisible(), false, 'account-gated text is invisible to guests');
+        assert.equal(await entry.locator('[data-intermediate-practice] [data-practice-embedded]').count(), 0);
+        assert.equal(await entry.locator('#intermediate-audio-entry audio').getAttribute('src'),
+          getIntermediateReadingLesson(key).recording.url);
+        const extension = entry.locator('.intermediate-extra-practice');
+        if (await extension.getAttribute('open') === null) await extension.locator('summary').click();
+        const originalPractice = extension.locator('.reading-practice');
+        await originalPractice.locator('[data-practice-mode="original"]').waitFor();
+        if (index === 1) {
+          assert.equal(await extension.locator('summary').innerText(), '原創延伸閱讀');
+          assert.equal(await originalPractice.locator('.rp-paragraphs p[lang="ja"]').count(), 3);
+          await originalPractice.locator('[data-practice-mode="translation"]').click();
+          assert.equal(await originalPractice.locator('.rp-paragraphs p[lang="zh-Hant"]').count(), 3);
+          await originalPractice.locator('[data-practice-mode="questions"]').click();
+          await originalPractice.locator('.rp-question').waitFor();
+          assert.equal(await originalPractice.locator('[data-practice-action="play"]').count(), 0);
+        }
+        assert.equal(await entry.locator('a[href$=".pdf"], a[href*="/static/textbook/"], .reader-scan').count(), 0);
+      }
+      await verifyReaderNavigation(entry, index);
+      previousEntry = entry;
+    }
+    await previousEntry.locator(`a[href="${sharedRoute(year4ReaderKeys.at(-2))}"]`).click();
+    await sharedReader(initial, year4ReaderKeys.at(-2)).locator('[data-reader-sign-in]').waitFor();
+    assert.equal(await lesson5Player.evaluate(audio => audio.isConnected), false);
+    for (const key of year4ReaderKeys.slice(1)) {
+      await initial.goto(`${publicOrigin}/#/lesson/${key}/listening`);
+      const player = initial.locator('#lesson-route-content .online-material audio');
+      await player.waitFor();
+      assert.equal(await player.getAttribute('src'), getIntermediateReadingLesson(key).recording.url);
+      assert.equal(await player.getAttribute('preload'), 'none');
+      assert.equal(await initial.locator('#lesson-route-content [data-practice-mode="original"]').innerText(), '分段聆聽');
+    }
   } finally {
     bundleGate.resolve();
     await publicContext.close();
@@ -747,8 +819,8 @@ try {
     if (privateLessons[year4FirstIntermediate]?.reading?.pages[0].readerId) {
       await route(`/lesson/${year4FirstIntermediate}/reading`);
       await verifyLesson5Reader(page);
-      const entry = lesson.locator('#lesson5-reader-entry');
-      const audio = entry.locator('#lesson5-audio-entry audio');
+      const entry = lesson.locator('#intermediate-reader-entry');
+      const audio = entry.locator('#intermediate-audio-entry audio');
       const display = entry.locator('[data-reader-display]');
       const translation = entry.locator('[data-reader-translation]');
       const secondParagraph = entry.locator('.reader-block > p:first-child').nth(1);
@@ -767,7 +839,7 @@ try {
       const resting = await background();
       await sentence.press('Enter');
       await page.waitForFunction(() => {
-        const player = document.querySelector('#lesson5-audio-entry audio');
+        const player = document.querySelector('#intermediate-audio-entry audio');
         return player && !player.paused && !player.muted && player.currentTime > 6.5 && player.currentTime < 15.74;
       });
       assert.equal(await sentence.getAttribute('aria-pressed'), 'true');
@@ -776,12 +848,12 @@ try {
       await sentence.hover();
       assert.equal(await background(), playing, 'hover retains the playback accent');
       await audio.evaluate(player => player.pause());
-      await page.waitForFunction(() => document.querySelector('#lesson5-reader-entry .reader-sentence')?.getAttribute('aria-pressed') === 'false');
+      await page.waitForFunction(() => document.querySelector('#intermediate-reader-entry .reader-sentence')?.getAttribute('aria-pressed') === 'false');
       await page.mouse.move(0, 0);
       assert.equal(await background(), resting, 'stopping playback restores the resting background');
 
       await sentence.press('Enter');
-      await page.waitForFunction(() => !document.querySelector('#lesson5-audio-entry audio').paused);
+      await page.waitForFunction(() => !document.querySelector('#intermediate-audio-entry audio').paused);
       await display.click();
       await entry.locator('[data-reader-sentences]').click();
       assert.equal(await audio.evaluate(player => player.paused), true);
@@ -791,58 +863,118 @@ try {
       await page.setViewportSize({ width: 390, height: 844 });
     }
     let continuedReading;
-    for (const [key, entry] of year4Readers) {
+    for (const [key, source] of year4Readers) {
+      if (!source.reading.pages.every(entry => entry.readerId)) continue;
       const routePath = `/lesson/${key}/reading`;
       await route(routePath);
-      if (entry.reading.pages[0].readerId) {
-        await reader.locator('.reader-block').first().waitFor();
-        if (entry.reading.pages[0].studyId) {
-          assert.ok(await reader.locator('[data-sentence-id]').count());
-          const annotations = reader.locator('rt');
-          assert.ok(await annotations.count());
-          assert.doesNotMatch((await annotations.allTextContents()).join(''), /[ァ-ヺ]/u);
-          if (key === year4Readers[0][0]) {
-            const sentenceIds = await reader.locator('[data-sentence-id]').evaluateAll(nodes => nodes.map(node => node.dataset.sentenceId));
-            await modeButton('隱藏平假名').press('Enter');
-            assert.equal(await annotations.first().isVisible(), false);
-            await page.reload();
-            await modeButton('顯示平假名').waitFor();
-            await modeButton('顯示平假名').press('Enter');
-            assert.equal(await annotations.first().isVisible(), true);
-            assert.deepEqual(await reader.locator('[data-sentence-id]').evaluateAll(nodes => nodes.map(node => node.dataset.sentenceId)), sentenceIds);
-            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-          }
-        }
-        await page.locator('.reader-scan summary').click();
-        await page.locator('#show-page').click();
+      const entry = sharedReader(page, key);
+      const body = entry.locator('.reader-body');
+      const display = entry.locator('[data-reader-display]');
+      const audio = entry.locator('audio');
+      await body.locator('.reader-block').first().waitFor();
+      await verifyReaderNavigation(entry, year4ReaderKeys.indexOf(key));
+      assert.equal(await entry.locator('a[href$=".pdf"], .reader-scan, #original-page-image').count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      const activity = source.reading.learningId
+        ? await (await fetch(`${base}/__local/asset/${source.reading.learningId}`)).json()
+        : null;
+      const pageAssets = source.reading.pages.map(entry => entry.assetId);
+      const cueCount = pageAssets.reduce((count, id) => count + (activity?.audio?.pages?.[id]?.length ?? 0), 0);
+      const paragraphs = body.locator('.paragraph-audio-button');
+      if (cueCount) await paragraphs.last().waitFor();
+      assert.equal(await paragraphs.count(), cueCount);
+      assert.equal(await body.locator('.reader-sentence[role="button"]').count(), 0, 'untimed sentences stay readable without play controls');
+      if (source.reading.pages[0].studyId) {
+        const annotations = body.locator('rt');
+        assert.ok(await annotations.count());
+        assert.equal(await annotations.evaluateAll(nodes => nodes.every(node => !/[ァ-ヺ]/u.test(node.textContent))), true);
       }
-      await page.waitForFunction(() => document.querySelector('#original-page-image')?.naturalWidth > 0);
-      if (entry.listening?.audioId) {
-        await page.locator('.reading-narration summary').click();
-        await page.waitForFunction(() => document.querySelector('.reading-narration audio')?.readyState >= 1);
-        const rate = page.locator('#narration-rate');
-        assert.equal(await rate.locator('option').count(), 8);
-        await rate.selectOption('0.75');
-        assert.equal(await page.locator('.reading-narration audio').evaluate(player => player.playbackRate), 0.75);
+      if (source.listening?.audioId) {
+        await page.waitForFunction(id => {
+          const player = document.querySelector('#intermediate-audio-entry audio');
+          return player?.getAttribute('src') === `/__local/asset/${id}` && player.readyState >= 1;
+        }, source.listening.audioId);
+        assert.ok(await audio.evaluate(element => Number.isFinite(element.duration) && element.duration > 0));
       }
-      if (entry.reading.pages.length > 1) {
-        const next = entry.reading.pages[1];
-        const pageLink = `${routePath}?item=p-${next.page}`;
-        await page.locator('.reader-pages a').nth(1).click();
-        await waitRoute(pageLink);
-        assert.match(await page.locator('.reader-pages [aria-current="page"]').innerText(), new RegExp(String(next.printedPage)));
-        assert.match(await page.locator('.original-reference').getAttribute('href'), new RegExp(`#page=${next.page}$`));
-        if (next.studyId) {
-          const annotations = reader.locator('rt');
-          await annotations.first().waitFor({ state: 'attached' });
-          assert.doesNotMatch((await annotations.allTextContents()).join(''), /[ァ-ヺ]/u);
-        }
-        await page.locator('#download-private').click();
+      if (activity?.questions?.length) {
+        await display.click();
+        await entry.locator('[data-reader-translation]').click();
+        assert.equal(await body.locator('.reader-translation:visible').count(), Object.keys(activity.translations).length);
+        await entry.locator('[data-reader-mode="practice"]').click();
+        const practice = entry.locator('[data-intermediate-practice] [data-practice-embedded]');
+        await practice.waitFor();
+        assert.deepEqual(await practice.locator('button[data-practice-mode]').evaluateAll(buttons =>
+          buttons.map(button => button.dataset.practiceMode)), ['questions', 'evidence', 'vocabulary', 'exam', 'wrong']);
+        await entry.locator('[data-reader-mode="original"]').click();
+      }
+      if (source.reading.pages.length > 1) {
+        const positions = source.reading.pages.map(entry => `p-${entry.page}`);
+        assert.deepEqual(await body.locator('[data-reading-position]').evaluateAll(nodes => nodes.map(node => node.dataset.readingPosition)), positions);
+        const path = `${routePath}?item=${positions[1]}`;
+        await route(path);
+        await body.locator(`[data-reading-position="${positions[1]}"]`).waitFor();
+        await page.waitForFunction(position => {
+          const anchor = document.querySelector(`[data-reading-position="${position}"]`);
+          const top = anchor?.getBoundingClientRect().top;
+          return scrollY > 0 && top >= 0 && top < innerHeight;
+        }, positions[1]);
+        await entry.locator('.intermediate-source-features summary').click();
+        await entry.locator('#download-private').click();
         await page.waitForFunction(() => document.querySelector('#private-offline-status')?.textContent.includes('已可離線'));
-        continuedReading = { path: pageLink, next };
-        await page.goBack();
-        await waitRoute(routePath);
-        await page.waitForFunction(number => document.querySelector('.reader-pages a[aria-current="page"]')?.href.endsWith(`item=p-${number}`), entry.reading.pages[0].page);
+        continuedReading = { path, key, positions };
+      }
+    }
+    const [, sixthKey, seventhKey] = year4ReaderKeys;
+    const sixth = privateLessons[sixthKey];
+    const seventh = privateLessons[seventhKey];
+    if (sixth?.reading.pages[0]?.readerId && sixth.reading.learningId && seventh?.reading.pages[0]?.readerId) {
+      const delayedAsset = `/__local/asset/${sixth.reading.pages[0].readerId}`;
+      const withoutCues = `/__local/asset/${sixth.reading.learningId}`;
+      const gate = Promise.withResolvers();
+      const delivered = Promise.withResolvers();
+      const staleContext = await browser.newContext({ serviceWorkers: 'block' });
+      try {
+        await staleContext.route(url => url.pathname === delayedAsset, async request => {
+          try {
+            const response = await request.fetch();
+            await gate.promise;
+            await request.fulfill({ response });
+          } finally { delivered.resolve(); }
+        }, { times: 1 });
+        await staleContext.route(url => url.pathname === withoutCues, async request => {
+          const response = await request.fetch();
+          const activity = await response.json();
+          delete activity.audio;
+          await request.fulfill({ json: activity });
+        });
+        const stalePage = await staleContext.newPage();
+        const requested = stalePage.waitForRequest(request => new URL(request.url()).pathname === delayedAsset);
+        await stalePage.goto(`${base}/${sharedRoute(sixthKey)}`, { waitUntil: 'commit' });
+        await requested;
+        await stalePage.goto(`${base}/${sharedRoute(seventhKey)}`);
+        const current = sharedReader(stalePage, seventhKey);
+        const currentBlocks = current.locator('.reader-block');
+        await currentBlocks.first().waitFor();
+        const blockIds = await currentBlocks.evaluateAll(blocks => blocks.map(block => block.dataset.blockId));
+        gate.resolve();
+        await delivered.promise;
+        await stalePage.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        assert.deepEqual(await currentBlocks.evaluateAll(blocks => blocks.map(block => block.dataset.blockId)), blockIds,
+          'a late response for Lesson 6 cannot replace the active Lesson 7 article');
+        assert.equal(await sharedReader(stalePage, sixthKey).count(), 0);
+        await stalePage.goto(`${base}/${sharedRoute(sixthKey)}?mode=evidence`);
+        const sixthEntry = sharedReader(stalePage, sixthKey);
+        await sixthEntry.locator('[data-practice-mode="evidence"][aria-pressed="true"]').waitFor();
+        await sixthEntry.locator('[data-reader-mode="original"]').click();
+        assert.equal(await sixthEntry.locator('.paragraph-audio-button, .reader-sentence[role="button"]').count(), 0);
+        if (sixth.listening?.audioId) {
+          const fullRecording = sixthEntry.locator('audio');
+          await stalePage.waitForFunction(() => document.querySelector('#intermediate-audio-entry audio')?.readyState >= 1);
+          assert.ok(await fullRecording.evaluate(element => element.duration > 0));
+        }
+      } finally {
+        gate.resolve();
+        await staleContext.close();
       }
     }
     assert.ok((await privateEntries()).some(url => url.includes(`/asset/${beginner}-original-v1`)),
@@ -862,9 +994,10 @@ try {
     if (continuedReading) {
       await route(continuedReading.path);
       await page.reload();
-      const selectedPage = page.locator('.reader-pages [aria-current="page"]');
-      await selectedPage.waitFor();
-      assert.match(await selectedPage.innerText(), new RegExp(String(continuedReading.next.printedPage)));
+      const entry = sharedReader(page, continuedReading.key);
+      await entry.locator(`[data-reading-position="${continuedReading.positions[1]}"]`).waitFor();
+      assert.deepEqual(await entry.locator('[data-reading-position]').evaluateAll(nodes => nodes.map(node => node.dataset.readingPosition)),
+        continuedReading.positions);
       await page.waitForFunction(() => document.querySelector('#private-offline-status')?.textContent.includes('已可離線'));
     }
     for (const [key, sentenceCount] of readerCases) {
@@ -939,14 +1072,16 @@ try {
     assert.equal(await directoryStatusCount('reading', 'practice'), 62);
     assert.equal(await directoryStatusCount('listening', 'practice'), 61);
     await route(`/lesson/${year4FirstIntermediate}/reading`);
-    await lesson.locator('#lesson5-reader-entry [data-reader-retry]').waitFor();
-    assert.equal(await lesson.locator('#lesson5-reader-entry .reader-access-action').count(), 0);
+    await lesson.locator('#intermediate-reader-entry [data-reader-retry]').waitFor();
+    assert.equal(await lesson.locator('#intermediate-reader-entry [data-reader-sign-in]').isVisible(), false);
     await route(`/lesson/${year4FirstIntermediate}/listening`);
-    await lesson.locator('#lesson5-reader-entry[data-view="listening"]').waitFor();
+    await lesson.locator('#intermediate-reader-entry[data-view="listening"]').waitFor();
     assert.equal(await lesson.locator('.reading-practice:visible').count(), 0);
     const year4Last = '/lesson/y4-intermediate-1-l12';
     await route(`${year4Last}/reading`);
-    const source = lesson.locator('.reading-practice');
+    const extension = sharedReader(page, year4ReaderKeys.at(-1)).locator('.intermediate-extra-practice');
+    await extension.locator('summary').click();
+    const source = extension.locator('.reading-practice');
     await source.waitFor();
     assert.match(await source.innerText(), /原創閱讀/);
     assert.equal(await source.locator('[data-practice-mode]').count(), 7);
@@ -976,7 +1111,9 @@ try {
   await waitOfflineState('offline');
   if (!sourceRoot) {
     await route('/lesson/y4-intermediate-1-l12/reading?item=p-12');
-    const source = lesson.locator('.reading-practice');
+    const extension = sharedReader(page, year4ReaderKeys.at(-1)).locator('.intermediate-extra-practice');
+    await extension.locator('summary').click();
+    const source = extension.locator('.reading-practice');
     assert.match(await source.innerText(), /原創閱讀/);
     await source.locator('[data-practice-mode="translation"]').click();
     assert.match(await source.locator('.rp-workspace').innerText(), /繁中翻譯/);

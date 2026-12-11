@@ -1,6 +1,8 @@
 export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges = [], { sharedAudio } = {}) {
   const doc = root.ownerDocument;
   const audio = sharedAudio || doc.createElement('audio');
+  const events = new AbortController();
+  const listenerOptions = { signal: events.signal };
   if (!sharedAudio) {
     audio.hidden = true;
     audio.preload = 'none';
@@ -55,20 +57,20 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
     status.textContent = '暫時未能播放原聲，請再試。';
   }
 
-  audio.addEventListener('pause', () => { if (audio.paused) stop(); });
-  audio.addEventListener('ended', stop);
-  audio.addEventListener('error', () => fail(active));
+  audio.addEventListener('pause', () => { if (audio.paused) stop(); }, listenerOptions);
+  audio.addEventListener('ended', stop, listenerOptions);
+  audio.addEventListener('error', () => { if (active) fail(active); }, listenerOptions);
   audio.addEventListener('loadedmetadata', () => {
     if (!active) return;
     if (active.range.end > audio.duration + 0.05) fail(active);
     else if (Math.abs(audio.currentTime - active.range.start) > 0.06) audio.currentTime = active.range.start;
-  });
+  }, listenerOptions);
   audio.addEventListener('seeked', () => {
     if (sharedAudio && active && (audio.currentTime < active.range.start - 0.08 || audio.currentTime > active.range.end + 0.08)) {
       audio.muted = release().muted;
     }
     tick();
-  });
+  }, listenerOptions);
 
   function play(request) {
     const { button, range } = request;
@@ -99,7 +101,7 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
     button.type = 'button';
     const request = { button, range, label: `播放第 ${index + 1} 段原聲`, stopLabel: `停止播放第 ${index + 1} 段原聲` };
     resetButton(request);
-    button.addEventListener('click', () => play(request));
+    button.addEventListener('click', () => play(request), listenerOptions);
     block.append(button);
     paragraphButtons.push(button);
   }
@@ -110,17 +112,29 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
     const trigger = () => {
       if (sentence.getAttribute('role') === 'button') play({ button: sentence, range });
     };
-    sentence.addEventListener('click', trigger);
+    sentence.addEventListener('click', trigger, listenerOptions);
     sentence.addEventListener('keydown', event => {
       if (sentence.getAttribute('role') === 'button' && ['Enter', ' '].includes(event.key)) {
         event.preventDefault();
         trigger();
       }
-    });
+    }, listenerOptions);
     sentenceControls.push(sentence);
   }
   return {
     stop,
+    dispose() {
+      stop();
+      events.abort();
+      status.remove();
+      paragraphButtons.forEach(button => button.remove());
+      for (const sentence of sentenceControls) {
+        sentence.removeAttribute('role');
+        sentence.removeAttribute('aria-pressed');
+        sentence.removeAttribute('tabindex');
+      }
+      if (!sharedAudio) audio.remove();
+    },
     showSentenceControls(show, { keepParagraphs = false } = {}) {
       stop();
       status.textContent = '';

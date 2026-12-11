@@ -10,53 +10,18 @@
   <meta name="apple-mobile-web-app-title" content="日語溫習">
   <title>日本語 Review Room</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="modulepreload" href="./assets/app.bundle.js?v=year4-lesson5-polish">
-  <script>
-    (() => {
-      const reader = /^#\/lesson\/y4-intermediate-1-l05\/reading(\?|$)/.test(location.hash);
-      const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
-      if (reader && !local) {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 12000);
-        window.lesson5ReaderRequest = fetch('https://japanese-study-sync-readers.web.app/lesson-05.json', {
-          cache: 'no-cache', mode: 'cors', credentials: 'omit', signal: controller.signal
-        }).then(response => response.ok ? response.json() : null).catch(() => null).finally(() => clearTimeout(timeout));
-      }
-      if (!reader) {
-        const boot = document.createElement('link');
-        Object.assign(boot, {rel: 'preload', href: './data/course-boot.json?v=fast-study-1', as: 'fetch', crossOrigin: 'anonymous'});
-        document.head.append(boot);
-      }
-    })();
-  </script>
+  <link rel="modulepreload" href="./assets/app.bundle.js?v=year4-shared-reader">
   <link rel="apple-touch-icon" href="./assets/japanese-study-icon.png">
   <link rel="icon" type="image/png" sizes="1254x1254" href="./assets/japanese-study-icon.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23e11d48'/%3E%3Ccircle cx='47' cy='17' r='8' fill='%23fff1f4'/%3E%3Ctext x='13' y='47' font-size='37' fill='white'%3E日%3C/text%3E%3C/svg%3E">
   <script>try{const saved=localStorage.getItem('jp-study-theme');document.documentElement.dataset.theme=saved||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{document.documentElement.dataset.theme='light'}</script>
   <script>(()=>{if(location.hostname!=='sasukimm.github.io'||document.getElementById('goatcounter-script'))return;const script=document.createElement('script');script.id='goatcounter-script';script.dataset.goatcounter='https://sasukimm.goatcounter.com/count';script.async=true;script.src='https://gc.zgo.at/count.js';script.onerror=()=>script.remove();document.head.append(script);})();</script>
-  <style>
-    html[data-lesson5-first-paint] body{margin:0;background:#f6f7f9;color:#172235;font-family:system-ui,sans-serif}
-    html[data-lesson5-first-paint][data-theme="dark"] body{background:#030712;color:#f1f5f9;color-scheme:dark}
-    html[data-lesson5-first-paint] :is(.sidebar,.topbar,.view:not(#lesson-view),#lesson-route-heading,#lesson-route-content){display:none}
-    html[data-lesson5-first-paint] #lesson-view{max-width:740px;margin:auto;padding:max(12px,env(safe-area-inset-top)) 16px}
-    html[data-lesson5-first-paint] #lesson5-reader-entry [data-lesson5-tabs]{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;margin-block:12px}
-    html[data-lesson5-first-paint] #lesson5-reader-entry h1{text-align:center;font:2.2rem serif}
-    html[data-lesson5-first-paint] #lesson5-reader-entry [data-reader-mode-controls]{display:flex;align-items:center;gap:6px}
-    html[data-lesson5-first-paint] #lesson5-audio-entry audio{width:100%;min-width:0}
-    html[data-lesson5-first-paint] #lesson5-audio-entry a{color:inherit}
-    #lesson5-reader-entry[data-view="listening"] [data-reader-only]{display:none}
-  </style>
-  <link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-polish" id="app-stylesheet" media="print"
-    onload="this.media='all';delete document.documentElement.dataset.lesson5FirstPaint">
-  <script>
-    (() => {
-      const sheet = document.getElementById('app-stylesheet');
-      const firstPlayer = /^#\/lesson\/y4-intermediate-1-l05\/(reading|listening)(\?|$)/.test(location.hash);
-      if (firstPlayer && sheet.media === 'print') document.documentElement.dataset.lesson5FirstPaint = 'true';
-      else sheet.media = 'all';
-    })();
-  </script>
-  <noscript><link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-polish"></noscript>
+  <link rel="stylesheet" href="./assets/reader-start.css?v=year4-shared-reader">
+  <link rel="stylesheet" href="./assets/app.bundle.css?v=year4-shared-reader" id="app-stylesheet" media="print"
+    onload="this.media='all';delete document.documentElement.dataset.intermediateFirstPaint">
+  <script src="./assets/reader-start.js?v=year4-shared-reader"></script>
+  <script>if (!window.intermediateReaderStartup) document.getElementById('app-stylesheet').media = 'all';</script>
+  <noscript><link rel="stylesheet" href="./assets/app.bundle.css?v=year4-shared-reader"></noscript>
 </head>
 <body>
   <div class="app-shell">
@@ -95,108 +60,9 @@
       <section id="courses-view" class="view course-view active" aria-label="課程目錄"><p role="status">載入課程目錄…</p></section>
       <section id="lesson-view" class="view course-view" aria-label="課堂學習">
         <div id="lesson-route-heading"></div>
-        <section id="lesson5-reader-entry" hidden>
-          <header data-reader-only>
-            <div class="lesson5-navigation">
-              <a class="lesson5-course-link" href="#/courses?year=4&lesson=y4-intermediate-1-l05">← 第4學年 中級 I · 第5課</a>
-              <button type="button" data-lesson5-tools aria-haspopup="dialog" aria-controls="tools-dialog">工具</button>
-            </div>
-            <nav data-lesson5-tabs aria-label="本課學習活動">
-              <a href="#/lesson/y4-intermediate-1-l05/vocabulary">生字</a>
-              <a href="#/lesson/y4-intermediate-1-l05/grammar">文法</a>
-              <a href="#/lesson/y4-intermediate-1-l05/reading" aria-current="page">閱讀</a>
-              <a href="#/lesson/y4-intermediate-1-l05/listening">聽力</a>
-              <a href="#/lesson/y4-intermediate-1-l05/exercises">練習</a>
-            </nav>
-            <h1 class="official-reader-title" lang="ja" tabindex="-1"><ruby>地図<rt>ちず</rt></ruby></h1>
-          </header>
-          <div data-lesson5-controls>
-            <div id="lesson5-audio-entry" data-recording="https://ttrw.jp/static/sound/sound202406121718176293.mp3">
-              <div class="lesson5-player">
-                <template data-audio-template><audio controls preload="metadata" aria-label="課本原聲">此瀏覽器未支援音訊播放。</audio></template>
-              </div>
-              <p data-audio-status role="status"></p>
-            </div>
-            <div data-reader-only data-reader-mode-controls>
-              <div data-reader-segments role="group" aria-label="課文和練習">
-                <button type="button" data-reader-mode="original" aria-pressed="true" aria-controls="lesson5-reading-text" disabled>課文</button>
-                <button type="button" data-reader-mode="practice" aria-pressed="false" aria-controls="lesson5-reading-practice" disabled>課後練習</button>
-              </div>
-              <div data-reader-display-group>
-                <button type="button" data-reader-display aria-expanded="false" aria-controls="lesson5-display-settings" disabled>顯示</button>
-                <div id="lesson5-display-settings" data-reader-display-settings role="group" aria-label="閱讀顯示" hidden>
-                  <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
-                  <button type="button" data-reader-sentences aria-pressed="false" disabled>逐句跟讀</button>
-                  <button type="button" data-reader-translation aria-pressed="false" disabled>繁中翻譯</button>
-                  <button type="button" data-reader-smaller aria-label="縮小正文字體" disabled>A−</button>
-                  <button type="button" data-reader-larger aria-label="放大正文字體" disabled>A＋</button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div data-reader-only class="lesson5-content">
-            <p class="lesson5-reader-status" data-audio-loading role="status">正在載入課文…</p>
-            <button type="button" data-reader-retry hidden>重新載入課文</button>
-            <article id="lesson5-reading-text" class="reader-body" lang="ja" aria-label="地図" hidden></article>
-            <div id="lesson5-reading-practice" data-lesson5-practice hidden></div>
-            <details class="lesson5-extra-practice">
-              <summary>原創延伸閱讀</summary>
-              <div data-lesson5-extension></div>
-            </details>
-            <details class="lesson5-source-features">
-              <summary>資料來源</summary>
-              <p>大家的日本語 中級 I，第 5 課，印刷第 68 頁。課本原聲由天天日文提供。</p>
-            </details>
-            <nav class="lesson-neighbours" aria-label="按教材次序轉課">
-              <a href="#/lesson/y3-intermediate-1-l04/reading">← 上一課<small>第 3 學年 · 中級 I · 第 4 課</small></a>
-              <a href="#/lesson/y4-intermediate-1-l06/reading">下一課 →<small>第 4 學年 · 中級 I · 第 6 課</small></a>
-            </nav>
-          </div>
-        </section>
         <div id="lesson-route-content"></div>
       </section>
-      <script>
-        (() => {
-          const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
-          const reader = document.getElementById('lesson5-reader-entry');
-          const entry = reader.querySelector('#lesson5-audio-entry');
-          const template = entry.querySelector('[data-audio-template]');
-          const status = entry.querySelector('[data-audio-status]');
-          const lesson = document.getElementById('lesson-view');
-          const courses = document.getElementById('courses-view');
-          function prepareRecording(event) {
-            if (entry.querySelector('audio')) return;
-            template.before(template.content.cloneNode(true));
-            const audio = entry.querySelector('audio');
-            audio.addEventListener('error', () => { status.textContent = '暫時播唔到原聲，請檢查連線後重試。'; });
-            audio.addEventListener('playing', () => { status.textContent = ''; });
-            status.textContent = '';
-            audio.preload = event?.detail?.preload || 'metadata';
-            audio.src = event?.detail?.source || entry.dataset.recording;
-          }
-          function revealFirstPlayer() {
-            if (reader.dataset.managed) return;
-            const matches = /^#\/lesson\/y4-intermediate-1-l05\/(reading|listening)(\?|$)/.exec(location.hash);
-            if (!matches && reader.hidden) return;
-            reader.hidden = !matches;
-            lesson.classList.toggle('active', matches);
-            courses.classList.toggle('active', !matches);
-            if (matches) {
-              reader.dataset.view = matches[1];
-              if (!local) prepareRecording();
-            }
-            else {
-              delete reader.dataset.view;
-              delete document.documentElement.dataset.lesson5FirstPaint;
-              entry.querySelector('audio')?.pause();
-            }
-          }
-          entry.addEventListener('prepare-recording', prepareRecording);
-          window.addEventListener('hashchange', revealFirstPlayer);
-          window.addEventListener('pagehide', () => entry.querySelector('audio')?.pause());
-          revealFirstPlayer();
-        })();
-      </script>
+      <script>window.intermediateReaderStartup?.mount();</script>
       <section id="remedial-view" class="view course-view" aria-label="五題補弱"></section>
       <section id="review-view" class="view" aria-labelledby="review-title">
         <div class="review-heading">
@@ -443,12 +309,12 @@
         document.querySelector('#courses-view [role="status"]').textContent = '正在載入新版 App…';
         await activateCompatibleWorker();
       }
-      await import('./assets/app.bundle.js?v=year4-lesson5-polish');
+      await import('./assets/app.bundle.js?v=year4-shared-reader');
     } catch (error) {
       console.error(error);
       const status = document.querySelector('#courses-view [role="status"]');
       if (status) status.textContent = 'App 暫未能載入，請連線後重新整理。';
-      const lessonStatus = document.querySelector('#lesson5-reader-entry [data-audio-loading]');
+      const lessonStatus = document.querySelector('#intermediate-reader-entry [data-audio-loading]');
       if (lessonStatus) lessonStatus.textContent = '課程內容暫未能載入，請連線後重新整理。';
     }
   </script>

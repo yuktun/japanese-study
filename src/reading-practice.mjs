@@ -146,11 +146,13 @@ function vocabularyFor(data, records) {
 export function renderReadingPractice(root, data, options = {}) {
   if (!validateReadingPractice(data, data?.key)) return null;
   const { vocabulary = [], accountId, listening = false, official = false, speak, onModeChange } = options;
-  const embedded = options.embedded && official && !listening && data.key === 'y4-intermediate-1-l05';
+  const embedded = options.embedded && official && !listening;
   const modes = listening ? LISTENING_MODES : READING_MODES;
   const tasks = practiceTasks(data);
   let cards = listening ? [] : vocabularyFor(data, vocabulary);
   const instance = root.ownerDocument.createElement('section');
+  const events = new AbortController();
+  const listenerOptions = { signal: events.signal };
   instance.className = 'reading-practice';
   instance.dataset.readingPractice = data.key;
   instance.dataset.practiceActivity = listening ? 'listening' : 'reading';
@@ -492,7 +494,7 @@ export function renderReadingPractice(root, data, options = {}) {
         paragraph.toggleAttribute('data-selected', Number(paragraph.dataset.practiceParagraph) === selectedParagraph);
       }
     }
-  });
+  }, listenerOptions);
 
   instance.addEventListener('click', event => {
     const button = event.target.closest('button');
@@ -538,18 +540,23 @@ export function renderReadingPractice(root, data, options = {}) {
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'start' });
     }
-  });
+  }, listenerOptions);
 
   instance.addEventListener('submit', event => {
     if (!event.target.matches('[data-practice-answer]')) return;
     event.preventDefault();
     const selection = event.target.querySelector('input:checked');
     if (selection) recordAnswer(Number(selection.value));
-  });
+  }, listenerOptions);
 
   openMode(mode);
   return {
     stop,
+    dispose() {
+      stop();
+      events.abort();
+      instance.remove();
+    },
     openMode: next => {
       if (next === mode) revealActiveMode();
       else openMode(next);

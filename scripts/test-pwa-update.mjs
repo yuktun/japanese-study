@@ -25,7 +25,6 @@ assert.match(sw,/if\(event\.data\?\.type==='SKIP_WAITING'\)/,'worker accepts exp
 assert.match(sw,/self\.skipWaiting\(\)/,'worker skips its waiting phase only on request');
 assert.match(sw,/await self\.clients\.claim\(\)/,'worker claims controlled pages during activation');
 
-const readingRoute='#/lesson/y4-intermediate-1-l05/reading?item=p-11';
 const fakeTarget=properties=>Object.assign(new EventTarget(),properties);
 const fire=(target,type,properties)=>target.dispatchEvent(Object.assign(new Event(type),properties));
 const nextTurn=()=>new Promise(resolve=>setImmediate(resolve));
@@ -72,17 +71,20 @@ async function testUpdatePrompts(initialHash, initiallyWaiting){
       waiting.state='installed';
       fire(waiting,'statechange');
       assert.equal(banner.hidden,false,'a new worker still prompts on other lessons');
-      navigate(readingRoute);
+      navigate('#/lesson/y4-intermediate-1-l05/reading?item=p-11');
     }
-    assert.equal(banner.hidden,true,'Lesson 5 reading suppresses a waiting update');
+    for (let number=5;number<=12;number++) {
+      navigate(`#/lesson/y4-intermediate-1-l${String(number).padStart(2,'0')}/reading?item=p-11`);
+      assert.equal(banner.hidden,true,`Lesson ${number} reading suppresses a waiting update`);
+    }
     assert.equal(status.dataset.state,'available','Tools offers the pending update');
-    navigate('#/lesson/y4-intermediate-1-l05/listening');
+    navigate('#/lesson/y4-intermediate-1-l12/listening');
     assert.equal(banner.hidden,false,'the same lesson still prompts outside reading');
     fire(getElement('#pwa-update-later'),'click');
-    navigate(readingRoute);
+    navigate('#/lesson/y4-intermediate-1-l12/reading?item=p-12');
     navigate('#/courses');
     assert.equal(banner.hidden,true,'choosing Later still dismisses the prompt');
-    navigate(readingRoute);
+    navigate('#/lesson/y4-intermediate-1-l12/reading?item=p-12');
     const previousChecks=updateChecks;
     fire(getElement('#check-for-update-button'),'click');
     await nextTurn();
@@ -100,7 +102,7 @@ async function testUpdatePrompts(initialHash, initiallyWaiting){
   }
 }
 
-await testUpdatePrompts(readingRoute,true);
-await testUpdatePrompts('#/lesson/y4-intermediate-1-l06/reading',false);
+await testUpdatePrompts('#/lesson/y4-intermediate-1-l05/reading?item=p-11',true);
+await testUpdatePrompts('#/lesson/y4-intermediate-1-l06/listening',false);
 
 console.log('PWA update lifecycle tests passed.');

@@ -14,7 +14,7 @@ Practice stores its sessions and wrong answers in the current browser. It uses e
 
 All 62 lessons have a guest-accessible **App 原創閱讀** with three original paragraphs, Traditional Chinese translations, hiragana that can be hidden, three comprehension questions, evidence finding, vocabulary cards, a resumable exam, and mistake review. The Listening tab offers clearly labelled device-synthesized practice with an optional transcript in 61 lessons. Year 4 lesson 5 **地図** opens directly to the checked Japanese text, with Traditional Chinese translations and five practice modes in the reader. Guests can play the full textbook recording, three paragraphs, and 15 individual sentences. The app's original reading is available below the textbook reader. Reading and listening practice histories are separate from the existing five-question remedial practice and are saved by lesson and account on the device.
 
-Lesson 5 loads its checked text, translations, and three comprehension questions from a dedicated public JSON file. The reader and recording controls open while the rest of the course loads. The source PDF and scans stay outside Git. The other Year 4 lessons retain their existing account-only online textbook access and full-passage recordings from 天天日文. The standard offline package includes the public app-authored passages, translations and questions alongside the directory, vocabulary, grammar and practice. The Windows preview can also load the private sources listed below.
+Year 4 Intermediate I lessons 5–12 use the same reading layout with textbook recording, display options and app-authored extension reading. Lesson 5 loads its checked text, translations and three comprehension questions from a public JSON file while the rest of the course loads. Lessons 6–12 retain account-only online access to the textbook text and public full-passage recordings from 天天日文. The Windows preview loads the locally available translations, textbook exercises and verified recording segments. Lesson 12 displays both source pages together. The standard offline package includes the public app-authored passages, translations and questions alongside the directory, vocabulary, grammar and practice.
 
 ### Local preview
 
@@ -28,14 +28,14 @@ On Windows, the server looks for the private source manifest under `%LOCALAPPDAT
 
 | Material | Current coverage in the local preview |
 | --- | --- |
-| Reading | Thirteen lessons have source-checked Japanese readers (2 Year 1, 1 Year 2, 2 Year 3, 8 Year 4), with 97 translated blocks and 39 original comprehension questions based on the textbook. Source page references and zoomable scans open from collapsed reference controls. The other 49 original textbook readings are awaiting transcription and review. |
+| Reading | Thirteen lessons have source-checked Japanese readers (2 Year 1, 1 Year 2, 2 Year 3, 8 Year 4), with 97 translated blocks and 39 original comprehension questions based on the textbook. The Year 1–3 readers include zoomable scans under their collapsed reference controls. The other 49 original textbook readings are awaiting transcription and review. |
 | Listening | Thirteen local lessons have authentic recordings, including three beginner conversations. Local **播放本段** controls use the matching original recordings for 89 blocks. Eight blocks have no segment control because their boundaries remain uncertain. Independent dialogue recordings are distinguished from reading recordings and the public synthesized exercises. |
 | Study guides | 50 private beginner study-guide PDFs are linked separately and marked **未核對**. |
 | Vocabulary and grammar | Existing school PDF data is available across all 62 lessons and marked **未核對** in the directory. |
 
 The original and textbook readers show hiragana pronunciation. The display toggle remembers your choice and keeps the Japanese text as printed.
 
-To cache a lesson's PDF and any available reader or scanned page, select **準備本課閱讀離線副本** in that lesson. Opening the available listening page also attempts to save its audio for offline play. The private media cache is separate from the basic package. In **工具 → 離線使用**, **移除私人教材副本** clears downloaded PDFs, images, readers, and audio while retaining school data and study progress.
+Select **準備本課閱讀離線副本** in a lesson to cache its available reading materials. For Year 4 lessons 6–12, this control is under **資料來源** and saves the reader, exercises and recording. Opening a private listening page also attempts to save its audio for offline play. The private media cache is separate from the basic package. In **工具 → 離線使用**, **移除私人教材副本** clears downloaded PDFs, images, readers, and audio while retaining school data and study progress.
 
 ### Course regression checks
 
@@ -183,6 +183,8 @@ npm ci
 npm run build:web
 npm run check:web
 ```
+
+Maintain Year 4 reading metadata in `src/intermediate-reading-lessons.mjs` and the shared markup in `src/reader-shell.mjs`. Use that shell for lesson routes so the early and fully loaded views share the same player and controls. The regression checks cover Lesson 5's 96px two-row toolbar, display popover, five exercise modes, translation scroll anchoring, and audio highlighting. Keep those behaviors when adding lesson data.
 
 Before releasing app changes, update the browser bundle versions in `index.html` and `CACHE_VERSION` in `sw.js` so the browser can offer the new offline package. Then run:
 

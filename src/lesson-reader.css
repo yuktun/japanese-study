@@ -41,12 +41,12 @@
 
 .official-reading-guide { color: var(--muted); line-height: 1.7; }
 
-.lesson5-extra-practice {
+.intermediate-extra-practice {
   margin-block: 12px;
   border-top: 1px solid var(--line);
 }
 
-.lesson5-extra-practice > summary {
+.intermediate-extra-practice > summary {
   padding-block: 12px;
   cursor: pointer;
 }
@@ -76,33 +76,33 @@
   outline-offset: 2px;
 }
 
-.main:has(#lesson5-reader-entry[data-view="reading"]) > .topbar {
+.main:has(#intermediate-reader-entry[data-view="reading"]) > .topbar {
   display: none;
 }
 
-#lesson5-reader-entry {
-  --lesson5-controls-clearance: calc(6rem + env(safe-area-inset-top, 0px));
+#intermediate-reader-entry {
+  --intermediate-controls-clearance: calc(6rem + env(safe-area-inset-top, 0px));
 }
 
-#lesson-view:has(#lesson5-reader-entry[data-view="reading"]) {
+#lesson-view:has(#intermediate-reader-entry[data-view="reading"]) {
   padding-block-start: max(12px, env(safe-area-inset-top));
 }
 
-#lesson5-reader-entry[data-view="reading"] > header,
-#lesson5-reader-entry[data-view="reading"] > [data-lesson5-controls],
-.lesson5-content {
+#intermediate-reader-entry[data-view="reading"] > header,
+#intermediate-reader-entry[data-view="reading"] > [data-intermediate-controls],
+.intermediate-content {
   width: min(100%, 54rem);
   margin-inline: auto;
 }
 
-.lesson5-navigation {
+.intermediate-navigation {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.lesson5-course-link {
+.intermediate-course-link {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
@@ -110,7 +110,7 @@
   text-decoration: none;
 }
 
-#lesson5-reader-entry [data-lesson5-tools] {
+#intermediate-reader-entry [data-intermediate-tools] {
   min-height: 40px;
   padding: 0 12px;
   border: 0;
@@ -119,13 +119,13 @@
   font-size: .83rem;
 }
 
-[data-lesson5-tabs] {
+[data-intermediate-tabs] {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   border-block-end: 1px solid var(--line);
 }
 
-[data-lesson5-tabs] a {
+[data-intermediate-tabs] a {
   min-height: 44px;
   display: grid;
   place-items: center;
@@ -135,24 +135,24 @@
   text-decoration: none;
 }
 
-[data-lesson5-tabs] [aria-current="page"] {
+[data-intermediate-tabs] [aria-current="page"] {
   color: var(--purple-strong);
   border-color: currentColor;
   font-weight: 750;
 }
 
-#lesson5-reader-entry .official-reader-title {
+#intermediate-reader-entry .official-reader-title {
   margin: .56em 0 .29em;
   font: 550 clamp(2rem, 5.5vw, 2.6rem)/1.25 "Yu Mincho", "Noto Serif JP", serif;
   text-align: center;
 }
 
-#lesson5-reader-entry .official-reader-title rt {
+#intermediate-reader-entry .official-reader-title rt {
   color: color-mix(in srgb, var(--ink) 72%, var(--muted));
   font-size: .43em;
 }
 
-#lesson5-reader-entry[data-view="reading"] [data-lesson5-controls] {
+#intermediate-reader-entry[data-view="reading"] [data-intermediate-controls] {
   position: sticky;
   inset-block-start: env(safe-area-inset-top, 0px);
   z-index: 4;
@@ -162,14 +162,14 @@
   border-radius: 8px 8px 0 0;
 }
 
-.lesson5-player {
+.intermediate-player {
   display: flex;
   gap: 8px;
   align-items: center;
   padding-inline: 7px;
 }
 
-.lesson5-player audio {
+.intermediate-player audio {
   display: block;
   flex: 1 1 0%;
   min-width: 0;
@@ -177,7 +177,7 @@
   border-radius: 20px;
 }
 
-.lesson5-player .narration-rate {
+.intermediate-player .narration-rate {
   display: inline-flex;
   gap: 5px;
   align-items: center;
@@ -186,7 +186,7 @@
   font-size: .8rem;
 }
 
-#lesson5-reader-entry :is([data-reader-mode-controls] button, .lesson5-player select) {
+#intermediate-reader-entry :is([data-reader-mode-controls] button, .intermediate-player select) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -200,13 +200,13 @@
   white-space: nowrap;
 }
 
-#lesson5-reader-entry [data-reader-mode-controls] button:is([aria-pressed="true"], [aria-expanded="true"]) {
+#intermediate-reader-entry [data-reader-mode-controls] button:is([aria-pressed="true"], [aria-expanded="true"]) {
   background: var(--purple-soft);
   border-color: transparent;
   color: var(--ink);
 }
 
-#lesson5-reader-entry :is([data-reader-mode-controls] button, .lesson5-player select):focus-visible {
+#intermediate-reader-entry :is([data-reader-mode-controls] button, .intermediate-player select):focus-visible {
   outline: 3px solid var(--purple);
   outline-offset: 2px;
 }
@@ -227,13 +227,13 @@
   padding: 2px;
 }
 
-#lesson5-reader-entry [data-reader-segments] button {
+#intermediate-reader-entry [data-reader-segments] button {
   min-width: 0;
   border: 0;
   background: transparent;
 }
 
-#lesson5-reader-entry [data-reader-segments] button[aria-pressed="true"] {
+#intermediate-reader-entry [data-reader-segments] button[aria-pressed="true"] {
   background: var(--paper);
   box-shadow: 0 1px 3px rgb(15 23 42 / .12);
 }
@@ -242,7 +242,7 @@
   position: relative;
 }
 
-#lesson5-reader-entry [data-reader-display] {
+#intermediate-reader-entry [data-reader-display] {
   padding-inline: 13px;
 }
 
@@ -266,7 +266,7 @@
   grid-column: 1 / -1;
 }
 
-#lesson5-reader-entry [data-reader-mode-controls] button:disabled {
+#intermediate-reader-entry [data-reader-mode-controls] button:disabled {
   opacity: .5;
   cursor: default;
 }
@@ -277,85 +277,85 @@
   font-size: .83rem;
 }
 
-[data-audio-status]:empty, .lesson5-reader-status:empty {
+[data-audio-status]:empty, .intermediate-reader-status:empty {
   display: none;
 }
 
-#lesson5-reader-entry .reader-body {
+#intermediate-reader-entry .reader-body {
   box-sizing: content-box;
   max-width: 39em;
   margin: 0 auto 24px;
   padding: 18px 6px 0;
   border: 0;
   background: transparent;
-  font-size: var(--lesson5-text-size, 1.15rem);
+  font-size: var(--intermediate-text-size, 1.15rem);
   line-height: 1.83;
 }
 
-#lesson5-reader-entry .reader-body:not([hidden]) {
+#intermediate-reader-entry .reader-body:not([hidden]) {
   display: block;
 }
 
-#lesson5-reader-entry .reader-body rt {
+#intermediate-reader-entry .reader-body rt {
   color: color-mix(in srgb, var(--ink) 69%, var(--muted));
   font-size: .56em;
 }
 
-#lesson5-reader-entry :is(.lesson5-content, [data-block-id], [data-sentence-id], [data-reading-position]) {
-  scroll-margin-top: var(--lesson5-controls-clearance);
+#intermediate-reader-entry :is(.intermediate-content, [data-block-id], [data-sentence-id], [data-reading-position]) {
+  scroll-margin-top: var(--intermediate-controls-clearance);
 }
 
-#lesson5-reader-entry .reader-block > p:first-child {
+#intermediate-reader-entry .reader-block > p:first-child {
   text-indent: 1em;
   overflow-wrap: anywhere;
 }
 
-#lesson5-reader-entry .reader-body .reader-translation {
+#intermediate-reader-entry .reader-body .reader-translation {
   border-inline-start: 2px solid var(--line);
   margin: .65em 0 0;
   padding-inline-start: .75em;
 }
 
-#lesson5-reader-entry .paragraph-audio-button {
+#intermediate-reader-entry .paragraph-audio-button {
   margin: .4em 0 0;
 }
 
-#lesson5-reader-entry .reader-sentence[role="button"] {
+#intermediate-reader-entry .reader-sentence[role="button"] {
   text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent);
   text-decoration-thickness: 1px;
 }
 
 @media (hover: hover) {
-  #lesson5-reader-entry .reader-sentence[role="button"]:not([aria-pressed="true"]):hover {
+  #intermediate-reader-entry .reader-sentence[role="button"]:not([aria-pressed="true"]):hover {
     background: var(--surface-soft);
   }
 }
 
-.lesson5-source-features, #lesson5-reader-entry .lesson5-extra-practice {
+.intermediate-source-features, #intermediate-reader-entry .intermediate-extra-practice {
   margin-block: 12px;
   border-block-start: 1px solid var(--line);
 }
 
-.lesson5-source-features > summary {
+.intermediate-source-features > summary {
   padding-block: 12px;
   cursor: pointer;
 }
 
-.lesson5-source-features > p {
+.intermediate-source-features > p {
   margin: 0 0 12px;
   color: var(--muted);
   font-size: .88rem;
   line-height: 1.7;
 }
 
-#lesson5-reader-entry .lesson-neighbours a {
+#intermediate-reader-entry .lesson-neighbours a {
   flex: 1 1 0;
   padding: 10px 12px;
 }
 
 @media (max-width: 780px) {
-  #lesson5-reader-entry .reader-body { padding: 14px 1px 0; }
-  #lesson5-reader-entry .lesson5-player .narration-rate {
+  #intermediate-reader-entry .reader-body { padding: 14px 1px 0; }
+  #intermediate-reader-entry .intermediate-player .narration-rate {
     font-size: 0;
   }
 }

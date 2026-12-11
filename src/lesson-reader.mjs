@@ -62,7 +62,7 @@ function fillReaderBody(body, blocks, annotate) {
     }
 
     const paragraph = document.createElement('p');
-    if (annotate) {
+    if (annotate && block.sentences) {
       for (const sentence of block.sentences) {
         const span = document.createElement('span');
         span.className = 'reader-sentence';
@@ -86,7 +86,7 @@ export function renderReaderBlocks(root, blocks) {
   fillReaderBody(body, blocks);
 }
 
-export function renderReaderStudy(root, study, { storage, toggle, onFuriganaChange } = {}) {
+export function renderReaderStudy(root, study, { storage, toggle, onFuriganaChange, signal } = {}) {
   const document = root.ownerDocument;
   const body = root.querySelector('.reader-body');
   root.querySelector('.reader-annotation-controls')?.remove();
@@ -142,7 +142,7 @@ export function renderReaderStudy(root, study, { storage, toggle, onFuriganaChan
     visible = !visible;
     setRubyMode();
     try { storage?.setItem(FURIGANA_KEY, visible ? 'show' : 'hide'); } catch {}
-  });
+  }, { signal });
   setRubyMode();
 }
 

@@ -1,4 +1,4 @@
-import {initialiseCourseApp,prepareLesson5Reader} from './src/course-app.mjs?v=fast-study-1';
+import {initialiseCourseApp,prepareIntermediateReader} from './src/course-app.mjs';
 import {filterReviewDeck,normalizeReviewProgress,resetReviewStatuses,reviewCounts,reviewKeyFor,reviewRecordFor,sequenceForReviewMode,setReviewStatus,toggleReviewBookmark} from './src/flashcard-review.mjs?v=flashcard-mode-reset-1';
 import {orderCurriculumLessons} from './src/curriculum-order.mjs?v=curriculum-order-1';
 import {initialisePwa} from './src/pwa-client.mjs?v=pwa-1';
@@ -75,14 +75,10 @@ async function loadData(){
     if(bundle)state.references=manifest.lessons.flatMap(lesson=>lesson.reference?bundle.groups[lesson.reference]:[]);
     initialiseFilters();resetDeck();renderLibrary();$('#edit-deck').disabled=false;
     await initialiseCourseApp({
-      manifest,items:state.all,references:state.references,switchView,localPreview,lesson5Reader,
+      manifest,items:state.all,references:state.references,switchView,localPreview,intermediateReader,
       getReviewProgress:()=>state.reviewProgress,openReview:openLessonReview,
       getAccountId:()=>accountId,restoreLibrary:restoreLibraryNavigation,speak:speakJapanese,
-      getReading:path=>bundle?.groups[path],
-      onlineReader:localPreview ? null : {
-        load:(uid,pageId)=>progressSync.readLessonPage(uid,pageId),
-        signIn:()=>progressSync.login()
-      }
+      getReading:path=>bundle?.groups[path]
     });
     if(!bundle)manifest.lessons.filter(lesson=>lesson.reference).forEach(lesson=>void loadLessonReference(lesson));
   }catch(error){
@@ -568,10 +564,11 @@ function applyTheme(theme){document.documentElement.dataset.theme=theme;writeSto
 
 $$('.nav-item').forEach(item=>item.addEventListener('click',()=>switchView(item.dataset.view)));
 const toolsDialog=$('#tools-dialog');
-$$('#tools-button,[data-lesson5-tools]').forEach(button=>button.addEventListener('click',()=>{
+document.addEventListener('click',event=>{
+  if(!event.target.closest?.('#tools-button,[data-intermediate-tools]')||toolsDialog.open)return;
   toolsDialog.showModal();
   window.dispatchEvent(new Event('jp-study-tools-opened'));
-}));
+});
 // The install instructions use their own modal outside the native tools dialog.
 $('#install-app-button').addEventListener('click',()=>toolsDialog.close());
 $('#theme-toggle').addEventListener('click',()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
@@ -715,5 +712,8 @@ if(!localPreview)progressSync=createProgressSync({
   onError:error=>console.warn('Progress sync:',error)
 });
 window.addEventListener('online',async()=>{try{await progressSync?.retry();await progressSync?.flush();}catch(error){console.warn('Progress sync:',error);}});
-const lesson5Reader=prepareLesson5Reader(localPreview,()=>accountId);
+const intermediateReader=prepareIntermediateReader(localPreview,()=>accountId,localPreview?null:{
+  load:(uid,pageId)=>progressSync.readLessonPage(uid,pageId),
+  signIn:()=>progressSync.login()
+});
 renderAccount();applyTheme(document.documentElement.dataset.theme||'light');updateToday();initialisePwa();initialiseInstallApp();if(localPreview){$('#google-login-button').disabled=true;$('#account-guest-state p').textContent='本機預覽：帳戶同步已停用';}else progressSync.initialise();loadData();

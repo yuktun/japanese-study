@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { buildCatalog, courseUrl, isOnlineReaderPage, lessonKey, materialUrl, MODULES, moduleStatus, parseCourseRoute, readerBlocks, statusLabel } from '../src/course-catalog.mjs';
+import { getIntermediateReadingLesson, isIntermediateReaderRoute, publicIntermediateReaders } from '../src/intermediate-reading-lessons.mjs';
 import { recentLessonStore } from '../src/navigation-state.mjs';
 import { validateReadingPractice } from '../src/reading-practice.mjs';
 import { buildQuestionBank, normalizeRemedial, startSession, submitAnswer, nextQuestion, validQuestion } from '../src/remedial.mjs';
@@ -37,12 +38,15 @@ for (const lesson of catalog) {
   const lessonReading = await json(`../${lesson.reading.slice(2)}`);
   assert.ok(validateReadingPractice(lessonReading, lesson.key), lesson.key);
   assert.ok(lessonReading.paragraphs.every(paragraph => paragraph.tokens?.length), 'the passage has kana annotations');
+  assert.equal(isIntermediateReaderRoute(parseCourseRoute(`#/lesson/${lesson.key}/reading`)), year4);
   if (!year4) continue;
+  const metadata = getIntermediateReadingLesson(lesson.key);
   assert.equal(reading.online.requiresAccount, lesson.key !== 'y4-intermediate-1-l05');
   assert.equal(Object.hasOwn(reading.online, 'url'), false);
   assert.deepEqual(reading.online.pages.map(page => page.page), lesson.lesson === 12 ? [11, 12] : [11]);
   assert.ok(reading.online.pages.every(page => isOnlineReaderPage(`${lesson.key}-p-${page.page}`)));
   assert.match(listening.online.url, /^https:\/\/ttrw\.jp\/static\/sound\/sound\d+\.mp3$/);
+  assert.equal(listening.online.url, metadata.recording.url);
 }
 assert.equal(isOnlineReaderPage('y4-intermediate-1-l05-p-12'), false);
 assert.equal(isOnlineReaderPage('y3-intermediate-1-l01-p-11'), false);
@@ -53,14 +57,16 @@ const combined = buildCatalog(manifest, records, {
 const fifth = combined.find(lesson => lesson.key === 'y4-intermediate-1-l05').modules;
 const sixth = combined.find(lesson => lesson.key === 'y4-intermediate-1-l06').modules;
 assert.deepEqual([moduleStatus(fifth.reading), moduleStatus(fifth.listening)], ['verified', 'online']);
-assert.equal(fifth.listening.online.paragraphAudio.ranges.length, 3);
-assert.equal(fifth.listening.online.paragraphAudio.sentences.length, 15);
-assert.ok(fifth.listening.online.paragraphAudio.sentences.every(([start, end], i, entries) =>
+const cueRanges = getIntermediateReadingLesson('y4-intermediate-1-l05').recording.paragraphAudio;
+assert.equal(cueRanges.ranges.length, 3);
+assert.equal(cueRanges.sentences.length, 15);
+assert.ok(cueRanges.sentences.every(([start, end], i, entries) =>
   end > start && (!i || start >= entries[i - 1][1])
-  && fifth.listening.online.paragraphAudio.ranges.some(([first, last]) => start >= first && end <= last)));
-assert.equal(sixth.listening.online.paragraphAudio, undefined);
-const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-assert.equal(index.match(/data-recording="([^"]+)"/)?.[1], fifth.listening.online.url);
+  && cueRanges.ranges.some(([first, last]) => start >= first && end <= last)));
+assert.equal(getIntermediateReadingLesson('y4-intermediate-1-l06').recording.paragraphAudio, undefined);
+assert.deepEqual(publicIntermediateReaders, [{
+  url: 'https://japanese-study-sync-readers.web.app/lesson-05.json', sourcePageIds: ['y4-intermediate-1-l05-p-11']
+}]);
 assert.deepEqual([moduleStatus(sixth.reading), moduleStatus(sixth.listening)], ['practice', 'unverified']);
 assert.deepEqual(parseCourseRoute(''), { view: 'courses' });
 assert.deepEqual(parseCourseRoute(courseUrl(3, 'y3-intermediate-1-l01')), {

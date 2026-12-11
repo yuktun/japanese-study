@@ -1,9 +1,10 @@
-import { buildCatalog, courseUrl, LESSON5_KEY, lessonKey, lessonUrl, MODULES, moduleStatus, parseCourseRoute, readerBlocks, statusLabel } from './course-catalog.mjs';
+import { buildCatalog, courseUrl, lessonKey, lessonUrl, MODULES, moduleStatus, parseCourseRoute, readerBlocks, statusLabel } from './course-catalog.mjs';
 import { buildQuestionBank, REMEDIAL_KEY, normalizeRemedial, startSession, submitAnswer, nextQuestion } from './remedial.mjs';
 import { escapeHtml as html, studyDetailsHtml } from './study-content.mjs';
 import { readNavigation, recentLessonStore, saveNavigation } from './navigation-state.mjs';
 import { renderReaderBlocks, renderReaderStudy, validateReaderStudy } from './lesson-reader.mjs';
-import { initialiseLesson5Reader, textbookPractice } from './lesson5-reader.mjs';
+import { initialiseIntermediateReader, textbookPractice } from './intermediate-reader.mjs';
+import { getIntermediateReadingLesson, isIntermediateReaderRoute } from './intermediate-reading-lessons.mjs';
 import { renderReadingPractice, validateReadingPractice } from './reading-practice.mjs';
 import { mountParagraphAudio } from './paragraph-audio.mjs';
 
@@ -33,60 +34,117 @@ async function cachedPrivate(url) {
   }
 }
 
-async function privateFetch(url, type) {
+async function privateFetch(url, type, signal) {
   try {
-    const response = await fetch(url, { cache: 'no-store' });
+    const response = await fetch(url, { cache: 'no-store', signal });
     if (!response.ok || !response.headers.get('Content-Type')?.startsWith(type)) {
       throw new Error('私人教材未能載入');
     }
     try {
       const cache = await caches.open(PRIVATE_CACHE);
-      await cache.put(url, response.clone());
+      if (!signal?.aborted) await cache.put(url, response.clone());
     } catch {
       // Optional media storage must not affect core app readiness.
     }
     return response;
   } catch (error) {
+    signal?.throwIfAborted();
     const cached = await cachedPrivate(url);
     if (cached?.headers.get('Content-Type')?.startsWith(type)) return cached;
     throw error;
   }
 }
 
-export function prepareLesson5Reader(localPreview, getAccountId) {
+function loadActivities(lessonKey, learningId, signal) {
+  if (!learningId) return Promise.resolve(null);
+  return privateFetch(assetUrl(learningId), 'application/json', signal).then(response => response.json())
+    .then(value => value?.key === lessonKey && value.version === 1 ? value : null)
+    .catch(() => null);
+}
+
+function accountTranslations(value, blocks) {
+  let translations = value.translations;
+  if (!translations && typeof value.translationsJson === 'string') {
+    try { translations = JSON.parse(value.translationsJson); } catch { return []; }
+  }
+  if (!translations || typeof translations !== 'object') return [];
+  if (Array.isArray(translations)) {
+    if (translations.every(entry => typeof entry === 'string')) {
+      if (translations.length !== blocks.length) return [];
+      translations = Object.fromEntries(blocks.map((block, index) => [block.id, translations[index]]));
+    } else {
+      translations = Object.fromEntries(translations.filter(entry => entry && (entry.blockId || entry.id))
+        .map(entry => [entry.blockId || entry.id, entry.zh ?? entry.text]));
+    }
+  }
+  return blocks.flatMap(({ id }) => typeof translations[id] === 'string' && translations[id].trim()
+    ? [[id, translations[id]]] : []);
+}
+
+export function prepareIntermediateReader(localPreview, getAccountId, onlineReader) {
   let metadata;
   const loadMetadata = () => {
     if (!localPreview) return undefined;
-    metadata ??= privateFetch(META_URL, 'application/json').then(response => response.json()).catch(() => undefined);
+    metadata ??= privateFetch(META_URL, 'application/json').then(response => response.json()).catch(() => {
+      metadata = undefined;
+    });
     return metadata;
   };
-  const getLesson = async () => (await loadMetadata())?.lessons?.[LESSON5_KEY];
-  const reader = initialiseLesson5Reader({
+  const getLesson = async key => (await loadMetadata())?.lessons?.[key];
+  const reader = initialiseIntermediateReader({
     local: localPreview,
-    async loadLocalReader() {
-      const module = (await getLesson())?.reading;
-      const page = module?.pages?.find(entry => entry.page === 11);
-      if (!page?.readerId) return null;
+    async loadReader(lesson, signal) {
+      if (!localPreview) {
+        const uid = getAccountId();
+        if (!uid || !onlineReader) return null;
+        const data = await Promise.all(lesson.pages.map(page => onlineReader.load(uid, page.assetId)));
+        if (signal?.aborted || getAccountId() !== uid) return null;
+        const translations = [];
+        const pages = data.flatMap((value, index) => {
+          if (!value) return [];
+          const page = lesson.pages[index];
+          const blocks = value.version === 1 && readerBlocks(JSON.parse(value.readerJson), page);
+          const study = blocks && validateReaderStudy(JSON.parse(value.studyJson), page, blocks);
+          if (!study) throw new Error('Invalid account reader');
+          translations.push(...accountTranslations(value, blocks));
+          return { ...page, blocks, study };
+        });
+        return pages.length ? { pages, activities: { translations: Object.fromEntries(translations) } } : null;
+      }
+
+      const source = await getLesson(lesson.key);
+      signal?.throwIfAborted();
+      const reading = source?.reading;
+      const localPages = lesson.pages.map(page => reading?.pages?.find(entry => entry.page === page.page));
+      if (localPages.some(page => !page?.readerId)) return null;
       const [prepared, activities] = await Promise.all([
-        fetchReaderPage(page),
-        module.learningId && privateFetch(assetUrl(module.learningId), 'application/json')
-          .then(response => response.json()).then(value => value?.key === LESSON5_KEY && value.version === 1 ? value : null)
-          .catch(() => null)
+        Promise.all(localPages.map(page => fetchReaderPage(page, signal))),
+        loadActivities(lesson.key, reading.learningId, signal)
       ]);
-      return { ...prepared, activities };
+      const audioId = source.listening?.audioId;
+      const pages = prepared.map(({ blocks, study }, index) => ({
+        ...lesson.pages[index], blocks, study,
+        ranges: audioId === lesson.recording.audioId ? paragraphRanges(activities?.audio, localPages[index], blocks, audioId) : []
+      }));
+      return { pages, activities };
     },
-    async getLocalAudio() {
-      const audioId = (await getLesson())?.listening?.audioId;
-      return audioId && assetUrl(audioId);
+    async getAudio(lesson) {
+      const audioId = (await getLesson(lesson.key))?.listening?.audioId;
+      if (!audioId) return undefined;
+      return { source: assetUrl(audioId), matchesRecording: audioId === lesson.recording.audioId };
+    },
+    mountSourceDetails(target, lesson) {
+      if (localPreview && !lesson.publicReader) return mountPrivateReadingSources(target, getLesson(lesson.key));
     },
     applyRate(entry, audio) {
-      audio.after(document.createRange().createContextualFragment(narrationRateControl('lesson5-narration-rate')));
+      audio.after(document.createRange().createContextualFragment(narrationRateControl('reader-narration-rate')));
       initialiseNarrationRate(entry, audio);
     },
     getRate: savedNarrationRate,
-    getAccountId
+    getAccountId,
+    signIn: onlineReader?.signIn
   });
-  return { ...reader, loadMetadata };
+  return { reader, loadMetadata };
 }
 
 function initialisePrivateTools(lessons) {
@@ -179,14 +237,14 @@ function readerLayout(page) {
   </details>`;
 }
 
-async function fetchReaderPage(page) {
-  const response = await privateFetch(assetUrl(page.readerId), 'application/json');
+async function fetchReaderPage(page, signal) {
+  const response = await privateFetch(assetUrl(page.readerId), 'application/json', signal);
   const blocks = readerBlocks(await response.json(), page);
   if (!blocks) throw new Error('Invalid reader');
   let study;
   if (page.studyId) {
     try {
-      const supplement = await privateFetch(assetUrl(page.studyId), 'application/json');
+      const supplement = await privateFetch(assetUrl(page.studyId), 'application/json', signal);
       study = validateReaderStudy(await supplement.json(), page, blocks);
     } catch {
       // Keep the checked text available if the annotation sidecar is unavailable.
@@ -296,75 +354,8 @@ async function loadPageImage(root, page, media) {
   }
 }
 
-async function renderOnlineReading(content, lesson, pageId, media) {
-  const { pages } = lesson.modules.reading.online;
-  const page = pages.find(entry => `p-${entry.page}` === pageId) || pages[0];
-  const narration = lesson.modules.listening;
-  content.innerHTML = `<section class="original-section online-material">
-    <p class="content-origin">原課本 · 文字版 · 原書第 ${page.printedPage} 頁</p>
-    <h3 lang="ja">読みましょう</h3>
-    ${pages.length > 1 ? `<nav class="reader-pages" aria-label="本篇閱讀頁">
-      ${pages.map(entry => `<a href="${lessonUrl(lesson.key, 'reading', `p-${entry.page}`)}"
-        ${entry === page ? 'aria-current="page"' : ''}>原書第 ${entry.printedPage} 頁</a>`).join('')}
-      </nav>` : ''}
-    <div class="online-reading-text"></div>
-    ${narration.available ? '<div class="online-reading-player"></div>' : ''}
-  </section>`;
-  const player = content.querySelector('.online-reading-player');
-  if (player && !narration.audioId) renderOnlineNarration(player, narration.online);
-  await Promise.all([
-    loadOnlineReader(content.querySelector('.online-reading-text'), `${lesson.key}-p-${page.page}`, media),
-    player && narration.audioId ? renderNarration(player, narration, media) : undefined
-  ]);
-}
-
-async function loadOnlineReader(view, id, media) {
-  const { onlineReader, getAccountId } = media;
-  const uid = getAccountId();
-  if (!onlineReader) {
-    view.textContent = '網站文字版需連線並登入。';
-    return;
-  }
-  if (!uid) {
-    view.innerHTML = '<p>用你的 Google 帳戶登入即可閱讀全文。</p><button type="button" class="course-primary">用 Google 登入</button><p class="course-note" role="status"></p>';
-    const button = view.querySelector('button');
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      try { await onlineReader.signIn(); }
-      catch (error) {
-        if (button.isConnected) view.querySelector('[role="status"]').textContent = error.message;
-      } finally { button.disabled = false; }
-    });
-    return;
-  }
-  const isCurrent = () => media.isCurrent() && getAccountId() === uid;
-  view.innerHTML = '<p role="status">正在載入正文…</p>';
-  try {
-    const data = await onlineReader.load(uid, id);
-    if (!isCurrent()) return;
-    if (!data) {
-      view.textContent = '目前登入嘅帳戶未有本課文字版。';
-      return;
-    }
-    const page = { assetId: id };
-    const blocks = data.version === 1 && readerBlocks(JSON.parse(data.readerJson), page);
-    const study = blocks && validateReaderStudy(JSON.parse(data.studyJson), page, blocks);
-    if (!study) throw new Error('Invalid reader');
-    renderReaderView(view, blocks, study, '正文及假名讀音已對照原書。');
-  } catch {
-    if (!isCurrent()) return;
-    view.innerHTML = `<p role="status">暫時載入唔到全文，請檢查連線後重試。</p>
-      <button type="button">重試</button>`;
-    view.querySelector('button').addEventListener('click', () => loadOnlineReader(view, id, media), { once: true });
-  }
-}
-
 async function renderReading(content, lesson, media, pageId) {
   const module = lesson.modules.reading;
-  if (!module.assetId && module.online) {
-    await renderOnlineReading(content, lesson, pageId, media);
-    return;
-  }
   if (!module.available) {
     content.innerHTML = '<div class="course-empty"><h3>未有閱讀資料</h3><p>可先使用本課生字、文法與原創練習。</p></div>';
     return;
@@ -375,9 +366,7 @@ async function renderReading(content, lesson, media, pageId) {
   const pdf = assetUrl(module.assetId) + (page ? `#page=${encodeURIComponent(page.page)}` : '');
   const narration = lesson.modules.listening;
   const dialogue = module.kind === 'dialogue';
-  const activities = module.learningId ? privateFetch(assetUrl(module.learningId), 'application/json')
-    .then(response => response.json()).then(value => value?.key === lesson.key && value.version === 1 ? value : null)
-    .catch(() => null) : Promise.resolve(null);
+  const activities = loadActivities(lesson.key, module.learningId);
   const pageData = page?.readerId ? fetchReaderPage(page) : null;
   content.innerHTML = `<section class="original-section">
     <p class="content-origin">${dialogue ? '原課本會話' : '原課本'} · 私人本機來源</p>
@@ -389,8 +378,7 @@ async function renderReading(content, lesson, media, pageId) {
     ${pageId && !requested && page ? '<p class="course-note" role="status">找不到指定閱讀頁，已開啟本篇第一頁。</p>' : ''}
     ${page ? readerLayout(page) : '<p>原文尚待核對。</p>'}
     ${module.learningId ? '<details class="official-learning"><summary>課文繁中翻譯同理解練習</summary><div></div></details>' : ''}
-    <div class="private-source-actions"><button type="button" id="download-private">準備本課閱讀離線副本</button></div>
-    <p class="private-offline-status" id="private-offline-status" role="status">正在檢查閱讀離線副本…</p>
+    ${privateReadingDownloadControls}
     ${referenceLinks(lesson, pdf)}
   </section>`;
   const activityPanel = content.querySelector('.official-learning');
@@ -430,6 +418,25 @@ async function renderReading(content, lesson, media, pageId) {
     if (entry.readerId) required.push([entry.readerId, 'application/json', entry]);
     if (entry.studyId) required.push([entry.studyId, 'application/json', entry]);
   }
+  const refreshStatus = attachPrivateReadingDownload(content, required, media.isCurrent);
+  if (page) {
+    let imageRequest;
+    const showScan = () => imageRequest ??= loadPageImage(content, page, media);
+    const scan = content.querySelector('.reader-scan');
+    scan.addEventListener('toggle', () => {
+      if (!scan.open || page.readerId) return;
+      void showScan();
+    });
+    await loadReader(content, page, media.isCurrent, activities, narration.audioId, pageData, showScan);
+  }
+  if (media.isCurrent()) await refreshStatus();
+}
+
+const privateReadingDownloadControls = `<div class="private-source-actions">
+  <button type="button" id="download-private">準備本課閱讀離線副本</button></div>
+  <p class="private-offline-status" id="private-offline-status" role="status">正在檢查閱讀離線副本…</p>`;
+
+function attachPrivateReadingDownload(content, required, isCurrent) {
   const status = content.querySelector('#private-offline-status');
   const refreshStatus = async () => {
     const copies = await Promise.all(required.map(async ([id, type, sourcePage]) => {
@@ -446,7 +453,7 @@ async function renderReading(content, lesson, media, pageId) {
         return false;
       }
     }));
-    if (!media.isCurrent()) return;
+    if (!isCurrent()) return;
     status.textContent = copies.every(Boolean) ? '本課閱讀副本已可離線使用。'
       : copies.some(Boolean) ? '已儲存部分閱讀資料，整課閱讀副本尚未完成。'
         : '本課閱讀尚未準備離線副本。';
@@ -459,22 +466,32 @@ async function renderReading(content, lesson, media, pageId) {
       for (const [id, type] of required) await privateFetch(assetUrl(id), type);
       await refreshStatus();
     } catch {
-      status.textContent = '離線下載未完成，請保持本機服務連線後重試。';
+      if (isCurrent()) status.textContent = '離線下載未完成，請保持本機服務連線後重試。';
     } finally {
       button.disabled = false;
     }
   });
-  if (page) {
-    let imageRequest;
-    const showScan = () => imageRequest ??= loadPageImage(content, page, media);
-    const scan = content.querySelector('.reader-scan');
-    scan.addEventListener('toggle', () => {
-      if (!scan.open || page.readerId) return;
-      void showScan();
-    });
-    await loadReader(content, page, media.isCurrent, activities, narration.audioId, pageData, showScan);
-  }
-  if (media.isCurrent()) await refreshStatus();
+  return refreshStatus;
+}
+
+function mountPrivateReadingSources(target, sourcePromise) {
+  let active = true;
+  const isCurrent = () => active && target.isConnected;
+  void sourcePromise.then(source => {
+    const reading = source?.reading;
+    if (!isCurrent() || !reading?.pages?.length) return;
+    const required = [];
+    if (reading.learningId) required.push([reading.learningId, 'application/json']);
+    if (source.listening?.audioId) required.push([source.listening.audioId, 'audio/']);
+    for (const page of reading.pages) {
+      if (page.readerId) required.push([page.readerId, 'application/json', page]);
+      if (page.studyId) required.push([page.studyId, 'application/json', page]);
+    }
+    if (!required.length) return;
+    target.innerHTML = privateReadingDownloadControls;
+    void attachPrivateReadingDownload(target, required, isCurrent)();
+  });
+  return () => { active = false; };
 }
 
 function referenceLinks(lesson, original) {
@@ -531,7 +548,7 @@ function narrationRateControl(id = 'narration-rate') {
 function renderOnlineNarration(content, source) {
   const url = html(source.url);
   content.innerHTML = `<div class="online-narration">
-    <p class="content-origin">${source.paragraphAudio ? '課本原聲' : '課文朗讀'} · 天天日文 · 需連線 · 未逐句核對</p>
+    <p class="content-origin">課文朗讀 · 天天日文 · 需連線 · 未逐句核對</p>
     ${narrationControls(source.url, 'none')}
     <p class="course-note" role="status"></p>
     <a href="${url}" target="_blank" rel="noopener noreferrer">另開錄音 ↗</a>
@@ -589,15 +606,14 @@ async function renderListening(content, module, media) {
 }
 
 export async function initialiseCourseApp({ manifest, items, references, switchView, openReview,
-  getReviewProgress, getAccountId, restoreLibrary, localPreview, onlineReader, speak, getReading, lesson5Reader }) {
+  getReviewProgress, getAccountId, restoreLibrary, localPreview, speak, getReading, intermediateReader }) {
   const coursesPanel = document.querySelector('#courses-view');
   const lessonPanel = document.querySelector('#lesson-view');
   const lessonHeading = document.querySelector('#lesson-route-heading');
   const lessonContent = document.querySelector('#lesson-route-content');
-  lesson5Reader.useCourse({
-    vocabulary: items.filter(item => item.type === 'vocabulary' && lessonKey(item) === LESSON5_KEY),
-    getReading
-  });
+  const { reader, loadMetadata } = intermediateReader;
+  const vocabulary = key => items.filter(item => item.type === 'vocabulary' && lessonKey(item) === key);
+  reader.useCourse({ vocabulary, getReading });
   let practiceController;
   lessonPanel.addEventListener('play', event => {
     if (event.target.tagName !== 'AUDIO') return;
@@ -605,7 +621,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     for (const audio of lessonPanel.querySelectorAll('audio')) if (audio !== event.target) audio.pause();
   }, true);
   const remedialPanel = document.querySelector('#remedial-view');
-  const metadata = await lesson5Reader.loadMetadata();
+  const metadata = await loadMetadata();
   if (localPreview) initialisePrivateTools(metadata?.lessons);
   const catalog = buildCatalog(manifest, items, metadata?.lessons);
   const bank = buildQuestionBank(catalog, items);
@@ -680,27 +696,26 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const url = location.href;
     scrollFrame = setTimeout(() => { if (url === location.href) saveCoursePosition(); }, 100);
   }, { passive: true });
-  const clearOnlineReader = () => {
-    const reader = lessonPanel.querySelector('.online-reading-text');
-    reader?.querySelector('audio')?.pause();
-    reader?.replaceChildren();
+  const accountReaderActive = () => {
+    const lesson = getIntermediateReadingLesson(activeRoute?.key);
+    return !localPreview && lesson && !lesson.publicReader && activeRoute.module === 'reading';
   };
   window.addEventListener('pagehide', () => {
     saveCoursePosition();
     practiceController?.stop();
-    lesson5Reader.stop();
-    if (onlineReader) {
+    reader.stop();
+    if (accountReaderActive()) {
       ++renderToken;
-      clearOnlineReader();
+      reader.show({ view: 'courses' });
     }
   });
   window.addEventListener('pageshow', event => {
-    if (onlineReader && event.persisted && activeRoute?.module === 'reading' && activeRoute.key !== LESSON5_KEY) void navigate();
+    if (event.persisted && accountReaderActive()) void navigate();
   });
   window.addEventListener('jp-study-account-changed', () => {
-    clearOnlineReader();
     if (activeRoute?.view === 'courses') renderCourses(activeRoute.year);
-    if (onlineReader && activeRoute?.key !== LESSON5_KEY && ['reading', 'listening'].includes(activeRoute?.module)) void navigate();
+    if (accountReaderActive() || (!localPreview && !isIntermediateReaderRoute(activeRoute)
+        && ['reading', 'listening'].includes(activeRoute?.module))) void navigate();
   });
   window.addEventListener('jp-study-reference-loaded', event => {
     if (activeRoute?.module !== 'grammar' || activeRoute.key !== event.detail) return;
@@ -775,10 +790,10 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       lessonContent.innerHTML = `<h1>找不到這課</h1>${backLink}`;
       return;
     }
-    if (lesson.key === LESSON5_KEY && type === 'reading') {
+    if (isIntermediateReaderRoute(route) && type === 'reading') {
       lessonHeading.replaceChildren();
       lessonContent.replaceChildren();
-      return lesson5Reader.documentTitle;
+      return reader.documentTitle;
     }
     const module = lesson.modules[type];
     const index = lessonIndex.get(lesson.key);
@@ -833,8 +848,8 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const token = renderToken;
     const media = {
       isCurrent: () => token === renderToken,
-      getAccountId, onlineReader,
-      vocabulary: items.filter(item => item.type === 'vocabulary' && lessonKey(item) === lesson.key),
+      getAccountId,
+      vocabulary: vocabulary(lesson.key),
       async load(id, mediaType) {
         const response = await privateFetch(assetUrl(id), mediaType);
         const blob = await response.blob();
@@ -844,8 +859,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         return url;
       }
     };
-    const textbookRecording = Boolean(lesson.modules.listening.online?.paragraphAudio);
-    if (type === 'listening' && textbookRecording) {
+    if (type === 'listening' && module.online?.shared) {
       if (media.isCurrent()) content.insertAdjacentHTML('beforeend',
         `<p><a href="${lessonUrl(lesson.key, 'reading')}">睇課文及播放本段 →</a></p>`);
       return;
@@ -858,7 +872,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const dialogue = type === 'listening' && lesson.local.reading?.kind === 'dialogue'
       && lesson.local.reading.pages.some(page => page.readerId);
     const original = type === 'reading'
-      ? Boolean(module.pages?.some(page => page.readerId) || (onlineReader && getAccountId() && module.online))
+      ? Boolean(module.pages?.some(page => page.readerId))
       : Boolean(module.audioId || module.online || dialogue);
     const practicePlaceholder = '<div class="lesson-reading-practice"><p role="status">正在載入本課練習…</p></div>';
     content.innerHTML = `${original ? '<div class="lesson-original"></div>' : ''}
@@ -980,17 +994,16 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const token = ++renderToken;
     practiceController?.stop();
     practiceController = undefined;
-    clearOnlineReader();
     activeRoute = route;
     activeUrl = location.href;
     const position = readNavigation(route.view);
     const resume = resumeReaderPosition;
     resumeReaderPosition = null;
-    const preserveEarlyReader = !previous && !lesson5Reader.root.hidden
-      && route.key === LESSON5_KEY && route.module === 'reading';
-    const readerReady = lesson5Reader.show(route);
+    const preserveEarlyReader = !previous && reader.root && !reader.root.hidden
+      && isIntermediateReaderRoute(route) && route.module === 'reading';
+    const readerReady = reader.show(route);
     lessonPanel.querySelectorAll('audio').forEach(audio => {
-      if (!lesson5Reader.root.contains(audio)) audio.pause();
+      if (!reader.root?.contains(audio)) audio.pause();
     });
     objectUrls.forEach(url => URL.revokeObjectURL(url));
     objectUrls = [];
@@ -1016,7 +1029,9 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     if (view === 'library') restoreLibrary(route, position);
     if (view === 'remedial') renderRemedial();
     if (route.view === 'lesson') {
-      const anchor = resume || position?.readerPosition;
+      const pageAnchor = route.module === 'reading' && getIntermediateReadingLesson(route.key)?.pages
+        .some(page => `p-${page.page}` === route.itemId) ? route.itemId : null;
+      const anchor = resume || position?.readerPosition || pageAnchor;
       rememberLesson(route, anchor || null);
       const target = await renderLesson(route);
       if (anchor) await readerReady;
@@ -1024,7 +1039,8 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       if (preserveEarlyReader && !position && !anchor) return;
       if (anchor) {
         const readerTarget = [...lessonPanel.querySelectorAll('[data-sentence-id], [data-block-id], [data-reading-position]')]
-          .find(node => node.dataset.sentenceId === anchor || node.dataset.blockId === anchor || node.dataset.readingPosition === anchor);
+          .find(node => node.getClientRects().length
+            && (node.dataset.sentenceId === anchor || node.dataset.blockId === anchor || node.dataset.readingPosition === anchor));
         if (readerTarget) readerTarget.scrollIntoView({ block: 'start' });
         else if (position) window.scrollTo(0, position.scroll);
       } else if (position) {

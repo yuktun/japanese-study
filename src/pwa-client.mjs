@@ -1,4 +1,5 @@
-import {LESSON5_KEY,parseCourseRoute} from './course-catalog.mjs';
+import {parseCourseRoute} from './course-catalog.mjs';
+import {isIntermediateReaderRoute} from './intermediate-reading-lessons.mjs';
 
 const UPDATE_CHECK_INTERVAL=5*60*1000;
 
@@ -50,7 +51,7 @@ export function initialisePwa(){
     const {ready,state,downloading,updateAvailable,readerMissing,completed=0,total=0,bytes,estimatedBytes,error,cancelled}=pack||{};
     const previous=ready?'舊版基本教材仍可離線使用。':'';
     let text=labels[state]||'正在檢查基本教材的離線狀態…';
-    if(readerMissing&&ready)text='基本教材已可離線使用。《地圖》正文尚未下載。';
+    if(readerMissing&&ready)text='基本教材已可離線使用。公開課文尚未下載。';
     if(updateAvailable&&ready)text='有新版基本教材可下載，現有副本仍可離線使用。';
     if(cancelled)text=`已取消下載。${previous}`;
     if(error)text=`${errors[error]||errors.storage}${previous}`;
@@ -86,8 +87,8 @@ export function initialisePwa(){
     checkStatus.hidden=!text;
   };
   const syncUpdatePrompt=()=>{
-    const {key,module}=parseCourseRoute(location.hash);
-    const reading=key===LESSON5_KEY&&module==='reading';
+    const route=parseCourseRoute(location.hash);
+    const reading=route.module==='reading'&&isIntermediateReaderRoute(route);
     const pending=Boolean(registration?.waiting&&navigator.serviceWorker.controller);
     update.hidden=!pending||reading||updateDismissed;
     if(manualCheckInProgress)return;
