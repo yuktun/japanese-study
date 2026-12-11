@@ -344,6 +344,30 @@ html[data-theme="dark"] .reading-practice {
   margin: 0;
 }
 
+.reading-practice[data-practice-embedded] .rp-modes {
+  flex-wrap: nowrap;
+  margin-block-end: 8px;
+  padding: 7px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 7px;
+  scrollbar-width: thin;
+}
+
+.reading-practice[data-practice-embedded] .rp-modes button {
+  flex: none;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 999px;
+  font-size: .9rem;
+  white-space: nowrap;
+}
+
+.reading-practice[data-practice-embedded] .rp-modes [aria-pressed="false"]:not(:hover) {
+  border-color: var(--line);
+  background: var(--paper);
+}
+
 .reading-practice[data-practice-embedded] .rp-workspace {
   margin: 0;
 }
@@ -366,7 +390,7 @@ html[data-theme="dark"] .reading-practice {
 }
 
 .reading-practice[data-practice-embedded] :is(.rp-panel-heading h4, .rp-evidence-option) {
-  scroll-margin-top: 10rem;
+  scroll-margin-top: var(--lesson5-controls-clearance, 10rem);
 }
 
 .reading-practice[data-practice-embedded] .rp-assessment {

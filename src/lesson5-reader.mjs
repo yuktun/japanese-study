@@ -63,7 +63,10 @@ export function initialiseLesson5Reader({ local, loadLocalReader, getLocalAudio,
   const extensionBody = root.querySelector('[data-lesson5-extension]');
   const status = root.querySelector('.lesson5-reader-status');
   const retry = root.querySelector('[data-reader-retry]');
-  const exercise = root.querySelector('[data-reading-exercise]');
+  const display = root.querySelector('[data-reader-display]');
+  const displayGroup = root.querySelector('[data-reader-display-group]');
+  const displaySettings = root.querySelector('[data-reader-display-settings]');
+  const translation = root.querySelector('[data-reader-translation]');
   const furigana = root.querySelector('[data-reader-furigana]');
   const shadowing = root.querySelector('[data-reader-sentences]');
   const modeButtons = [...root.querySelectorAll('[data-reader-mode]')];
@@ -82,6 +85,8 @@ export function initialiseLesson5Reader({ local, loadLocalReader, getLocalAudio,
   let articleRequest;
   let extensionRequest;
   let mode = 'original';
+  let practiceMode = 'questions';
+  let showTranslation = false;
   let showSentences = true;
   let size = 1.15;
   try {
@@ -108,21 +113,47 @@ export function initialiseLesson5Reader({ local, loadLocalReader, getLocalAudio,
   }
 
   function selectMode(next) {
-    mode = next;
-    const isPractice = PRACTICE_MODES.includes(mode);
+    const isPractice = next === 'practice' && Boolean(official);
+    mode = isPractice ? 'practice' : 'original';
     body.hidden = isPractice;
     practiceBody.hidden = !isPractice;
     for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.readerMode === mode));
-    for (const line of translations) line.hidden = mode !== 'translation';
-    exercise.value = isPractice ? mode : '';
-    if (!isPractice || !official) return;
+    for (const option of [translation, shadowing, smaller, larger]) option.hidden = isPractice;
+    display.disabled = isPractice && furigana.disabled;
+    if (!isPractice) {
+      practiceController?.stop();
+      return;
+    }
     segmentController?.stop();
-    if (practiceController) practiceController.openMode(mode);
+    if (practiceController) practiceController.openMode(practiceMode);
     else practiceController = renderReadingPractice(practiceBody, official, {
-      official: true, embedded: true, mode, vocabulary, accountId: getAccountId(),
+      official: true, embedded: true, mode: practiceMode, vocabulary, accountId: getAccountId(),
       furigana: furigana.getAttribute('aria-pressed') === 'true',
-      onModeChange: changed => { mode = changed; exercise.value = changed; }
+      onModeChange: changed => { practiceMode = changed; }
     });
+  }
+
+  function setDisplayOpen(open) {
+    display.setAttribute('aria-expanded', String(open));
+    displaySettings.hidden = !open;
+  }
+
+  function setTranslation(visible) {
+    showTranslation = visible && !translation.disabled;
+    translation.setAttribute('aria-pressed', String(showTranslation));
+    for (const line of translations) line.hidden = !showTranslation;
+  }
+
+  function toggleTranslation() {
+    const toolbarBottom = toolbar.getBoundingClientRect().bottom;
+    const paragraph = [...body.querySelectorAll('.reader-block > p:not(.reader-translation)')]
+      .find(node => node.getBoundingClientRect().bottom > toolbarBottom);
+    const before = paragraph?.getBoundingClientRect().top;
+    setTranslation(!showTranslation);
+    if (paragraph) {
+      const offset = paragraph.getBoundingClientRect().top - before;
+      if (offset) window.scrollBy({ top: offset, behavior: 'instant' });
+    }
   }
 
   function resize(delta) {
@@ -136,6 +167,8 @@ export function initialiseLesson5Reader({ local, loadLocalReader, getLocalAudio,
   }
 
   function switchMode(next) {
+    setDisplayOpen(false);
+    if (next === mode) return;
     const needsScroll = content.getBoundingClientRect().top < toolbar.getBoundingClientRect().bottom - 1;
     selectMode(next);
     if (needsScroll) content.scrollIntoView({ block: 'start' });
@@ -158,12 +191,12 @@ export function initialiseLesson5Reader({ local, loadLocalReader, getLocalAudio,
       block.append(line);
       return line;
     }).filter(Boolean);
-    for (const button of modeButtons) button.disabled = button.dataset.readerMode === 'translation' && translations.length !== blocks.length;
-    exercise.disabled = !official;
+    for (const button of modeButtons) button.disabled = button.dataset.readerMode === 'practice' && !official;
+    translation.disabled = translations.length !== blocks.length;
     furigana.disabled = !study;
     resize(0);
-    const supported = mode === 'translation' ? translations.length === blocks.length : mode === 'original' || official;
-    selectMode(supported ? mode : 'original');
+    setTranslation(showTranslation);
+    selectMode(mode);
     status.textContent = '';
     retry.hidden = true;
   }
@@ -203,6 +236,7 @@ export function initialiseLesson5Reader({ local, loadLocalReader, getLocalAudio,
   }
 
   function stop() {
+    setDisplayOpen(false);
     segmentController?.stop();
     audioEntry.querySelector('audio')?.pause();
     practiceController?.stop();
@@ -218,13 +252,20 @@ export function initialiseLesson5Reader({ local, loadLocalReader, getLocalAudio,
       return;
     }
     const changedModule = root.dataset.view !== route.module;
+    if (changedModule || hash !== location.hash) setDisplayOpen(false);
     if (changedModule) segmentController?.stop();
     root.dataset.view = route.module;
     if (route.module === 'reading') {
       if (changedModule || hash !== location.hash) {
-        const next = [...PRACTICE_MODES, 'translation'].includes(route.mode) ? route.mode : 'original';
+        const isPractice = PRACTICE_MODES.includes(route.mode);
+        const next = isPractice ? 'practice' : 'original';
+        if (isPractice) practiceMode = route.mode;
+        showTranslation = route.mode === 'translation';
         if (status.textContent) mode = next;
-        else selectMode(next);
+        else {
+          setTranslation(showTranslation);
+          selectMode(next);
+        }
       }
       hash = location.hash;
       return loadArticle();
@@ -251,7 +292,7 @@ export function initialiseLesson5Reader({ local, loadLocalReader, getLocalAudio,
     extensionController = undefined;
     extensionRequest = undefined;
     if (root.hidden || root.dataset.view !== 'reading') return;
-    if (official && PRACTICE_MODES.includes(mode)) selectMode(mode);
+    if (official && mode === 'practice') selectMode(mode);
     if (extensionDetails.open) void loadExtension();
   }
 
@@ -281,7 +322,19 @@ export function initialiseLesson5Reader({ local, loadLocalReader, getLocalAudio,
 
   retry.addEventListener('click', () => void loadArticle());
   for (const button of modeButtons) button.addEventListener('click', () => switchMode(button.dataset.readerMode));
-  exercise.addEventListener('change', () => switchMode(exercise.value || 'original'));
+  display.addEventListener('click', () => setDisplayOpen(displaySettings.hidden));
+  translation.addEventListener('click', toggleTranslation);
+  function dismissDisplayFromOutside(event) {
+    if (!displaySettings.hidden && !displayGroup.contains(event.target)) setDisplayOpen(false);
+  }
+  document.addEventListener('click', dismissDisplayFromOutside);
+  document.addEventListener('focusin', dismissDisplayFromOutside);
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || displaySettings.hidden) return;
+    event.preventDefault();
+    setDisplayOpen(false);
+    display.focus({ preventScroll: true });
+  });
   shadowing.addEventListener('click', () => {
     showSentences = !showSentences;
     try { localStorage.setItem(SHADOWING_KEY, showSentences ? 'on' : 'off'); } catch {}

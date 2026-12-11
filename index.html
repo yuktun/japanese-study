@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="日語溫習">
   <title>日本語 Review Room</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="modulepreload" href="./assets/app.bundle.js?v=year4-lesson5-study2">
+  <link rel="modulepreload" href="./assets/app.bundle.js?v=year4-lesson5-polish">
   <script>
     (() => {
       const reader = /^#\/lesson\/y4-intermediate-1-l05\/reading(\?|$)/.test(location.hash);
@@ -41,12 +41,12 @@
     html[data-lesson5-first-paint] #lesson-view{max-width:740px;margin:auto;padding:max(12px,env(safe-area-inset-top)) 16px}
     html[data-lesson5-first-paint] #lesson5-reader-entry [data-lesson5-tabs]{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;margin-block:12px}
     html[data-lesson5-first-paint] #lesson5-reader-entry h1{text-align:center;font:2.2rem serif}
-    html[data-lesson5-first-paint] #lesson5-reader-entry [data-reader-mode-controls]{display:grid;gap:5px}
+    html[data-lesson5-first-paint] #lesson5-reader-entry [data-reader-mode-controls]{display:flex;align-items:center;gap:6px}
     html[data-lesson5-first-paint] #lesson5-audio-entry audio{width:100%;min-width:0}
     html[data-lesson5-first-paint] #lesson5-audio-entry a{color:inherit}
     #lesson5-reader-entry[data-view="listening"] [data-reader-only]{display:none}
   </style>
-  <link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-study2" id="app-stylesheet" media="print"
+  <link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-polish" id="app-stylesheet" media="print"
     onload="this.media='all';delete document.documentElement.dataset.lesson5FirstPaint">
   <script>
     (() => {
@@ -56,7 +56,7 @@
       else sheet.media = 'all';
     })();
   </script>
-  <noscript><link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-study2"></noscript>
+  <noscript><link rel="stylesheet" href="./assets/app.bundle.css?v=year4-lesson5-polish"></noscript>
 </head>
 <body>
   <div class="app-shell">
@@ -118,31 +118,27 @@
               <p data-audio-status role="status"></p>
             </div>
             <div data-reader-only data-reader-mode-controls>
-              <div role="group" aria-label="課文和練習">
-                <button type="button" data-reader-mode="original" aria-pressed="true" disabled>原文</button>
-                <button type="button" data-reader-mode="translation" aria-pressed="false" disabled>繁中翻譯</button>
-                <select data-reading-exercise aria-label="選擇課文練習" disabled>
-                  <option value="">練習</option>
-                  <option value="questions">閱讀問題</option>
-                  <option value="evidence">原文找答案</option>
-                  <option value="vocabulary">單字練習</option>
-                  <option value="exam">模擬考試</option>
-                  <option value="wrong">錯題重溫</option>
-                </select>
+              <div data-reader-segments role="group" aria-label="課文和練習">
+                <button type="button" data-reader-mode="original" aria-pressed="true" aria-controls="lesson5-reading-text" disabled>課文</button>
+                <button type="button" data-reader-mode="practice" aria-pressed="false" aria-controls="lesson5-reading-practice" disabled>課後練習</button>
               </div>
-              <div role="group" aria-label="閱讀顯示">
-                <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
-                <button type="button" data-reader-sentences aria-pressed="false" disabled>逐句跟讀</button>
-                <button type="button" data-reader-smaller aria-label="縮小正文字體" disabled>A−</button>
-                <button type="button" data-reader-larger aria-label="放大正文字體" disabled>A＋</button>
+              <div data-reader-display-group>
+                <button type="button" data-reader-display aria-expanded="false" aria-controls="lesson5-display-settings" disabled>顯示</button>
+                <div id="lesson5-display-settings" data-reader-display-settings role="group" aria-label="閱讀顯示" hidden>
+                  <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
+                  <button type="button" data-reader-sentences aria-pressed="false" disabled>逐句跟讀</button>
+                  <button type="button" data-reader-translation aria-pressed="false" disabled>繁中翻譯</button>
+                  <button type="button" data-reader-smaller aria-label="縮小正文字體" disabled>A−</button>
+                  <button type="button" data-reader-larger aria-label="放大正文字體" disabled>A＋</button>
+                </div>
               </div>
             </div>
           </div>
           <div data-reader-only class="lesson5-content">
             <p class="lesson5-reader-status" data-audio-loading role="status">正在載入課文…</p>
             <button type="button" data-reader-retry hidden>重新載入課文</button>
-            <article class="reader-body" lang="ja" aria-label="地図" hidden></article>
-            <div data-lesson5-practice hidden></div>
+            <article id="lesson5-reading-text" class="reader-body" lang="ja" aria-label="地図" hidden></article>
+            <div id="lesson5-reading-practice" data-lesson5-practice hidden></div>
             <details class="lesson5-extra-practice">
               <summary>原創延伸閱讀</summary>
               <div data-lesson5-extension></div>
@@ -447,7 +443,7 @@
         document.querySelector('#courses-view [role="status"]').textContent = '正在載入新版 App…';
         await activateCompatibleWorker();
       }
-      await import('./assets/app.bundle.js?v=year4-lesson5-study2');
+      await import('./assets/app.bundle.js?v=year4-lesson5-polish');
     } catch (error) {
       console.error(error);
       const status = document.querySelector('#courses-view [role="status"]');

@@ -179,21 +179,23 @@ export function renderReadingPractice(root, data, options = {}) {
   let cancelSpeech;
   let session;
 
-  instance.innerHTML = `${embedded ? '' : `<header class="rp-header">
+  const modeControls = `<div class="rp-modes" role="group" aria-label="${listening ? '聆聽練習模式' : '閱讀練習模式'}">
+    ${Object.entries(modes).filter(([value]) => supportsMode(value)).map(([value, label]) => `<button type="button" data-practice-mode="${value}" aria-pressed="false">${label}</button>`).join('')}
+  </div>`;
+  instance.innerHTML = `${embedded ? modeControls : `<header class="rp-header">
     <p class="rp-origin">${sourceLabel}</p>
     <h3 data-practice-title></h3>
     <p class="rp-guide">${html(data.guide)}</p>
   </header>
   <div class="rp-toolbar">
-    <div class="rp-modes" role="group" aria-label="${listening ? '聆聽練習模式' : '閱讀練習模式'}">
-      ${Object.entries(modes).map(([value, label]) => `<button type="button" data-practice-mode="${value}" aria-pressed="false">${label}</button>`).join('')}
-    </div>
+    ${modeControls}
     <label class="rp-toggle"><input type="checkbox" data-furigana-toggle${showFurigana ? ' checked' : ''}> 顯示平假名</label>
   </div>`}
   <div class="rp-workspace" data-practice-workspace></div>
   <p class="rp-speech-status" role="status"></p>`;
   root.replaceChildren(instance);
   const heading = instance.querySelector('[data-practice-title]');
+  const modeGroup = instance.querySelector('.rp-modes');
   const workspace = instance.querySelector('[data-practice-workspace]');
   const speechStatus = instance.querySelector('.rp-speech-status');
 
@@ -398,13 +400,29 @@ export function renderReadingPractice(root, data, options = {}) {
     return `<div class="rp-assessment">${listening ? source + question : question + source}</div>`;
   }
 
+  function revealActiveMode() {
+    if (!embedded) return;
+    const view = root.ownerDocument.defaultView;
+    function reveal() {
+      if (modeGroup.scrollWidth <= modeGroup.clientWidth) return;
+      const active = modeGroup.querySelector('[aria-pressed="true"]');
+      const row = modeGroup.getBoundingClientRect();
+      const pill = active.getBoundingClientRect();
+      const padding = Number.parseFloat(view.getComputedStyle(modeGroup).paddingInlineStart);
+      if (pill.left < row.left + padding) modeGroup.scrollLeft += Math.floor(pill.left - row.left - padding);
+      else if (pill.right > row.right - padding) modeGroup.scrollLeft += Math.ceil(pill.right - row.right + padding);
+    }
+    if (modeGroup.clientWidth) reveal();
+    else view.requestAnimationFrame(reveal); // The lesson view may become visible after routing selects its mode.
+  }
+
   function paint(focus) {
     instance.dataset.practiceActiveMode = mode;
     if (heading) {
       heading.lang = showTranscript ? 'ja' : '';
       heading.innerHTML = showTranscript ? ruby(data.titleTokens, data.title) : '聆聽練習';
     }
-    for (const button of instance.querySelectorAll('[data-practice-mode]')) {
+    for (const button of modeGroup.querySelectorAll('[data-practice-mode]')) {
       button.setAttribute('aria-pressed', String(button.dataset.practiceMode === mode));
     }
     if (mode === 'original' || mode === 'translation') workspace.innerHTML = passage();
@@ -434,6 +452,7 @@ export function renderReadingPractice(root, data, options = {}) {
       }
     }
     paint(focus);
+    revealActiveMode();
     if (changed) onModeChange?.(mode);
   }
 
@@ -481,7 +500,7 @@ export function renderReadingPractice(root, data, options = {}) {
       recordAnswer(Number(button.dataset.practiceAnswerOption));
     }
     const nextMode = button?.dataset.practiceMode;
-    if (nextMode && nextMode !== mode) openMode(nextMode, 'h4[tabindex]');
+    if (nextMode && nextMode !== mode) openMode(nextMode, embedded ? undefined : 'h4[tabindex]');
     const action = button?.dataset.practiceAction;
     if (action === 'play') play();
     if (action === 'stop') stop();
@@ -531,7 +550,10 @@ export function renderReadingPractice(root, data, options = {}) {
   openMode(mode);
   return {
     stop,
-    openMode: next => { if (next !== mode) openMode(next); },
+    openMode: next => {
+      if (next === mode) revealActiveMode();
+      else openMode(next);
+    },
     setFurigana: visible => { instance.dataset.furigana = visible ? 'show' : 'hide'; },
     setVocabulary(records) {
       if (listening) return;

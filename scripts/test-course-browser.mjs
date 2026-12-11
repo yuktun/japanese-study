@@ -146,14 +146,21 @@ const filename = async (name, target = page) => {
 
 const verifyLesson5Reader = async target => {
   const entry = target.locator('#lesson5-reader-entry');
+  const toolbar = entry.locator('[data-lesson5-controls]');
   const body = entry.locator('.reader-body');
   const blocks = body.locator('.reader-block');
   const translations = body.locator('.reader-translation:visible');
   const sentences = body.locator('.reader-sentence[role="button"]');
   const paragraphAudio = body.locator('.paragraph-audio-button');
-  const translation = entry.locator('[data-reader-mode="translation"]');
-  const original = entry.locator('[data-reader-mode="original"]');
-  const shadowing = entry.locator('[data-reader-sentences]');
+  const audio = toolbar.locator('#lesson5-audio-entry audio');
+  const display = toolbar.locator('button[data-reader-display]');
+  const original = toolbar.locator('[data-reader-mode="original"]');
+  const exercise = toolbar.locator('[data-reader-mode="practice"]');
+  const translation = toolbar.locator('[data-reader-translation]');
+  const shadowing = toolbar.locator('[data-reader-sentences]');
+  const furigana = toolbar.locator('[data-reader-furigana]');
+  const practice = entry.locator('[data-lesson5-practice] [data-practice-embedded]');
+  const pills = practice.locator('button[data-practice-mode]');
   await paragraphAudio.first().waitFor();
   assert.equal(await blocks.count(), 3);
   assert.equal(await body.locator('.reader-sentence').count(), 15);
@@ -161,7 +168,73 @@ const verifyLesson5Reader = async target => {
   assert.equal(await translations.count(), 0, 'opening the article shows Japanese');
   assert.equal(await paragraphAudio.count(), 3);
   assert.equal(await paragraphAudio.first().isVisible(), true);
+  assert.equal(await original.innerText(), '課文');
+  assert.equal(await exercise.innerText(), '課後練習');
+  assert.equal(await display.innerText(), '顯示');
+  assert.equal(await original.getAttribute('aria-pressed'), 'true');
+  assert.equal(await exercise.getAttribute('aria-pressed'), 'false');
+  assert.equal(await toolbar.locator('[data-reader-mode-controls] select').count(), 0,
+    'the reading switch uses buttons');
+  assert.equal(await display.getAttribute('aria-expanded'), 'false');
+  assert.equal(await translation.isVisible(), false);
+  assert.equal(await sentences.first().evaluate(node => getComputedStyle(node).textDecorationStyle), 'dotted');
 
+  for (const width of [320, 393, 800, 1440]) {
+    await target.setViewportSize({ width, height: 844 });
+    await target.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    assert.ok(await target.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Lesson 5 fits ${width}px`);
+    const [barBox, audioBox, originalBox, exerciseBox, displayBox, statusBox] =
+      await Promise.all([toolbar, audio, original, exercise, display, toolbar.locator('[data-audio-status]')]
+        .map(control => control.boundingBox()));
+    const middle = rect => rect.y + rect.height / 2;
+    const audioMessageHeight = statusBox ? statusBox.height + 8 : 0;
+    assert.ok(barBox.height - audioMessageHeight <= 110, `collapsed controls stay compact at ${width}px (${barBox.height}px)`);
+    assert.ok(audioBox.y + audioBox.height <= originalBox.y + 1, `action buttons sit below the audio at ${width}px`);
+    assert.ok([exerciseBox, displayBox].every(box => Math.abs(middle(originalBox) - middle(box)) <= 1),
+      `reading, practice, and settings share one row at ${width}px`);
+    if (width === 320) {
+      await display.click();
+      const settings = await toolbar.locator('[data-reader-display-settings]').boundingBox();
+      assert.ok(settings.x >= 0 && settings.x + settings.width <= width, 'settings fit a 320px phone');
+      await display.click();
+    }
+    if ([393, 800].includes(width)) await filename(`lesson5-reader-${width}px.png`, target);
+  }
+  await target.setViewportSize({ width: 393, height: 844 });
+  await target.evaluate(() => scrollTo({ top: 350, behavior: 'instant' }));
+  assert.equal(await toolbar.evaluate(node => getComputedStyle(node).position), 'sticky');
+  assert.ok(await toolbar.evaluate(node => node.getBoundingClientRect().top <= 1), 'the audio and action row stay visible while reading');
+  await target.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+
+  const collapsedHeight = (await toolbar.boundingBox()).height;
+  await display.click();
+  assert.equal(await display.getAttribute('aria-expanded'), 'true');
+  assert.equal(await translation.isVisible(), true);
+  assert.equal(await shadowing.isVisible(), true);
+  assert.equal(await furigana.isVisible(), true);
+  assert.equal(await toolbar.locator('[data-reader-smaller]').isVisible(), true);
+  const larger = toolbar.locator('[data-reader-larger]');
+  assert.equal(await larger.isVisible(), true);
+  assert.equal((await toolbar.boundingBox()).height, collapsedHeight, 'settings open without increasing sticky height');
+  const textSize = () => body.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+  const defaultSize = await textSize();
+  await larger.click();
+  assert.ok(await textSize() > defaultSize);
+  await toolbar.locator('[data-reader-smaller]').click();
+  assert.equal(await textSize(), defaultSize);
+  await furigana.click();
+  assert.equal(await body.locator('rt').first().isVisible(), false);
+  await furigana.click();
+  assert.equal(await body.locator('rt').first().isVisible(), true);
+  await target.keyboard.press('Escape');
+  assert.equal(await display.getAttribute('aria-expanded'), 'false');
+  assert.equal(await display.evaluate(node => node === document.activeElement), true);
+  assert.equal(await translation.isVisible(), false);
+  await display.click();
+  await entry.locator('h1').click();
+  assert.equal(await display.getAttribute('aria-expanded'), 'false', 'clicking outside dismisses settings');
+
+  await display.click();
   await translation.click();
   assert.equal(await translations.count(), 3);
   assert.equal(await sentences.count(), 15, 'translation and sentence audio are independent');
@@ -170,37 +243,48 @@ const verifyLesson5Reader = async target => {
   await shadowing.click();
   assert.equal(await sentences.count(), 0);
   assert.equal(await paragraphAudio.first().isVisible(), true);
+  assert.equal(await translations.count(), 3);
+  assert.equal(await body.locator('.reader-sentence').first().evaluate(node => getComputedStyle(node).textDecorationLine), 'none');
   await shadowing.click();
   assert.equal(await sentences.last().getAttribute('tabindex'), '0');
-  await original.click();
-  assert.equal(await translations.count(), 0);
-  assert.equal(await sentences.count(), 15, 'hiding translation preserves sentence audio');
-  await shadowing.click();
+  await display.click();
 
-  const exercise = entry.locator('[data-reading-exercise]');
-  assert.equal(await exercise.inputValue(), '');
-  assert.deepEqual(await exercise.locator('option').evaluateAll(options => options.map(option => option.value)),
-    ['', 'questions', 'evidence', 'vocabulary', 'exam', 'wrong']);
-  await exercise.selectOption('evidence');
-  const evidence = entry.locator('[data-practice-embedded][data-practice-active-mode="evidence"]');
-  await evidence.waitFor();
-  const choices = evidence.locator('[data-practice-answer-option]');
+  await exercise.click();
+  await practice.waitFor();
+  assert.equal(await body.isVisible(), false);
+  assert.equal(await exercise.getAttribute('aria-pressed'), 'true');
+  assert.equal(await original.getAttribute('aria-pressed'), 'false');
+  assert.deepEqual(await pills.evaluateAll(buttons => buttons.map(button => button.dataset.practiceMode)),
+    ['questions', 'evidence', 'vocabulary', 'exam', 'wrong']);
+  assert.deepEqual(await pills.allTextContents(), ['閱讀問題', '原文找答案', '單字練習', '模擬考試', '錯題重溫']);
+  assert.equal(await practice.getAttribute('data-practice-active-mode'), 'questions');
+  await target.setViewportSize({ width: 320, height: 844 });
+  assert.equal(await pills.evaluateAll(buttons => new Set(buttons.map(button => button.getBoundingClientRect().y)).size), 1,
+    'the five pills stay in one row on a narrow phone');
+  assert.ok(await target.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'practice fits a narrow phone');
+  for (const mode of ['wrong', 'vocabulary', 'exam', 'evidence']) {
+    const pill = practice.locator(`[data-practice-mode="${mode}"]`);
+    await pill.click();
+    assert.equal(await practice.getAttribute('data-practice-active-mode'), mode);
+    assert.deepEqual(await practice.locator('button[data-practice-mode][aria-pressed="true"]')
+      .evaluateAll(buttons => buttons.map(button => button.dataset.practiceMode)), [mode]);
+  }
+  const choices = practice.locator('[data-practice-answer-option]');
   assert.equal(await choices.count(), 3);
   assert.ok((await choices.locator('[lang="ja"]').allTextContents()).every(text => text.trim().length > 2));
   await choices.first().click();
-  await evidence.locator('.rp-feedback').waitFor();
+  await practice.locator('.rp-feedback').waitFor();
   await original.click();
   await body.waitFor();
-  assert.equal(await exercise.inputValue(), '');
+  assert.equal(await practice.isVisible(), false);
+  assert.equal(await translations.count(), 3, 'returning to the article preserves the translation setting');
+  await display.click();
+  await translation.click();
+  assert.equal(await translations.count(), 0);
+  assert.equal(await sentences.count(), 15, 'hiding translation preserves sentence audio');
+  await display.click();
   assert.equal(await entry.locator('.lesson5-extra-practice').getAttribute('open'), null);
   assert.equal(await entry.locator('a[href*="drive.google.com"], a[href*="docs.google.com"], a[href$=".pdf"]').count(), 0);
-
-  for (const width of [320, 393, 800, 1440]) {
-    await target.setViewportSize({ width, height: 844 });
-    await target.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-    assert.ok(await target.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Lesson 5 fits ${width}px`);
-    if ([393, 800].includes(width)) await filename(`lesson5-reader-${width}px.png`, target);
-  }
   await target.setViewportSize({ width: 393, height: 844 });
 };
 const verifyCoreLifecycle = async () => {
@@ -552,6 +636,16 @@ try {
     assert.equal(await firstPlayer.evaluate(audio => audio === document.querySelector('#lesson5-audio-entry audio')), true);
     assert.equal(await initial.locator('#lesson-view audio[controls]:visible').count(), 1);
     assert.equal(await initial.locator('#lesson5-reader-entry [data-practice-action="play"]').count(), 0);
+    await initial.goto(`${deepLink}?mode=evidence`);
+    await initial.locator('[data-lesson5-practice] [data-practice-mode="evidence"][aria-pressed="true"]').waitFor();
+    await initial.goto(`${deepLink}?mode=translation`);
+    await initial.locator('#lesson5-reader-entry .reader-translation:visible').first().waitFor();
+    assert.equal(await initial.locator('#lesson5-reader-entry [data-reader-mode="original"]').getAttribute('aria-pressed'), 'true');
+    await initial.goBack();
+    await initial.locator('[data-lesson5-practice] [data-practice-mode="evidence"][aria-pressed="true"]').waitFor();
+    await initial.goto(deepLink);
+    await initial.locator('#lesson5-reader-entry .reader-body:visible').waitFor();
+    assert.equal(await initial.locator('#lesson5-reader-entry .reader-translation:visible').count(), 0);
     await initial.locator('#lesson5-reader-entry .lesson5-extra-practice summary').click();
     const extra = initial.locator('#lesson5-reader-entry [data-lesson5-extension] .reading-practice');
     await extra.waitFor();
@@ -655,14 +749,45 @@ try {
       await verifyLesson5Reader(page);
       const entry = lesson.locator('#lesson5-reader-entry');
       const audio = entry.locator('#lesson5-audio-entry audio');
-      await entry.locator('[data-reader-sentences]').click();
-      await entry.locator('.reader-sentence[role="button"]').last().press('Enter');
+      const display = entry.locator('[data-reader-display]');
+      const translation = entry.locator('[data-reader-translation]');
+      const secondParagraph = entry.locator('.reader-block > p:first-child').nth(1);
+      const paragraphTop = () => secondParagraph.evaluate(node => node.getBoundingClientRect().top);
+      await secondParagraph.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+      const anchor = await paragraphTop();
+      await display.click();
+      await translation.click();
+      assert.ok(Math.abs(await paragraphTop() - anchor) <= 2, 'displaying translations keeps the active paragraph in view');
+      await translation.click();
+      assert.ok(Math.abs(await paragraphTop() - anchor) <= 2, 'hiding translations keeps the active paragraph in view');
+      await display.click();
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      const sentence = entry.locator('.reader-sentence[role="button"]').first();
+      const background = () => sentence.evaluate(node => getComputedStyle(node).backgroundColor);
+      const resting = await background();
+      await sentence.press('Enter');
       await page.waitForFunction(() => {
         const player = document.querySelector('#lesson5-audio-entry audio');
-        return player && !player.paused && !player.muted && player.currentTime > 97.6 && player.currentTime < 99.46;
+        return player && !player.paused && !player.muted && player.currentTime > 6.5 && player.currentTime < 15.74;
       });
+      assert.equal(await sentence.getAttribute('aria-pressed'), 'true');
+      const playing = await background();
+      assert.notEqual(playing, resting, 'a playing sentence has an accent background');
+      await sentence.hover();
+      assert.equal(await background(), playing, 'hover retains the playback accent');
+      await audio.evaluate(player => player.pause());
+      await page.waitForFunction(() => document.querySelector('#lesson5-reader-entry .reader-sentence')?.getAttribute('aria-pressed') === 'false');
+      await page.mouse.move(0, 0);
+      assert.equal(await background(), resting, 'stopping playback restores the resting background');
+
+      await sentence.press('Enter');
+      await page.waitForFunction(() => !document.querySelector('#lesson5-audio-entry audio').paused);
+      await display.click();
       await entry.locator('[data-reader-sentences]').click();
       assert.equal(await audio.evaluate(player => player.paused), true);
+      assert.equal(await sentence.count(), 0);
+      await entry.locator('[data-reader-sentences]').click();
+      await display.click();
       await page.setViewportSize({ width: 390, height: 844 });
     }
     let continuedReading;

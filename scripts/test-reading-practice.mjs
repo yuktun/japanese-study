@@ -133,7 +133,18 @@ try {
   await confirm();
   await mount({ official: true, embedded: true, mode: 'questions' }, official);
   assert(await page.locator('.rp-feedback').isVisible());
-  assert.equal(await page.locator('.rp-modes').count(), 0);
+  const modeGroup = page.getByRole('group', { name: '閱讀練習模式' });
+  const modeButtons = modeGroup.getByRole('button');
+  const activeMode = modeGroup.getByRole('button', { pressed: true });
+  assert.deepEqual(await modeButtons.allTextContents(), ['閱讀問題', '原文找答案', '單字練習', '模擬考試', '錯題重溫']);
+  assert.equal(await activeMode.innerText(), '閱讀問題');
+  assert(await modeGroup.evaluate(group => group.scrollWidth > group.clientWidth));
+  assert.equal(await modeButtons.evaluateAll(buttons => new Set(buttons.map(button => button.getBoundingClientRect().top)).size), 1);
+  const activeModeInView = () => activeMode.evaluate(button => {
+    const pill = button.getBoundingClientRect();
+    const row = button.parentElement.getBoundingClientRect();
+    return pill.left >= row.left - 1 && pill.right <= row.right + 1;
+  });
   await action('show-source');
   assert.equal(await page.locator(':focus').innerText(), '原文');
   await page.locator('.rp-source-end button').click();
@@ -146,7 +157,27 @@ try {
   assert(source && question && source.y === question.y && source.x + source.width < question.x);
 
   await page.setViewportSize({ width: 393, height: 852 });
-  await page.evaluate(() => window.practice.openMode('evidence'));
+  await page.evaluate(() => {
+    document.body.style.paddingBlock = '150px 100vh';
+    window.scrollTo(0, 75);
+    window.practice.openMode('wrong');
+  });
+  assert.equal(await activeMode.innerText(), '錯題重溫');
+  assert(await activeModeInView());
+  assert.equal(await page.evaluate(() => window.scrollY), 75);
+  await activeMode.focus();
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.locator(':focus').innerText(), '模擬考試');
+  await page.keyboard.press('Space');
+  assert.equal(await activeMode.innerText(), '模擬考試');
+  assert.equal(await page.locator(':focus').innerText(), '模擬考試');
+  assert.equal(await page.evaluate(() => window.scrollY), 75);
+  await page.evaluate(() => {
+    document.body.style.paddingBlock = '';
+    window.practice.openMode('evidence');
+  });
+  assert.equal(await activeMode.innerText(), '原文找答案');
+  assert(await activeModeInView());
   const passages = page.locator('.rp-evidence-option');
   assert.deepEqual(await passages.locator('[lang="ja"]').evaluateAll(nodes => nodes.map(node => {
     const paragraph = node.cloneNode(true);
@@ -167,7 +198,17 @@ try {
   await page.evaluate(() => window.practice.openMode('wrong'));
   assert(await page.getByText('主角去了哪裏？', { exact: true }).isVisible());
   await mount({ official: true, embedded: true, mode: 'wrong', accountId: 'account-a' }, official);
+  assert.equal(await activeMode.innerText(), '錯題重溫');
+  assert(await activeModeInView());
   assert(await page.getByText('暫時未有錯題。', { exact: false }).isVisible());
+  await page.evaluate(() => {
+    const lesson = document.querySelector('main');
+    lesson.hidden = true;
+    window.practice.openMode('questions');
+    lesson.hidden = false;
+  });
+  await page.waitForFunction(() => document.querySelector('.rp-modes').scrollLeft === 0);
+  assert(await activeModeInView());
 
   await page.evaluate(() => {
     window.practice.openMode('vocabulary');
