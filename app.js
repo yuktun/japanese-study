@@ -1,4 +1,4 @@
-import {initialiseCourseApp,prepareIntermediateReader} from './src/course-app.mjs';
+import {initialiseCourseApp,paintEarlyCourses,prepareIntermediateReader} from './src/course-app.mjs';
 import {filterReviewDeck,normalizeReviewProgress,resetReviewStatuses,reviewCounts,reviewKeyFor,reviewRecordFor,sequenceForReviewMode,setReviewStatus,toggleReviewBookmark} from './src/flashcard-review.mjs?v=flashcard-mode-reset-1';
 import {orderCurriculumLessons} from './src/curriculum-order.mjs?v=curriculum-order-1';
 import {initialisePwa} from './src/pwa-client.mjs?v=pwa-1';
@@ -19,7 +19,7 @@ const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;'
 const compactLessonLayout=window.matchMedia('(max-width:780px)');
 
 async function publicJson(path,signal){
-  const response=await fetch(path,{cache:'no-cache',signal});
+  const response=await fetch(path,{cache:'default',signal});
   if(!response.ok)throw new Error(`${path} 載入失敗 (${response.status})`);
   return response.json();
 }
@@ -60,10 +60,20 @@ async function loadLessonReference(lesson){
   }catch(error){console.warn(error);}
 }
 
+let libraryRendered=false;
 async function loadData(){
   try{
-    const bundle=await loadCourseBoot().catch(()=>null);
-    const manifest=bundle?.manifest??await publicJson('./data/manifest.json?v=course-reading-2');
+    const bootPromise=loadCourseBoot().catch(()=>null);
+    const initialRoute=parseCourseRoute(location.hash);
+    let earlyManifest=null;
+    if(initialRoute.view==='courses'){
+      earlyManifest=await publicJson('./data/manifest.json?v=course-reading-2').catch(()=>null);
+      if(Array.isArray(earlyManifest?.lessons)){
+        paintEarlyCourses(earlyManifest,{year:initialRoute.year,getAccountId:()=>accountId});
+      }
+    }
+    const bundle=await bootPromise;
+    const manifest=bundle?.manifest??earlyManifest??await publicJson('./data/manifest.json?v=course-reading-2');
     if(!Array.isArray(manifest.lessons))throw new Error('教材清單格式無效');
     state.lessons=manifest.lessons;
     const groups=await Promise.all(manifest.lessons.flatMap(lesson=>['vocabulary','grammar'].filter(type=>lesson[type]).map(async type=>{
@@ -73,7 +83,9 @@ async function loadData(){
     })));
     state.all=groups.flat();
     if(bundle)state.references=manifest.lessons.flatMap(lesson=>lesson.reference?bundle.groups[lesson.reference]:[]);
-    initialiseFilters();resetDeck();renderLibrary();$('#edit-deck').disabled=false;
+    initialiseFilters();resetDeck();
+    if(state.view==='library'){renderLibrary();libraryRendered=true;}
+    $('#edit-deck').disabled=false;
     await initialiseCourseApp({
       manifest,items:state.all,references:state.references,switchView,localPreview,intermediateReader,
       getReviewProgress:()=>state.reviewProgress,openReview:openLessonReview,
@@ -486,7 +498,7 @@ async function switchView(view,{route=true,lesson,preserveScroll=false}={}){
   const previous=state.view;
   if(previous!==view&&Object.hasOwn(viewScroll,previous))viewScroll[previous]=window.scrollY;
   state.view=view;$$('.view').forEach(panel=>panel.classList.toggle('active',panel.id===`${view}-view`));
-  const activeNav=view==='lesson'?'courses':view;
+  const activeNav=view==='lesson'?'courses':view==='remedial'?'review':view==='conjugation'?'library':view;
   $$('.nav-item').forEach(item=>{
     const active=item.dataset.view===activeNav;
     item.classList.toggle('active',active);
@@ -494,6 +506,7 @@ async function switchView(view,{route=true,lesson,preserveScroll=false}={}){
     else item.removeAttribute('aria-current');
   });
   updateViewHeading(view==='review'?selectedLessonMeta():lesson);
+  if(view==='library'&&!libraryRendered&&state.all.length){renderLibrary();libraryRendered=true;}
   if(view==='conjugation')await loadConjugation();
   if(!preserveScroll){
     if(!Object.hasOwn(viewScroll,view))window.scrollTo(0,0);
@@ -560,9 +573,13 @@ $$('[data-conjugation-group]').forEach(button=>button.addEventListener('click',(
 $('#conjugation-answer-toggle').addEventListener('click',()=>{conjugationState.revealed=!conjugationState.revealed;renderConjugation();});
 $$('[data-conjugation-section]').forEach(button=>button.addEventListener('click',()=>{conjugationState.section=button.dataset.conjugationSection;renderConjugation();}));
 function showToast(message){const toast=$('#toast');toast.textContent=message;toast.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>toast.classList.remove('show'),1800);}
-function applyTheme(theme){document.documentElement.dataset.theme=theme;writeStorage('jp-study-theme',theme);const dark=theme==='dark';$('#theme-icon').textContent=dark?'☀':'☾';$('#theme-toggle').setAttribute('aria-label',dark?'切換至日間模式':'切換至夜間模式');document.querySelector('meta[name="theme-color"]').content=dark?'#030712':'#f8fafc';}
+function applyTheme(theme){document.documentElement.dataset.theme=theme;writeStorage('jp-study-theme',theme);const dark=theme==='dark';$('#theme-icon').textContent=dark?'☀':'☾';$('#theme-toggle').setAttribute('aria-label',dark?'切換至日間模式':'切換至夜間模式');document.querySelector('meta[name="theme-color"]').content=dark?'#11161f':'#faf8f4';}
 
 $$('.nav-item').forEach(item=>item.addEventListener('click',()=>switchView(item.dataset.view)));
+document.addEventListener('click',event=>{
+  const sub=event.target.closest?.('[data-sub-view]');
+  if(sub)switchView(sub.dataset.subView);
+});
 const toolsDialog=$('#tools-dialog');
 document.addEventListener('click',event=>{
   if(!event.target.closest?.('#tools-button,[data-intermediate-tools]')||toolsDialog.open)return;

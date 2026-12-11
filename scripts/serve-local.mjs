@@ -66,13 +66,14 @@ function projectCatalog(manifest) {
     const reading = assetId(manifest, lesson.reading?.assetId, ['.pdf']);
     const guide = assetId(manifest, lesson.guide?.assetId, ['.pdf']);
     const audio = assetId(manifest, lesson.listening?.audioId, ['.mp3', '.m4a']);
+    const dialogueId = assetId(manifest, lesson.listening?.dialogueId, ['.json']);
     const result = {};
     if (reading) {
       const pages = Array.isArray(lesson.reading.pages) ? lesson.reading.pages.flatMap(page => {
         const id = assetId(manifest, page?.assetId, ['.png', '.jpg']);
-        if (!id || !Number.isSafeInteger(page.page) || page.page < 1
+        const readerId = assetId(manifest, page?.readerId, ['.json']);
+        if ((!id && !readerId) || !Number.isSafeInteger(page.page) || page.page < 1
           || !Number.isSafeInteger(page.printedPage) || page.printedPage < 1) return [];
-        const readerId = assetId(manifest, page.readerId, ['.json']);
         return [{
           assetId: id, readerId,
           studyId: readerId && page.studyId !== readerId ? assetId(manifest, page.studyId, ['.json']) : undefined,
@@ -85,7 +86,7 @@ function projectCatalog(manifest) {
       if (!pages.length) result.reading.review = 'unverified';
     }
     if (guide) result.guide = { assetId: guide, ...displayFields(lesson.guide), review: 'unverified' };
-    if (audio) result.listening = { audioId: audio, ...displayFields(lesson.listening), review: 'unverified',
+    if (audio || dialogueId) result.listening = { audioId: audio, dialogueId, ...displayFields(lesson.listening), review: 'unverified',
       kind: lesson.listening.kind === 'dialogue' ? 'dialogue' : undefined };
     if (Object.keys(result).length) lessons[key] = result;
   }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#102b69">
+  <meta name="theme-color" content="#faf8f4">
   <meta name="description" content="日本語生字與文法溫習工具">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -33,10 +33,8 @@
 
       <nav class="side-nav primary-nav" aria-label="主要功能">
         <button type="button" class="nav-item active" data-view="courses" data-mobile-view="courses" aria-current="page"><span class="nav-icon" aria-hidden="true">▤</span><span>課程</span></button>
-        <button type="button" class="nav-item" data-view="remedial" data-mobile-view="remedial"><span class="nav-icon" aria-hidden="true">↻</span><span>補弱</span></button>
-        <button type="button" class="nav-item" data-view="review" data-mobile-view="review"><span class="nav-icon" aria-hidden="true">▱</span><span>溫習</span></button>
-        <button type="button" class="nav-item" data-view="library" data-mobile-view="library"><span class="nav-icon" aria-hidden="true">⌕</span><span>資料庫</span></button>
-        <button type="button" class="nav-item" data-view="conjugation" data-mobile-view="conjugation"><span class="nav-icon" aria-hidden="true">あ</span><span>詞形</span></button>
+        <button type="button" class="nav-item" data-view="review" data-mobile-view="review"><span class="nav-icon" aria-hidden="true">↻</span><span>溫習</span></button>
+        <button type="button" class="nav-item" data-view="library" data-mobile-view="library"><span class="nav-icon" aria-hidden="true">⌕</span><span>查閱</span></button>
       </nav>
 
       <div class="course-block" id="active-course-context" hidden>
@@ -65,6 +63,10 @@
       <script>window.intermediateReaderStartup?.mount();</script>
       <section id="remedial-view" class="view course-view" aria-label="五題補弱"></section>
       <section id="review-view" class="view" aria-labelledby="review-title">
+        <div class="pillar-switcher" role="navigation" aria-label="溫習功能切換">
+          <button type="button" class="active" data-sub-view="review" aria-current="page">閃卡溫習</button>
+          <button type="button" data-sub-view="remedial">五題補弱</button>
+        </div>
         <div class="review-heading">
           <div><p class="eyebrow">每日溫習</p><h1 id="review-title">溫故知新。</h1><p>睇一眼題目，先喺心入面答，再揭曉答案。</p></div>
           <div class="study-mode-toggle" role="group" aria-label="卡片次序">
@@ -142,6 +144,10 @@
       </section>
 
       <section id="library-view" class="view" aria-labelledby="library-title">
+        <div class="pillar-switcher" role="navigation" aria-label="查閱功能切換">
+          <button type="button" class="active" data-sub-view="library" aria-current="page">教材資料庫</button>
+          <button type="button" data-sub-view="conjugation">詞形變化</button>
+        </div>
         <div class="library-heading"><div><p class="eyebrow">教材資料庫</p><h1 id="library-title">以前學過，隨時搵得返。</h1><p>用日文、假名或中文搜尋。</p></div></div>
         <div class="library-toolbar">
           <label class="search-box"><span>⌕</span><input id="search-input" type="search" placeholder="例如：醫生、会社員、N1 は…" aria-label="搜尋教材"></label>
@@ -166,6 +172,10 @@
         <div class="library-grid" id="library-grid" aria-live="polite"></div>
       </section>
       <section id="conjugation-view" class="view" aria-labelledby="conjugation-title">
+        <div class="pillar-switcher" role="navigation" aria-label="查閱功能切換">
+          <button type="button" data-sub-view="library">教材資料庫</button>
+          <button type="button" class="active" data-sub-view="conjugation" aria-current="page">詞形變化</button>
+        </div>
         <div class="library-heading"><div><p class="eyebrow">詞形參考</p><h1 id="conjugation-title">詞形，逐個拆清楚。</h1><p>大家的日本語 · 按原本學習課次整理。</p></div></div>
         <div class="conjugation-sections" role="tablist" aria-label="詞形分類"><button class="active" data-conjugation-section="basic">基本詞形</button><button data-conjugation-section="plain">普通形整理</button><button data-conjugation-section="quick">速查表</button><button data-conjugation-section="keigo">敬語</button></div>
         <div class="conjugation-basic" id="conjugation-basic">

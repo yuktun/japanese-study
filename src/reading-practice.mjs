@@ -10,7 +10,7 @@ const READING_MODES = {
   wrong: '錯題重溫'
 };
 const LISTENING_MODES = { original: '分段聆聽', evidence: '聽音找答案', wrong: '錯題重溫' };
-const EXERCISE_MODES = new Set(['questions', 'evidence', 'vocabulary', 'exam', 'wrong']);
+const EXERCISE_MODES = new Set(['questions', 'wrong']);
 const HIRAGANA = /^[ぁ-ゖゝゞー]+$/u;
 const HAN = /\p{Script=Han}/u;
 const nonEmpty = value => typeof value === 'string' && value.trim().length > 0;
@@ -279,6 +279,9 @@ export function renderReadingPractice(root, data, options = {}) {
   }
 
   function exerciseLayout(taskPanel, evidenceTask, answered) {
+    if (embedded && !evidenceTask) {
+      return `<div class="rp-assessment rp-assessment-compact">${taskPanel}</div>`;
+    }
     return `<div class="rp-assessment">
       ${taskPanel}
       <section class="rp-panel rp-source">

@@ -5,7 +5,7 @@ import { renderReadingPractice, validateReadingPractice } from './reading-practi
 import { fetchPublicReader, mountReaderShell, prepareReaderRecording, removeReaderShell } from './reader-shell.mjs';
 import { getIntermediateReadingLesson, isIntermediateReaderRoute } from './intermediate-reading-lessons.mjs';
 
-const PRACTICE_MODES = new Set(['questions', 'evidence', 'vocabulary', 'exam', 'wrong']);
+const PRACTICE_MODES = new Set(['questions', 'wrong']);
 const TEXT_SIZE_KEY = 'jp-study-intermediate-reader-text-size-v1';
 const SHADOWING_KEY = 'jp-study-intermediate-reader-shadowing-v1';
 
@@ -56,49 +56,89 @@ function enhanceReader(root, metadata, options, early) {
   const audioEntry = find('#intermediate-audio-entry');
   const body = find('.reader-body');
   const practiceBody = find('[data-intermediate-practice]');
-  const extensionDetails = find('.intermediate-extra-practice');
-  const extensionBody = find('[data-intermediate-extension]');
   const status = find('.intermediate-reader-status');
   const retry = find('[data-reader-retry]');
   const signIn = find('[data-reader-sign-in]');
   const display = find('[data-reader-display]');
   const displayGroup = find('[data-reader-display-group]');
   const displaySettings = find('[data-reader-display-settings]');
+  const themeBtn = find('[data-reader-theme]');
+  const pickerBtn = find('[data-lesson-picker]');
+  const pickerGroup = find('[data-lesson-picker-group]');
+  const pickerMenu = find('[data-lesson-picker-menu]');
   const translation = find('[data-reader-translation]');
   const furigana = find('[data-reader-furigana]');
   const shadowing = find('[data-reader-sentences]');
   const modeButtons = [...root.querySelectorAll('[data-reader-mode]')];
+  const companionTabs = [...root.querySelectorAll('[data-companion-tab]')];
+  const bilingualBody = find('[data-intermediate-bilingual]');
+  const nextCta = find('[data-reader-next-cta]');
+  const goPracticeBtn = find('[data-reader-go-practice]');
+  const dockPlay = find('[data-dock-play]');
+  const dockLabel = find('[data-dock-label]');
+  const dockTime = find('[data-dock-time]');
+  const dockTrack = find('[data-dock-track]');
+  const dockFill = find('[data-dock-fill]');
+  const dockSpeed = find('[data-dock-speed]');
+  const dockLoop = find('[data-dock-loop]');
   const toolbar = find('[data-intermediate-controls]');
   const content = find('.intermediate-content');
   const smaller = find('[data-reader-smaller]');
   const larger = find('[data-reader-larger]');
+  const splitMedia = window.matchMedia('(min-width: 960px)');
   const lifecycle = new AbortController();
-  const listen = (element, type, handler) => element.addEventListener(type, handler, { signal: lifecycle.signal });
+  const listen = (element, type, handler) => element?.addEventListener(type, handler, { signal: lifecycle.signal });
   const protectedArticle = !options.local && !metadata.publicReader;
+  const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮'];
+  const DOCK_SPEEDS = [0.75, 1, 1.25, 1.5];
   let accountId = options.getAccountId();
   let official;
   let rendered = false;
   let practiceController;
-  let extensionController;
   let segmentController;
   let translations = [];
+  let peekedBlocks = new Set();
+  let loopSentence = false;
+  let companionTab = 'practice';
+  let audioElement;
   let audioRequest;
   let articleRequest;
-  let articleSettled = false;
   let articleAbort;
-  let extensionRequest;
-  let extensionAbort;
   let hash;
   let mode = 'original';
   let linkedPractice;
   let practiceMode = 'questions';
-  let extensionFromLink = false;
   let showTranslation = false;
   let sourceMounted = false;
   let sourceCleanup;
   let showSentences = savedPreference(SHADOWING_KEY, 'jp-study-lesson5-shadowing-v1') !== 'off';
   const savedSize = Number(savedPreference(TEXT_SIZE_KEY, 'jp-study-lesson5-text-size-v1'));
   let size = savedSize >= 0.95 && savedSize <= 1.9 ? savedSize : 1.15;
+
+  function fmtTime(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function syncDock(audio) {
+    if (!audio) return;
+    const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (metadata.recording?.duration || 0);
+    const cur = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+    const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
+    if (dockPlay) dockPlay.textContent = audio.paused ? '▶' : '⏸';
+    if (dockTime) dockTime.textContent = `${fmtTime(cur)} / ${fmtTime(dur)}`;
+    if (dockFill) dockFill.style.width = `${pct}%`;
+    if (dockTrack) dockTrack.setAttribute('aria-valuenow', String(Math.round(pct)));
+    if (dockSpeed) dockSpeed.textContent = `${Number(audio.playbackRate || 1).toFixed(2).replace(/\.00$/, '.0').replace(/0$/, '')}×`;
+  }
+
+  function syncThemeLabel() {
+    if (!themeBtn) return;
+    const dark = document.documentElement.dataset.theme === 'dark';
+    themeBtn.textContent = dark ? '切換紙張模式' : '切換夜間模式';
+  }
 
   function ensureAudio() {
     if (!metadata.recording?.url) return null;
@@ -109,41 +149,86 @@ function enhanceReader(root, metadata, options, early) {
       const source = localSource || metadata.recording.url;
       const audio = prepareReaderRecording(root, source, options.local && !localSource ? 'none' : 'metadata');
       options.applyRate(audioEntry, audio);
+      audioElement = audio;
+      for (const evt of ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'ratechange']) {
+        listen(audio, evt, () => syncDock(audio));
+      }
+      syncDock(audio);
       return { audio, matchesRecording: !localSource || Boolean(localRecording?.matchesRecording) };
     })().catch(() => null);
     return audioRequest;
   }
 
   function setDisplayOpen(open) {
-    display.setAttribute('aria-expanded', String(open));
-    displaySettings.hidden = !open;
+    display?.setAttribute('aria-expanded', String(open));
+    if (displaySettings) displaySettings.hidden = !open;
+    if (open) syncThemeLabel();
+  }
+
+  function setPickerOpen(open) {
+    pickerBtn?.setAttribute('aria-expanded', String(open));
+    if (pickerMenu) pickerMenu.hidden = !open;
+  }
+
+  function ensurePracticeMounted() {
+    if (!official) return;
+    if (practiceController) {
+      practiceController.openMode(practiceMode);
+    } else {
+      practiceController = renderReadingPractice(practiceBody, official, {
+        official: true, embedded: true, mode: practiceMode, vocabulary: options.getVocabulary(metadata.key), accountId,
+        furigana: furigana.getAttribute('aria-pressed') === 'true',
+        onModeChange: changed => { practiceMode = changed; }
+      });
+    }
+  }
+
+  function selectCompanionTab(tab) {
+    companionTab = tab === 'bilingual' ? 'bilingual' : 'practice';
+    root.dataset.companionTab = companionTab;
+    for (const button of companionTabs) {
+      button.setAttribute('aria-selected', String(button.dataset.companionTab === companionTab));
+    }
+    const isSplit = splitMedia.matches;
+    const showPractice = rendered && Boolean(official) && (isSplit ? companionTab === 'practice' : mode === 'practice');
+    const showBilingual = rendered && isSplit && companionTab === 'bilingual';
+    practiceBody.hidden = !showPractice;
+    if (bilingualBody) bilingualBody.hidden = !showBilingual;
+    if (showPractice) ensurePracticeMounted();
   }
 
   function selectMode(next) {
     const isPractice = next === 'practice' && Boolean(official);
+    const isSplit = splitMedia.matches;
     mode = isPractice ? 'practice' : 'original';
-    body.hidden = !rendered || isPractice;
-    practiceBody.hidden = !isPractice;
+    root.dataset.readerModeState = mode;
+    body.hidden = !rendered || (!isSplit && isPractice);
+    if (nextCta) nextCta.hidden = !rendered || !official || isSplit || isPractice;
     for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.readerMode === mode));
-    for (const option of [translation, shadowing, smaller, larger]) option.hidden = isPractice;
-    display.disabled = !rendered || (isPractice && furigana.disabled);
-    if (!isPractice) {
+    display.disabled = !rendered;
+    if (!isPractice && !isSplit) {
       practiceController?.stop();
-      return;
     }
-    segmentController?.stop();
-    if (practiceController) practiceController.openMode(practiceMode);
-    else practiceController = renderReadingPractice(practiceBody, official, {
-      official: true, embedded: true, mode: practiceMode, vocabulary: options.getVocabulary(metadata.key), accountId,
-      furigana: furigana.getAttribute('aria-pressed') === 'true',
-      onModeChange: changed => { practiceMode = changed; }
-    });
+    if (isPractice && !isSplit) {
+      segmentController?.stop();
+      companionTab = 'practice';
+    }
+    selectCompanionTab(companionTab);
+  }
+
+  function syncTranslations() {
+    translation.setAttribute('aria-pressed', String(showTranslation && !translation.disabled));
+    for (const entry of translations) {
+      const visible = showTranslation || peekedBlocks.has(entry.blockId);
+      entry.line.hidden = !visible;
+      if (entry.peekBtn) entry.peekBtn.setAttribute('aria-pressed', String(visible));
+    }
   }
 
   function setTranslation(visible) {
     showTranslation = visible;
-    translation.setAttribute('aria-pressed', String(visible && !translation.disabled));
-    for (const line of translations) line.hidden = !visible;
+    if (!visible) peekedBlocks.clear();
+    syncTranslations();
   }
 
   function toggleTranslation() {
@@ -176,18 +261,6 @@ function enhanceReader(root, metadata, options, early) {
     if (needsScroll) content.scrollIntoView({ block: 'start' });
   }
 
-  function applyLinkedPractice() {
-    if (linkedPractice && !official && extensionDetails) {
-      extensionFromLink = !extensionDetails.open || extensionFromLink;
-      extensionDetails.open = true;
-      extensionController?.openMode(linkedPractice);
-      void loadExtension();
-    } else if (extensionFromLink) {
-      extensionDetails.open = false;
-      extensionFromLink = false;
-    }
-  }
-
   function render({ pages, activities }, signal) {
     const blocks = pages.flatMap(page => page.blocks);
     official = textbookPractice(activities, pages, metadata);
@@ -204,16 +277,72 @@ function enhanceReader(root, metadata, options, early) {
       renderedBlocks[offset].dataset.readingPosition = `p-${page.page}`;
       offset += page.blocks.length;
     }
-    translations = renderedBlocks.flatMap(block => {
-      const text = activities?.translations?.[block.dataset.blockId];
+    peekedBlocks.clear();
+    translations = renderedBlocks.flatMap((block, index) => {
+      const blockId = block.dataset.blockId;
+      const head = document.createElement('div');
+      head.className = 'reader-block-head';
+      const badgeEl = document.createElement('span');
+      badgeEl.className = 'reader-block-badge';
+      badgeEl.textContent = CIRCLED[index] || `第 ${index + 1} 段`;
+      const actionsEl = document.createElement('div');
+      actionsEl.className = 'reader-block-actions';
+      head.append(badgeEl, actionsEl);
+      block.prepend(head);
+
+      const text = activities?.translations?.[blockId];
       if (typeof text !== 'string' || !text.trim()) return [];
+      const peekBtn = document.createElement('button');
+      peekBtn.type = 'button';
+      peekBtn.className = 'paragraph-peek-button';
+      peekBtn.textContent = '譯';
+      peekBtn.setAttribute('aria-pressed', 'false');
+      peekBtn.setAttribute('aria-label', `顯示或隱藏第 ${index + 1} 段繁中翻譯`);
+      listen(peekBtn, 'click', () => {
+        if (showTranslation) {
+          showTranslation = false;
+          for (const entry of translations) {
+            if (entry.blockId !== blockId) peekedBlocks.add(entry.blockId);
+          }
+        } else if (peekedBlocks.has(blockId)) {
+          peekedBlocks.delete(blockId);
+        } else {
+          peekedBlocks.add(blockId);
+        }
+        syncTranslations();
+      });
+      actionsEl.append(peekBtn);
+
       const line = document.createElement('p');
       line.className = 'reader-translation';
       line.lang = 'zh-Hant';
       line.textContent = text;
       block.append(line);
-      return [line];
+      return [{ blockId, index, text, line, peekBtn }];
     });
+
+    if (bilingualBody) {
+      bilingualBody.replaceChildren();
+      if (translations.length) {
+        for (const entry of translations) {
+          const card = document.createElement('article');
+          card.className = 'bilingual-card';
+          const h3 = document.createElement('h3');
+          h3.textContent = `第 ${CIRCLED[entry.index] || entry.index + 1} 段翻譯`;
+          const p = document.createElement('p');
+          p.lang = 'zh-Hant';
+          p.textContent = entry.text;
+          card.append(h3, p);
+          bilingualBody.append(card);
+        }
+      } else {
+        const empty = document.createElement('p');
+        empty.className = 'bilingual-empty';
+        empty.textContent = '本課暫未提供逐段繁體中文翻譯。';
+        bilingualBody.append(empty);
+      }
+    }
+
     rendered = true;
     for (const button of modeButtons) button.disabled = button.dataset.readerMode === 'practice' && !official;
     translation.disabled = !translations.length;
@@ -236,7 +365,16 @@ function enhanceReader(root, metadata, options, early) {
       cues && study ? sentenceRanges(cues, study).catch(() => []) : []
     ]);
     if (signal.aborted || !recording?.matchesRecording || (!ranges.length && !sentences.length && !localRanges.length)) return;
-    segmentController = mountParagraphAudio(body, ranges.length ? ranges : localRanges, '', options.getRate, sentences, { sharedAudio: recording.audio });
+    segmentController = mountParagraphAudio(body, ranges.length ? ranges : localRanges, '', options.getRate, sentences, {
+      sharedAudio: recording.audio,
+      shouldLoopSentence: () => loopSentence,
+      onActiveChange: req => {
+        if (!dockLabel) return;
+        if (!req) dockLabel.textContent = '課本原聲 · 點擊句子或播放全文';
+        else if (req.label) dockLabel.textContent = `正在朗讀第 ${CIRCLED[req.index] || req.index + 1} 段`;
+        else dockLabel.textContent = `逐句點讀 · 第 ${(req.sentenceIndex ?? 0) + 1} 句${loopSentence ? '（重播中）' : ''}`;
+      }
+    });
     shadowing.disabled = !sentences.length;
     shadowing.setAttribute('aria-pressed', String(showSentences && Boolean(sentences.length)));
     segmentController.showSentenceControls(showSentences, { keepParagraphs: true });
@@ -250,7 +388,6 @@ function enhanceReader(root, metadata, options, early) {
     const startRequest = early;
     early = undefined;
     if (startRequest) signal.addEventListener('abort', startRequest.cancel, { once: true });
-    articleSettled = false;
     status.textContent = '正在載入課文…';
     retry.hidden = true;
     signIn.hidden = true;
@@ -283,63 +420,23 @@ function enhanceReader(root, metadata, options, early) {
         articleRequest = undefined;
       } finally {
         if (startRequest) signal.removeEventListener('abort', startRequest.cancel);
-        if (!signal.aborted) {
-          articleSettled = true;
-          applyLinkedPractice();
-        }
       }
     })();
     return articleRequest;
   }
 
-  function loadExtension() {
-    if (!extensionBody) return;
-    if (extensionRequest) return extensionRequest;
-    const request = new AbortController();
-    extensionAbort = request;
-    const { signal } = request;
-    extensionBody.textContent = '正在載入延伸閱讀…';
-    extensionRequest = (async () => {
-      try {
-        let data = options.getReading(metadata.extension);
-        if (!data) {
-          const response = await fetch(metadata.extension, { cache: 'no-cache', signal });
-          if (!response.ok) throw new Error('Missing extension');
-          data = await response.json();
-        }
-        if (signal.aborted) return;
-        const extension = validateReadingPractice(data, metadata.key);
-        if (!extension) throw new Error('Invalid extension');
-        extensionController = renderReadingPractice(extensionBody, extension, {
-          hideSpeech: true, bilingualTranslation: true, vocabulary: options.getVocabulary(metadata.key), accountId,
-          mode: official ? undefined : linkedPractice
-        });
-      } catch {
-        if (signal.aborted) return;
-        extensionBody.textContent = '暫時未能載入延伸閱讀。';
-        extensionRequest = undefined;
-      }
-    })();
-    return extensionRequest;
-  }
-
   function stop() {
     setDisplayOpen(false);
+    setPickerOpen(false);
     segmentController?.stop();
     audioEntry.querySelector('audio')?.pause();
     practiceController?.stop();
-    extensionController?.stop();
   }
 
   function clearPractice() {
     practiceController?.dispose();
-    extensionController?.dispose();
     practiceBody.replaceChildren();
-    extensionBody?.replaceChildren();
-    extensionAbort?.abort();
     practiceController = undefined;
-    extensionController = undefined;
-    extensionRequest = undefined;
   }
 
   function refreshAccount() {
@@ -363,7 +460,6 @@ function enhanceReader(root, metadata, options, early) {
     selectMode(mode);
     if (root.dataset.view !== 'reading') return;
     if (protectedArticle) void loadArticle();
-    if (extensionDetails?.open) void loadExtension();
   }
 
   listen(retry, 'click', () => void loadArticle());
@@ -376,18 +472,75 @@ function enhanceReader(root, metadata, options, early) {
     } finally { signIn.disabled = false; }
   });
   for (const button of modeButtons) listen(button, 'click', () => switchMode(button.dataset.readerMode));
-  listen(display, 'click', () => setDisplayOpen(displaySettings.hidden));
+  for (const button of companionTabs) listen(button, 'click', () => selectCompanionTab(button.dataset.companionTab));
+  listen(goPracticeBtn, 'click', () => switchMode('practice'));
+  listen(display, 'click', () => { setPickerOpen(false); setDisplayOpen(displaySettings.hidden); });
+  listen(pickerBtn, 'click', () => { setDisplayOpen(false); setPickerOpen(pickerMenu.hidden); });
+  listen(themeBtn, 'click', () => {
+    document.getElementById('theme-toggle')?.click();
+    syncThemeLabel();
+  });
   listen(translation, 'click', toggleTranslation);
+  listen(splitMedia, 'change', () => { if (rendered) selectMode(mode); });
+
+  listen(dockPlay, 'click', async () => {
+    const rec = await ensureAudio();
+    const audio = rec?.audio || audioElement;
+    if (!audio) return;
+    if (audio.paused) {
+      audio.play().catch(() => {});
+    } else {
+      audio.pause();
+    }
+  });
+  listen(dockSpeed, 'click', async () => {
+    const rec = await ensureAudio();
+    const audio = rec?.audio || audioElement;
+    if (!audio) return;
+    const currentIdx = DOCK_SPEEDS.findIndex(r => Math.abs(r - (audio.playbackRate || 1)) < 0.05);
+    const nextRate = DOCK_SPEEDS[(currentIdx + 1) % DOCK_SPEEDS.length];
+    audio.defaultPlaybackRate = nextRate;
+    audio.playbackRate = nextRate;
+    const rateSelect = audioEntry.querySelector('.narration-rate select');
+    if (rateSelect) {
+      rateSelect.value = String(nextRate);
+      rateSelect.dispatchEvent(new Event('change'));
+    }
+    syncDock(audio);
+  });
+  listen(dockLoop, 'click', () => {
+    loopSentence = !loopSentence;
+    dockLoop.setAttribute('aria-pressed', String(loopSentence));
+  });
+  listen(dockTrack, 'click', async event => {
+    const rec = await ensureAudio();
+    const audio = rec?.audio || audioElement;
+    if (!audio) return;
+    const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (metadata.recording?.duration || 0);
+    if (!dur) return;
+    const rect = dockTrack.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    audio.currentTime = ratio * dur;
+    syncDock(audio);
+  });
+
   function dismissDisplayFromOutside(event) {
     if (!displaySettings.hidden && !displayGroup.contains(event.target)) setDisplayOpen(false);
+    if (pickerMenu && !pickerMenu.hidden && !pickerGroup.contains(event.target)) setPickerOpen(false);
   }
   listen(document, 'click', dismissDisplayFromOutside);
   listen(document, 'focusin', dismissDisplayFromOutside);
   listen(document, 'keydown', event => {
-    if (event.key !== 'Escape' || displaySettings.hidden) return;
-    event.preventDefault();
-    setDisplayOpen(false);
-    display.focus({ preventScroll: true });
+    if (event.key !== 'Escape') return;
+    if (!displaySettings.hidden) {
+      event.preventDefault();
+      setDisplayOpen(false);
+      display.focus({ preventScroll: true });
+    } else if (pickerMenu && !pickerMenu.hidden) {
+      event.preventDefault();
+      setPickerOpen(false);
+      pickerBtn.focus({ preventScroll: true });
+    }
   });
   listen(shadowing, 'click', () => {
     showSentences = !showSentences;
@@ -397,20 +550,18 @@ function enhanceReader(root, metadata, options, early) {
   });
   listen(smaller, 'click', () => resize(-0.15));
   listen(larger, 'click', () => resize(0.15));
-  if (extensionDetails) listen(extensionDetails, 'toggle', () => {
-    if (extensionDetails.open) void loadExtension();
-    else extensionController?.stop();
-  });
 
   return {
     root, metadata, stop, refreshAccount,
     show(route) {
       const changedModule = root.dataset.view !== route.module;
-      if (changedModule || hash !== location.hash) setDisplayOpen(false);
+      if (changedModule || hash !== location.hash) {
+        setDisplayOpen(false);
+        setPickerOpen(false);
+      }
       if (changedModule) {
         segmentController?.stop();
         practiceController?.stop();
-        extensionController?.stop();
       }
       root.dataset.view = route.module;
       if (route.module === 'listening') return ensureAudio();
@@ -424,7 +575,6 @@ function enhanceReader(root, metadata, options, early) {
         if (linkedPractice) practiceMode = linkedPractice;
         setTranslation(route.mode === 'translation');
         selectMode(linkedPractice ? 'practice' : 'original');
-        if (articleSettled) applyLinkedPractice();
       }
       hash = location.hash;
       return loadArticle();
@@ -432,7 +582,6 @@ function enhanceReader(root, metadata, options, early) {
     updateVocabulary() {
       const vocabulary = options.getVocabulary(metadata.key);
       practiceController?.setVocabulary(vocabulary);
-      extensionController?.setVocabulary(vocabulary);
     },
     dispose() {
       stop();

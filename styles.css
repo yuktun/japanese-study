@@ -337,3 +337,232 @@ html[data-theme="dark"] .status-online{background:#233656;color:#c8d9fa}
 @media(max-width:780px){
   .course-view button,.course-view select{touch-action:manipulation}
 }
+
+/* =========================================================================
+   Warm Japanese Paper & Indigo Redesign (Phone Notebook + iPad Split Desk)
+   ========================================================================= */
+:root {
+  --navy: #1c2433;
+  --navy-2: #243044;
+  --ink: #1f2937;
+  --muted: #6b7280;
+  --page: #faf8f4;
+  --paper: #ffffff;
+  --surface-soft: #f3efe8;
+  --line: #e7e1d6;
+  --purple: #2c5282;
+  --purple-strong: #1e3a5f;
+  --purple-soft: #ebf3fc;
+  --amber: #d97706;
+  --green: #4d7c5f;
+  --red: #dc2626;
+  --shadow: 0 12px 32px rgba(31, 41, 55, .08);
+}
+
+html[data-theme="dark"] {
+  --navy: #0e141d;
+  --navy-2: #162030;
+  --ink: #f1f5f9;
+  --muted: #94a3b8;
+  --page: #11161f;
+  --paper: #19212e;
+  --surface-soft: #222d3f;
+  --line: #2b384d;
+  --purple: #7aa7e0;
+  --purple-strong: #93c5fd;
+  --purple-soft: #1e304a;
+  --green: #6ee7b7;
+  --shadow: 0 16px 40px rgba(0, 0, 0, .35);
+}
+
+/* Focus Mode: hide global sidebar / bottom nav when studying a unified Reading or Listening lesson */
+.app-shell:has(#lesson-view.active #intermediate-reader-entry[data-view="reading"]),
+.app-shell:has(#lesson-view.active #intermediate-listening-entry),
+.app-shell:has(#lesson-view.active #unified-reading-entry) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app-shell:has(#lesson-view.active #intermediate-reader-entry[data-view="reading"]) > .sidebar,
+.app-shell:has(#lesson-view.active #intermediate-listening-entry) > .sidebar,
+.app-shell:has(#lesson-view.active #unified-reading-entry) > .sidebar {
+  display: none !important;
+}
+
+/* 3-pillar sub-switcher inside Review (閃卡 / 補弱) and Reference (資料庫 / 詞形) */
+.pillar-switcher {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.pillar-switcher button {
+  min-height: 38px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: .86rem;
+  font-weight: 700;
+  transition: background-color .15s, color .15s;
+}
+.pillar-switcher button.active {
+  background: var(--paper);
+  color: var(--purple-strong);
+  box-shadow: 0 1px 4px rgba(31, 41, 55, .1);
+}
+@media (max-width: 780px) {
+  .pillar-switcher { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .primary-nav { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
+
+/* Redesigned Courses Home: Hero Continue Card + Clean Year Pills */
+.course-hero {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: clamp(20px, 3vw, 28px);
+  margin: 0 0 28px;
+  box-shadow: var(--shadow);
+}
+.course-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.course-hero-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--purple-soft);
+  color: var(--purple-strong);
+  font-size: .78rem;
+  font-weight: 700;
+}
+.course-hero-meta {
+  color: var(--muted);
+  font-size: .82rem;
+}
+.course-hero-title {
+  margin: 12px 0 18px;
+  font-family: "Yu Mincho", "Noto Serif JP", serif;
+  font-size: clamp(1.55rem, 3.2vw, 2.1rem);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.course-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.course-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: var(--purple);
+  color: #fff !important;
+  font-weight: 700;
+  font-size: .9rem;
+  text-decoration: none;
+  border: 0;
+}
+.course-hero-cta:hover { filter: brightness(1.06); }
+.course-hero-sub {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: .86rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.course-hero-sub:hover { border-color: var(--purple); color: var(--purple); }
+.course-recent-more {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: .84rem;
+}
+.course-recent-more summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+}
+.course-recent-more ul {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+
+.course-browse-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.course-browse-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.course-browse-head .course-year-cards {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.course-browse-head .course-year-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: .84rem;
+}
+.course-browse-head .course-year-card span {
+  font-size: .74rem;
+  color: var(--muted);
+}
+.course-browse-head .course-year-card[aria-expanded="true"] {
+  background: var(--purple);
+  border-color: var(--purple);
+  color: #fff;
+}
+.course-browse-head .course-year-card[aria-expanded="true"] span {
+  color: rgba(255, 255, 255, .82);
+}
+
+.lesson-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lesson-tile-tag {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: var(--green);
+  font-size: .72rem;
+  font-weight: 700;
+}

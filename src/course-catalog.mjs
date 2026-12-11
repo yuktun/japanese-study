@@ -46,7 +46,7 @@ function onlineMaterials(key) {
   if (!source) return {};
   return {
     reading: { pages: source.pages, requiresAccount: !source.publicReader },
-    listening: { url: source.recording.url, shared: source.sharedListening }
+    listening: { url: source.recording.url, shared: source.sharedListening, dedicated: Boolean(source.listening) }
   };
 }
 
@@ -72,7 +72,7 @@ export function buildCatalog(manifest, items, privateLessons = {}) {
       const review = available && source?.review === 'verified' ? 'verified' : available ? 'unverified' : 'missing';
       const evidence = source?.evidence || (isSchoolData && available ? '沿用學校 PDF 的遷移資料。' : '');
       const practice = Boolean(lesson.reading && (type === 'reading'
-        || (type === 'listening' && !online.listening?.shared)));
+        || (type === 'listening' && !online.listening?.shared && !online.listening?.dedicated)));
       return [type, { ...source, count, available: available || Boolean(online[type]) || practice,
         review, evidence, online: online[type], practice }];
     }));

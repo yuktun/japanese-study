@@ -1,4 +1,4 @@
-export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges = [], { sharedAudio } = {}) {
+export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges = [], { sharedAudio, shouldLoopSentence, onActiveChange } = {}) {
   const doc = root.ownerDocument;
   const audio = sharedAudio || doc.createElement('audio');
   const events = new AbortController();
@@ -21,7 +21,7 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
   function resetButton(request) {
     request.button.setAttribute('aria-pressed', 'false');
     if (request.label) {
-      request.button.textContent = '播放本段';
+      request.button.textContent = request.compact ? '▶ 朗讀' : '播放本段';
       request.button.setAttribute('aria-label', request.label);
     }
   }
@@ -31,6 +31,7 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
     const previous = active;
     active = undefined;
     if (previous) resetButton(previous);
+    if (previous) onActiveChange?.(null);
     return previous;
   }
 
@@ -43,6 +44,12 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
   function tick() {
     if (!active) return;
     if (!audio.seeking && audio.currentTime >= active.range.end - 0.018) {
+      if (!active.label && shouldLoopSentence?.()) {
+        audio.currentTime = active.range.start;
+        clearTimeout(timer);
+        timer = setTimeout(tick, 25);
+        return;
+      }
       stop();
       return;
     }
@@ -82,9 +89,10 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
     status.textContent = '';
     button.setAttribute('aria-pressed', 'true');
     if (request.label) {
-      button.textContent = '停止播放';
+      button.textContent = request.compact ? '⏹ 停止' : '停止播放';
       button.setAttribute('aria-label', request.stopLabel);
     }
+    onActiveChange?.(request);
     audio.muted = true;
     if (audio.error) audio.load();
     audio.defaultPlaybackRate = rate();
@@ -96,21 +104,24 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
   for (const [index, block] of [...root.querySelectorAll('[data-block-id]')].entries()) {
     const range = ranges.find(item => item.id === block.dataset.blockId);
     if (!range) continue;
+    const actionsSlot = block.querySelector('.reader-block-actions');
+    const compact = Boolean(actionsSlot);
     const button = doc.createElement('button');
     button.className = 'paragraph-audio-button';
     button.type = 'button';
-    const request = { button, range, label: `播放第 ${index + 1} 段原聲`, stopLabel: `停止播放第 ${index + 1} 段原聲` };
+    const request = { button, range, compact, index, label: `播放第 ${index + 1} 段原聲`, stopLabel: `停止播放第 ${index + 1} 段原聲` };
     resetButton(request);
     button.addEventListener('click', () => play(request), listenerOptions);
-    block.append(button);
+    if (actionsSlot) actionsSlot.prepend(button);
+    else block.append(button);
     paragraphButtons.push(button);
   }
   const sentencesById = new Map(sentenceRanges.map(item => [item.id, item]));
-  for (const sentence of root.querySelectorAll('[data-sentence-id]')) {
+  for (const [sIndex, sentence] of [...root.querySelectorAll('[data-sentence-id]')].entries()) {
     const range = sentencesById.get(sentence.dataset.sentenceId);
     if (!range) continue;
     const trigger = () => {
-      if (sentence.getAttribute('role') === 'button') play({ button: sentence, range });
+      if (sentence.getAttribute('role') === 'button') play({ button: sentence, range, sentenceIndex: sIndex });
     };
     sentence.addEventListener('click', trigger, listenerOptions);
     sentence.addEventListener('keydown', event => {

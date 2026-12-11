@@ -1,51 +1,101 @@
-(()=>{var Y={1:[{book:"初級 I",lessons:Array.from({length:20},(e,t)=>t+1)}],2:[{book:"初級 I",lessons:[21,22,23,24,25]},{book:"初級 II",lessons:Array.from({length:15},(e,t)=>t+26)}],3:[{book:"初級 II",lessons:Array.from({length:10},(e,t)=>t+41)},{book:"中級 I",lessons:[1,2,3,4]}],4:[{book:"中級 I",lessons:[5,6,7,8,9,10,11,12]}],5:[{book:"中級 II",lessons:[13,14,15,16,17,18,19,20]}]};var v=e=>`y${e<5?3:4}-intermediate-1-l${String(e).padStart(2,"0")}`,j=[{title:"地図",titleTokens:[{text:"地図",reading:"ちず"}],printedPages:[68],track:"202406121718176293",audioId:"y4l05-reading-narration-v1",duration:105.1645625,publicReader:"https://japanese-study-sync-readers.web.app/lesson-05.json",sharedListening:!0,paragraphAudio:{textHash:"5538705db85b86b67202a3547ec404dbef87413c6e7dc52c324afe6842e41aff",ranges:[[6.46,50.98],[52.8,69.22],[70.2,99.46]],sentenceHash:"0dfac4ae6f54075f727f4e7883867c66d8839a969c5801d9a5ef9c8d5b40de94",sentences:[[6.46,15.74],[17,22.62],[23.8,27.02],[28.26,34.52],[35.46,39.14],[40.02,45.88],[46.6,50.98],[52.8,55.78],[56.76,59.92],[61.18,69.22],[70.2,77.86],[79.32,84.66],[86.04,91.66],[92.96,96.54],[97.5,99.46]]}},{title:"メンタルトレーニング",titleTokens:["メンタルトレーニング"],printedPages:[82],track:"202406121718176737",audioId:"y4l06-reading-narration-v1",duration:128.9418125},{title:"まんじゅう、怖い",titleTokens:["まんじゅう、",{text:"怖",reading:"こわ"},"い"],printedPages:[96],track:"202406121718177082",audioId:"y4l07-reading-narration-v1",duration:112.2234375},{title:"科学者ってどう見える？",titleTokens:[{text:"科学者",reading:"かがくしゃ"},"ってどう",{text:"見",reading:"み"},"える？"],printedPages:[110],track:"202406121718177430",audioId:"y4l08-reading-narration-v1",duration:113.5701875},{title:"カラオケ",titleTokens:["カラオケ"],printedPages:[124],track:"202406121718177750",audioId:"y4-intermediate-1-l09-narration-v1",duration:121.6971875},{title:"記憶型と注意型",titleTokens:[{text:"記憶型",reading:"きおくがた"},"と",{text:"注意型",reading:"ちゅういがた"}],printedPages:[138],track:"202406121718178242",audioId:"y4-intermediate-1-l10-narration-v1",duration:153.833625},{title:"白川郷の黄金伝説",titleTokens:[{text:"白川郷",reading:"しらかわごう"},"の",{text:"黄金伝説",reading:"おうごんでんせつ"}],printedPages:[152],track:"202406121718178584",audioId:"y4-intermediate-1-l11-narration-v1",duration:172.5024375},{title:"【座談会】日本で暮らす",titleTokens:["【",{text:"座談会",reading:"ざだんかい"},"】",{text:"日本",reading:"にほん"},"で",{text:"暮",reading:"く"},"らす"],printedPages:[166,167],track:"202406121718178942",audioId:"y4-intermediate-1-l12-narration-v1",duration:187.73475}],$=j.map((e,t)=>{let{title:a,titleTokens:n,printedPages:i,publicReader:r,sharedListening:s,track:p,audioId:h,duration:x,paragraphAudio:f}=e,u=5+t,m=v(u);return{key:m,year:4,course:"中級 I",lesson:u,title:a,titleTokens:n,pages:i.map((k,d)=>{let l=11+d;return{page:l,printedPage:k,assetId:`${m}-p-${l}`}}),recording:{url:`https://ttrw.jp/static/sound/sound${p}.mp3`,track:p,audioId:h,duration:x,paragraphAudio:f},publicReader:r,sharedListening:!!s,extension:`./data/reading/${m}.json`,previousKey:v(u-1),nextKey:t+1<j.length?v(u+1):void 0}}),D=new Map($.map(e=>[e.key,e]));function g(e){return D.get(e)}function E(e){let t=g(e?.key);return!!(t&&(e.module==="reading"||t.sharedListening&&e.module==="listening"))}var G=$.filter(e=>e.publicReader).map(e=>({url:e.publicReader,sourcePageIds:e.pages.map(t=>t.assetId)}));var L={vocabulary:"生字",grammar:"文法",reading:"閱讀",listening:"聽力",exercises:"練習"};function T(e,t){return e?`#/courses?year=${e}${t?`&lesson=${encodeURIComponent(t)}`:""}`:"#/courses"}function I(e,t,a){return`#/lesson/${e}/${t}${a?`?item=${encodeURIComponent(a)}`:""}`}function C(e){let[t,a]=(e.replace(/^#/,"")||"/courses").split("?"),n=new URLSearchParams(a);if(["/courses","/remedial","/review","/library","/conjugation"].includes(t)){let s={view:t.slice(1)};return t==="/courses"&&/^[1-4]$/.test(n.get("year"))&&(s.year=Number(n.get("year")),n.has("lesson")&&(s.lesson=n.get("lesson"))),t==="/library"&&n.get("search")==="1"&&(s.focusSearch=!0),s}let i=/^\/lesson\/(y[1-4]-(?:beginner-[12]|intermediate-1)-l\d{2})\/(vocabulary|grammar|reading|listening|exercises)$/.exec(t);if(!i)return{view:"missing"};let r=n.get("mode");return{view:"lesson",key:i[1],module:i[2],itemId:n.get("item"),...r?{mode:r}:{}}}var ee=new RegExp("\\p{Script=Han}","u");function P(e){return e.normalize("NFD").replace(/[ァ-ヶ]/gu,t=>String.fromCharCode(t.charCodeAt(0)-96)).normalize("NFC")}var o=e=>String(e??"").replace(/[&<>"']/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[t]),K={category:"分類",ko:"こ",so:"そ",a:"あ",do:"ど",counter:"量詞",question:"疑問詞",usage:"用法",notes:"注意",ja:"日文",zh:"中文",title:"標題",content:"內容",pattern:"句型",meaningZh:"中文意思",explanationZh:"解說",examples:"例句",headers:"欄目",rows:"內容",kind:"類別",scale:"程度",affirmative:"肯定",negative:"否定",table:"表格",sections:"分類",subpatterns:"相關句型",comparison:"比較",transformations:"變化",reference:"參考",section:"分類",from:"原形",to:"變化後",note:"注意",form:"詞形"};Object.assign(K,{explanation:"解說",reading:"讀音",group:"組別",masu:"ます形",te:"て形",example:"例子",exampleTe:"例子的て形",verbs:"動詞",illustrations:"圖例",children:"細項",number:"編號"});function w(e){let t=C(e);return E(t)?{route:t,metadata:g(t.key)}:null}function q(e,t,a){if(!e)return"";let[,n,i]=/^y(\d)-intermediate-1-l(\d{2})$/.exec(e);return`<a href="${I(e,"reading")}">${t}<small>第 ${n} 學年 · ${o(a)} · 第 ${Number(i)} 課</small></a>`}function H({title:e,titleTokens:t}){return t?.length?t.map(a=>typeof a=="string"?o(a):`<ruby>${o(a.text)}<rt>${o(P(a.reading))}</rt></ruby>`).join(""):o(e)}function M(e,t,a){let n=e.querySelector("#intermediate-reader-entry");if(n?.dataset.lessonKey===t.key)return n.dataset.view=a,n;n&&R(n);let{key:i,year:r,course:s,lesson:p,title:h,pages:x,recording:f,extension:u,previousKey:m,nextKey:k}=t,d=e.ownerDocument.createElement("section");return d.id="intermediate-reader-entry",d.dataset.lessonKey=i,d.dataset.view=a,d.innerHTML=`<header data-reader-only>
+(()=>{var Y={1:[{book:"初級 I",lessons:Array.from({length:20},(e,t)=>t+1)}],2:[{book:"初級 I",lessons:[21,22,23,24,25]},{book:"初級 II",lessons:Array.from({length:15},(e,t)=>t+26)}],3:[{book:"初級 II",lessons:Array.from({length:10},(e,t)=>t+41)},{book:"中級 I",lessons:[1,2,3,4]}],4:[{book:"中級 I",lessons:[5,6,7,8,9,10,11,12]}],5:[{book:"中級 II",lessons:[13,14,15,16,17,18,19,20]}]};var w=e=>`y${e<5?3:4}-intermediate-1-l${String(e).padStart(2,"0")}`,E=[{title:"地図",titleTokens:[{text:"地図",reading:"ちず"}],printedPages:[68],track:"202406121718176293",audioId:"y4l05-reading-narration-v1",duration:105.1645625,publicReader:"https://japanese-study-sync-readers.web.app/lesson-05.json",listening:{title:"どう行ったらいいでしょうか",titleTokens:["どう",{text:"行",reading:"い"},"ったらいいでしょうか"],goal:"行き方・道順を尋ねる、教える",track:"202406121718176170",trackLabel:"MP3 18"},paragraphAudio:{textHash:"5538705db85b86b67202a3547ec404dbef87413c6e7dc52c324afe6842e41aff",ranges:[[6.46,50.98],[52.8,69.22],[70.2,99.46]],sentenceHash:"0dfac4ae6f54075f727f4e7883867c66d8839a969c5801d9a5ef9c8d5b40de94",sentences:[[6.46,15.74],[17,22.62],[23.8,27.02],[28.26,34.52],[35.46,39.14],[40.02,45.88],[46.6,50.98],[52.8,55.78],[56.76,59.92],[61.18,69.22],[70.2,77.86],[79.32,84.66],[86.04,91.66],[92.96,96.54],[97.5,99.46]]}},{title:"メンタルトレーニング",titleTokens:["メンタルトレーニング"],printedPages:[82],track:"202406121718176737",audioId:"y4l06-reading-narration-v1",duration:128.9418125},{title:"まんじゅう、怖い",titleTokens:["まんじゅう、",{text:"怖",reading:"こわ"},"い"],printedPages:[96],track:"202406121718177082",audioId:"y4l07-reading-narration-v1",duration:112.2234375},{title:"科学者ってどう見える？",titleTokens:[{text:"科学者",reading:"かがくしゃ"},"ってどう",{text:"見",reading:"み"},"える？"],printedPages:[110],track:"202406121718177430",audioId:"y4l08-reading-narration-v1",duration:113.5701875},{title:"カラオケ",titleTokens:["カラオケ"],printedPages:[124],track:"202406121718177750",audioId:"y4-intermediate-1-l09-narration-v1",duration:121.6971875},{title:"記憶型と注意型",titleTokens:[{text:"記憶型",reading:"きおくがた"},"と",{text:"注意型",reading:"ちゅういがた"}],printedPages:[138],track:"202406121718178242",audioId:"y4-intermediate-1-l10-narration-v1",duration:153.833625},{title:"白川郷の黄金伝説",titleTokens:[{text:"白川郷",reading:"しらかわごう"},"の",{text:"黄金伝説",reading:"おうごんでんせつ"}],printedPages:[152],track:"202406121718178584",audioId:"y4-intermediate-1-l11-narration-v1",duration:172.5024375},{title:"【座談会】日本で暮らす",titleTokens:["【",{text:"座談会",reading:"ざだんかい"},"】",{text:"日本",reading:"にほん"},"で",{text:"暮",reading:"く"},"らす"],printedPages:[166,167],track:"202406121718178942",audioId:"y4-intermediate-1-l12-narration-v1",duration:187.73475}],f=E.map((e,t)=>{let{title:r,titleTokens:a,printedPages:i,publicReader:n,sharedListening:s,track:u,audioId:g,duration:v,paragraphAudio:b,listening:m}=e,p=5+t,o=w(p);return{key:o,year:4,course:"中級 I",lesson:p,title:r,titleTokens:a,pages:i.map((d,$)=>{let j=11+$;return{page:j,printedPage:d,assetId:`${o}-p-${j}`}}),recording:{url:`https://ttrw.jp/static/sound/sound${u}.mp3`,track:u,audioId:g,duration:v,paragraphAudio:b},listening:m?{...m,url:`https://ttrw.jp/static/sound/sound${m.track}.mp3`}:void 0,publicReader:n,sharedListening:!!s,extension:`./data/reading/${o}.json`,previousKey:w(p-1),nextKey:t+1<E.length?w(p+1):void 0}}),D=new Map(f.map(e=>[e.key,e]));function y(e){return D.get(e)}function L(e){let t=y(e?.key);return!!(t&&(e.module==="reading"||t.sharedListening&&e.module==="listening"))}var G=f.filter(e=>e.publicReader).map(e=>({url:e.publicReader,sourcePageIds:e.pages.map(t=>t.assetId)}));var T={vocabulary:"生字",grammar:"文法",reading:"閱讀",listening:"聽力",exercises:"練習"};function C(e,t){return e?`#/courses?year=${e}${t?`&lesson=${encodeURIComponent(t)}`:""}`:"#/courses"}function h(e,t,r){return`#/lesson/${e}/${t}${r?`?item=${encodeURIComponent(r)}`:""}`}function P(e){let[t,r]=(e.replace(/^#/,"")||"/courses").split("?"),a=new URLSearchParams(r);if(["/courses","/remedial","/review","/library","/conjugation"].includes(t)){let s={view:t.slice(1)};return t==="/courses"&&/^[1-4]$/.test(a.get("year"))&&(s.year=Number(a.get("year")),a.has("lesson")&&(s.lesson=a.get("lesson"))),t==="/library"&&a.get("search")==="1"&&(s.focusSearch=!0),s}let i=/^\/lesson\/(y[1-4]-(?:beginner-[12]|intermediate-1)-l\d{2})\/(vocabulary|grammar|reading|listening|exercises)$/.exec(t);if(!i)return{view:"missing"};let n=a.get("mode");return{view:"lesson",key:i[1],module:i[2],itemId:a.get("item"),...n?{mode:n}:{}}}var ee=new RegExp("\\p{Script=Han}","u");function q(e){return e.normalize("NFD").replace(/[ァ-ヶ]/gu,t=>String.fromCharCode(t.charCodeAt(0)-96)).normalize("NFC")}var l=e=>String(e??"").replace(/[&<>"']/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[t]),K={category:"分類",ko:"こ",so:"そ",a:"あ",do:"ど",counter:"量詞",question:"疑問詞",usage:"用法",notes:"注意",ja:"日文",zh:"中文",title:"標題",content:"內容",pattern:"句型",meaningZh:"中文意思",explanationZh:"解說",examples:"例句",headers:"欄目",rows:"內容",kind:"類別",scale:"程度",affirmative:"肯定",negative:"否定",table:"表格",sections:"分類",subpatterns:"相關句型",comparison:"比較",transformations:"變化",reference:"參考",section:"分類",from:"原形",to:"變化後",note:"注意",form:"詞形"};Object.assign(K,{explanation:"解說",reading:"讀音",group:"組別",masu:"ます形",te:"て形",example:"例子",exampleTe:"例子的て形",verbs:"動詞",illustrations:"圖例",children:"細項",number:"編號"});function I(e){let t=P(e);return L(t)?{route:t,metadata:y(t.key)}:null}function M(e,t,r){if(!e)return"";let[,a,i]=/^y(\d)-intermediate-1-l(\d{2})$/.exec(e);return`<a href="${h(e,"reading")}">${t}<small>第 ${a} 學年 · ${l(r)} · 第 ${Number(i)} 課</small></a>`}function H({title:e,titleTokens:t}){return t?.length?t.map(r=>typeof r=="string"?l(r):`<ruby>${l(r.text)}<rt>${l(q(r.reading))}</rt></ruby>`).join(""):l(e)}function O(e,t,r){let a=e.querySelector("#intermediate-reader-entry");if(a?.dataset.lessonKey===t.key)return a.dataset.view=r,a;a&&R(a);let{key:i,year:n,course:s,lesson:u,title:g,pages:v,recording:b,previousKey:m,nextKey:p}=t,o=e.ownerDocument.createElement("section");return o.id="intermediate-reader-entry",o.dataset.lessonKey=i,o.dataset.view=r,o.dataset.readerModeState="original",o.dataset.companionTab="practice",o.innerHTML=`<header class="intermediate-header" data-reader-only>
     <div class="intermediate-navigation">
-      <a class="intermediate-course-link" href="${T(r,i)}">← 第${r}學年 ${o(s)} · 第${p}課</a>
-      <button type="button" data-intermediate-tools aria-haspopup="dialog" aria-controls="tools-dialog">工具</button>
-    </div>
-    <nav data-intermediate-tabs aria-label="本課學習活動">
-      ${Object.entries(L).map(([l,B])=>`<a href="${I(i,l)}"${l==="reading"?' aria-current="page"':""}>${B}</a>`).join("")}
-    </nav>
-    <h1 class="official-reader-title" lang="ja" tabindex="-1">${H(t)}</h1>
-  </header>
-  <div data-intermediate-controls>
-    <div id="intermediate-audio-entry"${f?.url?"":" hidden"}>
-      <div class="intermediate-player"></div>
-      <p data-audio-status role="status"></p>
-    </div>
-    <div data-reader-only data-reader-mode-controls>
-      <div data-reader-segments role="group" aria-label="課文和練習">
-        <button type="button" data-reader-mode="original" aria-pressed="true" aria-controls="intermediate-reading-text" disabled>課文</button>
-        <button type="button" data-reader-mode="practice" aria-pressed="false" aria-controls="intermediate-reading-practice" disabled>課後練習</button>
-      </div>
-      <div data-reader-display-group>
-        <button type="button" data-reader-display aria-expanded="false" aria-controls="intermediate-display-settings" disabled>顯示</button>
-        <div id="intermediate-display-settings" data-reader-display-settings role="group" aria-label="閱讀顯示" hidden>
-          <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
-          <button type="button" data-reader-sentences aria-pressed="false" disabled>逐句跟讀</button>
-          <button type="button" data-reader-translation aria-pressed="false" disabled>繁中翻譯</button>
-          <button type="button" data-reader-smaller aria-label="縮小正文字體" disabled>A−</button>
-          <button type="button" data-reader-larger aria-label="放大正文字體" disabled>A＋</button>
+      <div class="intermediate-nav-left">
+        <a class="intermediate-course-link" href="${C(n,i)}">← 課程</a>
+        <div class="intermediate-lesson-picker" data-lesson-picker-group>
+          <button type="button" class="intermediate-picker-trigger" data-lesson-picker aria-expanded="false" aria-controls="intermediate-lesson-menu">
+            <span>第 ${u} 課 · ${l(g)}</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          <div id="intermediate-lesson-menu" class="intermediate-lesson-menu" data-lesson-picker-menu hidden>
+            <p class="intermediate-menu-label">第 ${n} 學年 · ${l(s)}</p>
+            ${f.map(d=>`<a href="${h(d.key,"reading")}"${d.key===i?' aria-current="page"':""}>
+              <span>第 ${d.lesson} 課 · ${l(d.title)}</span>${d.key===i?"<small>目前</small>":""}
+            </a>`).join("")}
+          </div>
         </div>
       </div>
+      <div class="intermediate-nav-right">
+        <div data-reader-display-group>
+          <button type="button" class="intermediate-aa-btn" data-reader-display aria-expanded="false" aria-controls="intermediate-display-settings" title="字體與外觀">Aa</button>
+          <div id="intermediate-display-settings" data-reader-display-settings role="group" aria-label="字體與外觀設定" hidden>
+            <span class="display-setting-label">正文字體</span>
+            <div class="display-size-row">
+              <button type="button" data-reader-smaller aria-label="縮小正文字體" disabled>A−</button>
+              <button type="button" data-reader-larger aria-label="放大正文字體" disabled>A＋</button>
+            </div>
+            <button type="button" class="display-theme-btn" data-reader-theme>切換夜間模式</button>
+          </div>
+        </div>
+        <button type="button" data-intermediate-tools aria-haspopup="dialog" aria-controls="tools-dialog">⚙ 工具</button>
+      </div>
+    </div>
+    <nav data-intermediate-tabs aria-label="本課學習活動">
+      ${Object.entries(T).map(([d,$])=>`<a href="${h(i,d)}"${d==="reading"?' aria-current="page"':""}>${$}</a>`).join("")}
+    </nav>
+  </header>
+
+  <div data-reader-only data-intermediate-controls class="intermediate-mobile-bar">
+    <div data-reader-segments role="group" aria-label="課文和練習">
+      <button type="button" data-reader-mode="original" aria-pressed="true" aria-controls="intermediate-reading-text" disabled>📖 課文</button>
+      <button type="button" data-reader-mode="practice" aria-pressed="false" aria-controls="intermediate-reading-practice" disabled>✏️ 課後練習</button>
     </div>
   </div>
-  <div data-reader-only class="intermediate-content">
-    <p class="intermediate-reader-status" data-audio-loading role="status">正在載入課文…</p>
-    <button type="button" data-reader-retry hidden>重新載入課文</button>
-    <button type="button" class="course-primary" data-reader-sign-in hidden>用 Google 登入</button>
-    <article id="intermediate-reading-text" class="reader-body" lang="ja" aria-label="${o(h)}" hidden></article>
-    <div id="intermediate-reading-practice" data-intermediate-practice hidden></div>
-    ${u?`<details class="intermediate-extra-practice">
-      <summary>原創延伸閱讀</summary>
-      <div data-intermediate-extension></div>
-    </details>`:""}
-    <details class="intermediate-source-features">
-      <summary>資料來源</summary>
-      <p>大家的日本語 ${o(s)}，第 ${p} 課，印刷第 ${x.map(l=>l.printedPage).join("、")} 頁。${f?.url?"課本原聲由天天日文提供。":""}</p>
-      <div data-intermediate-source></div>
-    </details>
-    <nav class="lesson-neighbours" aria-label="按教材次序轉課">
-      ${q(m,"← 上一課",s)}${q(k,"下一課 →",s)}
-    </nav>
-  </div>`,e.querySelector("#lesson-route-content").before(d),d}function O(e,t,a="metadata"){let n=e.querySelector("#intermediate-audio-entry"),i=n.querySelector("[data-audio-status]"),r=n.querySelector("audio");return r||(r=n.ownerDocument.createElement("audio"),r.controls=!0,r.setAttribute("aria-label","課本原聲"),r.textContent="此瀏覽器未支援音訊播放。",r.onerror=()=>{i.textContent="暫時播唔到原聲，請檢查連線後重試。"},r.onplaying=()=>{i.textContent=""},n.querySelector(".intermediate-player").append(r)),r.preload=a,t&&r.getAttribute("src")!==t&&(i.textContent="",r.setAttribute("src",t)),r}function R(e){let t=e.querySelector("audio");t&&(t.pause(),t.onerror=null,t.onplaying=null,t.removeAttribute("src"),t.load()),e.remove()}async function N(e,t){let a=new AbortController,n=()=>a.abort();t?.aborted&&n(),t?.addEventListener("abort",n,{once:!0});let i=setTimeout(n,12e3);try{let r=await fetch(e,{cache:"no-cache",mode:"cors",credentials:"omit",signal:a.signal});return r.ok?await r.json():null}finally{clearTimeout(i),t?.removeEventListener("abort",n)}}var y=["127.0.0.1","localhost","[::1]"].includes(location.hostname),S=document.getElementById("app-stylesheet"),b=w(location.hash);b&&S.media==="print"?document.documentElement.dataset.intermediateFirstPaint="true":S.media="all";if(b?.route.module!=="reading"||!b.metadata.publicReader||y){let e=document.createElement("link");Object.assign(e,{rel:"preload",href:"./data/course-boot.json?v=fast-study-1",as:"fetch",crossOrigin:"anonymous"}),document.head.append(e)}var c;function U(e){if(c?.key!==e?.metadata.key&&(c?.cancel(),c=void 0),c||y||e?.route.module!=="reading"||!e.metadata.publicReader)return;let t=new AbortController;c={key:e.metadata.key,promise:N(e.metadata.publicReader,t.signal).catch(()=>null),cancel:()=>t.abort()}}U(b);function F(){let e=document.getElementById("lesson-view"),t=document.getElementById("courses-view");function a(){let n=w(location.hash);if(U(n),!n){let s=e.querySelector("#intermediate-reader-entry");s&&(R(s),e.classList.remove("active"),t.classList.add("active")),delete document.documentElement.dataset.intermediateFirstPaint,S.media="all";return}let i=M(e,n.metadata,n.route.module),r=n.metadata.recording?.url;r&&O(i,y?void 0:r,y?"none":"metadata"),e.classList.add("active"),t.classList.remove("active")}return window.addEventListener("hashchange",a),a(),a}var A;window.intermediateReaderStartup={mount(){A??(A=F())},claim(){A&&window.removeEventListener("hashchange",A),delete window.intermediateReaderStartup;let e=c;return c=void 0,e}};window.addEventListener("pagehide",()=>document.querySelector("#intermediate-audio-entry audio")?.pause());})();
+
+  <div data-reader-only class="intermediate-content intermediate-workspace">
+    <div class="intermediate-primary-pane">
+      <div class="intermediate-title-block">
+        <p class="intermediate-kicker">第 ${n} 學年 · ${l(s)} · 第 ${u} 課</p>
+        <h1 class="official-reader-title" lang="ja" tabindex="-1">${H(t)}</h1>
+      </div>
+      <div class="intermediate-quick-pills" data-reader-mode-controls role="group" aria-label="閱讀輔助開關">
+        <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
+        <button type="button" data-reader-translation aria-pressed="false" disabled>全文翻譯</button>
+        <button type="button" data-reader-sentences aria-pressed="false" disabled>逐句點讀</button>
+      </div>
+      <p class="intermediate-reader-status" data-audio-loading role="status">正在載入課文…</p>
+      <button type="button" data-reader-retry hidden>重新載入課文</button>
+      <button type="button" class="course-primary" data-reader-sign-in hidden>用 Google 登入</button>
+      <article id="intermediate-reading-text" class="reader-body" lang="ja" aria-label="${l(g)}" hidden></article>
+      <div class="intermediate-next-cta" data-reader-next-cta hidden>
+        <p>讀完課文了嗎？試試課後理解練習鞏固記憶。</p>
+        <button type="button" class="course-primary" data-reader-go-practice>完成閱讀 → 開始課後練習</button>
+      </div>
+      <details class="intermediate-source-features">
+        <summary>資料來源與離線副本</summary>
+        <p>大家的日本語 ${l(s)}，第 ${u} 課，印刷第 ${v.map(d=>d.printedPage).join("、")} 頁。${b?.url?"課本原聲由天天日文提供。":""}</p>
+        <div data-intermediate-source></div>
+      </details>
+      <nav class="lesson-neighbours" aria-label="按教材次序轉課">
+        ${M(m,"← 上一課",s)}${M(p,"下一課 →",s)}
+      </nav>
+    </div>
+
+    <aside class="intermediate-companion-pane" aria-label="閱讀練習與雙語對照">
+      <div class="companion-tabs" role="tablist" aria-label="輔助視窗分頁">
+        <button type="button" data-companion-tab="practice" aria-selected="true">課後練習</button>
+        <button type="button" data-companion-tab="bilingual" aria-selected="false">雙語對照</button>
+      </div>
+      <div id="intermediate-reading-practice" data-intermediate-practice hidden></div>
+      <div id="intermediate-bilingual-pane" class="intermediate-bilingual-pane" data-intermediate-bilingual hidden></div>
+    </aside>
+  </div>
+
+  <div id="intermediate-audio-entry" class="intermediate-audio-dock"${b?.url?"":" hidden"}>
+    <div class="intermediate-player"></div>
+    <div class="audio-dock-bar" data-reader-only>
+      <button type="button" class="dock-play-btn" data-dock-play aria-label="播放或暫停課本原聲">▶</button>
+      <div class="dock-center">
+        <div class="dock-meta">
+          <span class="dock-label" data-dock-label>課本原聲 · 點擊句子或播放全文</span>
+          <span class="dock-time" data-dock-time>0:00 / 0:00</span>
+        </div>
+        <div class="dock-track" data-dock-track role="slider" tabindex="0" aria-label="朗讀進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="dock-fill" data-dock-fill></div>
+        </div>
+      </div>
+      <button type="button" class="dock-pill" data-dock-speed title="切換語速">1.0×</button>
+      <button type="button" class="dock-pill" data-dock-loop aria-pressed="false" title="單句重播">🔁 句</button>
+    </div>
+    <p data-audio-status role="status"></p>
+  </div>`,e.querySelector("#lesson-route-content").before(o),o}function N(e,t,r="metadata"){let a=e.querySelector("#intermediate-audio-entry"),i=a.querySelector("[data-audio-status]"),n=a.querySelector("audio");return n||(n=a.ownerDocument.createElement("audio"),n.controls=!0,n.setAttribute("aria-label","課本原聲"),n.textContent="此瀏覽器未支援音訊播放。",n.onerror=()=>{i.textContent="暫時播唔到原聲，請檢查連線後重試。"},n.onplaying=()=>{i.textContent=""},a.querySelector(".intermediate-player").append(n)),n.preload=r,t&&n.getAttribute("src")!==t&&(i.textContent="",n.setAttribute("src",t)),n}function R(e){let t=e.querySelector("audio");t&&(t.pause(),t.onerror=null,t.onplaying=null,t.removeAttribute("src"),t.load()),e.remove()}async function B(e,t){let r=new AbortController,a=()=>r.abort();t?.aborted&&a(),t?.addEventListener("abort",a,{once:!0});let i=setTimeout(a,12e3);try{let n=await fetch(e,{cache:"no-cache",mode:"cors",credentials:"omit",signal:r.signal});return n.ok?await n.json():null}finally{clearTimeout(i),t?.removeEventListener("abort",a)}}var k=["127.0.0.1","localhost","[::1]"].includes(location.hostname),S=document.getElementById("app-stylesheet"),x=I(location.hash);x&&S.media==="print"?document.documentElement.dataset.intermediateFirstPaint="true":S.media="all";if(x?.route.module!=="reading"||!x.metadata.publicReader||k){let e=document.createElement("link");Object.assign(e,{rel:"preload",href:"./data/course-boot.json?v=fast-study-1",as:"fetch",crossOrigin:"anonymous"}),document.head.append(e)}var c;function U(e){if(c?.key!==e?.metadata.key&&(c?.cancel(),c=void 0),c||k||e?.route.module!=="reading"||!e.metadata.publicReader)return;let t=new AbortController;c={key:e.metadata.key,promise:B(e.metadata.publicReader,t.signal).catch(()=>null),cancel:()=>t.abort()}}U(x);function F(){let e=document.getElementById("lesson-view"),t=document.getElementById("courses-view");function r(){let a=I(location.hash);if(U(a),!a){let s=e.querySelector("#intermediate-reader-entry");s&&(R(s),e.classList.remove("active"),t.classList.add("active")),delete document.documentElement.dataset.intermediateFirstPaint,S.media="all";return}let i=O(e,a.metadata,a.route.module),n=a.metadata.recording?.url;n&&N(i,k?void 0:n,k?"none":"metadata"),e.classList.add("active"),t.classList.remove("active")}return window.addEventListener("hashchange",r),r(),r}var A;window.intermediateReaderStartup={mount(){A??(A=F())},claim(){A&&window.removeEventListener("hashchange",A),delete window.intermediateReaderStartup;let e=c;return c=void 0,e}};window.addEventListener("pagehide",()=>document.querySelector("#intermediate-audio-entry audio")?.pause());})();

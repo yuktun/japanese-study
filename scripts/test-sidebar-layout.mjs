@@ -8,7 +8,7 @@ assert.equal(landmarks.length, 1, 'all viewport widths share one primary navigat
 const navigation = landmarks[0][0];
 assert.match(navigation, /class="[^"]*\bprimary-nav\b/);
 const destinations = [...navigation.matchAll(/\bdata-view="([^"]+)"/g)].map(([, view]) => view);
-assert.deepEqual(destinations, ['courses', 'remedial', 'review', 'library', 'conjugation']);
+assert.deepEqual(destinations, ['courses', 'review', 'library']);
 
 const toolsButton = html.match(/<button\b[^>]*\bid="tools-button"[^>]*>/)?.[0] ?? '';
 assert.match(toolsButton, /\baria-controls="tools-dialog"/);

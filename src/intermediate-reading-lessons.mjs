@@ -5,7 +5,14 @@ const lessons = [
   {
     title: '地図', titleTokens: [{ text: '地図', reading: 'ちず' }], printedPages: [68],
     track: '202406121718176293', audioId: 'y4l05-reading-narration-v1', duration: 105.1645625,
-    publicReader: 'https://japanese-study-sync-readers.web.app/lesson-05.json', sharedListening: true,
+    publicReader: 'https://japanese-study-sync-readers.web.app/lesson-05.json',
+    listening: {
+      title: 'どう行ったらいいでしょうか',
+      titleTokens: ['どう', { text: '行', reading: 'い' }, 'ったらいいでしょうか'],
+      goal: '行き方・道順を尋ねる、教える',
+      track: '202406121718176170',
+      trackLabel: 'MP3 18'
+    },
     paragraphAudio: {
       // Fingerprints of the checked paragraph and sentence text.
       textHash: '5538705db85b86b67202a3547ec404dbef87413c6e7dc52c324afe6842e41aff',
@@ -51,7 +58,7 @@ const lessons = [
 ];
 
 export const intermediateReadingLessons = lessons.map((entry, index) => {
-  const { title, titleTokens, printedPages, publicReader, sharedListening, track, audioId, duration, paragraphAudio } = entry;
+  const { title, titleTokens, printedPages, publicReader, sharedListening, track, audioId, duration, paragraphAudio, listening } = entry;
   const lesson = firstLesson + index;
   const key = lessonKey(lesson);
   return {
@@ -61,6 +68,7 @@ export const intermediateReadingLessons = lessons.map((entry, index) => {
       return { page, printedPage, assetId: `${key}-p-${page}` };
     }),
     recording: { url: `https://ttrw.jp/static/sound/sound${track}.mp3`, track, audioId, duration, paragraphAudio },
+    listening: listening ? { ...listening, url: `https://ttrw.jp/static/sound/sound${listening.track}.mp3` } : undefined,
     publicReader, sharedListening: Boolean(sharedListening), extension: `./data/reading/${key}.json`,
     previousKey: lessonKey(lesson - 1), nextKey: index + 1 < lessons.length ? lessonKey(lesson + 1) : undefined
   };

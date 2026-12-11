@@ -1,5 +1,5 @@
 import { courseUrl, lessonUrl, MODULES, parseCourseRoute } from './course-catalog.mjs';
-import { getIntermediateReadingLesson, isIntermediateReaderRoute } from './intermediate-reading-lessons.mjs';
+import { getIntermediateReadingLesson, intermediateReadingLessons, isIntermediateReaderRoute } from './intermediate-reading-lessons.mjs';
 import { hiraganaReading } from './lesson-reader.mjs';
 import { escapeHtml as html } from './study-content.mjs';
 
@@ -29,61 +29,113 @@ export function mountReaderShell(host, metadata, module) {
   }
   if (previous) removeReaderShell(previous);
 
-  const { key, year, course, lesson, title, pages, recording, extension, previousKey, nextKey } = metadata;
+  const { key, year, course, lesson, title, pages, recording, previousKey, nextKey } = metadata;
   const root = host.ownerDocument.createElement('section');
   root.id = 'intermediate-reader-entry';
   root.dataset.lessonKey = key;
   root.dataset.view = module;
-  root.innerHTML = `<header data-reader-only>
+  root.dataset.readerModeState = 'original';
+  root.dataset.companionTab = 'practice';
+  root.innerHTML = `<header class="intermediate-header" data-reader-only>
     <div class="intermediate-navigation">
-      <a class="intermediate-course-link" href="${courseUrl(year, key)}">← 第${year}學年 ${html(course)} · 第${lesson}課</a>
-      <button type="button" data-intermediate-tools aria-haspopup="dialog" aria-controls="tools-dialog">工具</button>
+      <div class="intermediate-nav-left">
+        <a class="intermediate-course-link" href="${courseUrl(year, key)}">← 課程</a>
+        <div class="intermediate-lesson-picker" data-lesson-picker-group>
+          <button type="button" class="intermediate-picker-trigger" data-lesson-picker aria-expanded="false" aria-controls="intermediate-lesson-menu">
+            <span>第 ${lesson} 課 · ${html(title)}</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          <div id="intermediate-lesson-menu" class="intermediate-lesson-menu" data-lesson-picker-menu hidden>
+            <p class="intermediate-menu-label">第 ${year} 學年 · ${html(course)}</p>
+            ${intermediateReadingLessons.map(entry => `<a href="${lessonUrl(entry.key, 'reading')}"${entry.key === key ? ' aria-current="page"' : ''}>
+              <span>第 ${entry.lesson} 課 · ${html(entry.title)}</span>${entry.key === key ? '<small>目前</small>' : ''}
+            </a>`).join('')}
+          </div>
+        </div>
+      </div>
+      <div class="intermediate-nav-right">
+        <div data-reader-display-group>
+          <button type="button" class="intermediate-aa-btn" data-reader-display aria-expanded="false" aria-controls="intermediate-display-settings" title="字體與外觀">Aa</button>
+          <div id="intermediate-display-settings" data-reader-display-settings role="group" aria-label="字體與外觀設定" hidden>
+            <span class="display-setting-label">正文字體</span>
+            <div class="display-size-row">
+              <button type="button" data-reader-smaller aria-label="縮小正文字體" disabled>A−</button>
+              <button type="button" data-reader-larger aria-label="放大正文字體" disabled>A＋</button>
+            </div>
+            <button type="button" class="display-theme-btn" data-reader-theme>切換夜間模式</button>
+          </div>
+        </div>
+        <button type="button" data-intermediate-tools aria-haspopup="dialog" aria-controls="tools-dialog">⚙ 工具</button>
+      </div>
     </div>
     <nav data-intermediate-tabs aria-label="本課學習活動">
       ${Object.entries(MODULES).map(([activity, label]) => `<a href="${lessonUrl(key, activity)}"${activity === 'reading' ? ' aria-current="page"' : ''}>${label}</a>`).join('')}
     </nav>
-    <h1 class="official-reader-title" lang="ja" tabindex="-1">${readerTitle(metadata)}</h1>
   </header>
-  <div data-intermediate-controls>
-    <div id="intermediate-audio-entry"${recording?.url ? '' : ' hidden'}>
-      <div class="intermediate-player"></div>
-      <p data-audio-status role="status"></p>
-    </div>
-    <div data-reader-only data-reader-mode-controls>
-      <div data-reader-segments role="group" aria-label="課文和練習">
-        <button type="button" data-reader-mode="original" aria-pressed="true" aria-controls="intermediate-reading-text" disabled>課文</button>
-        <button type="button" data-reader-mode="practice" aria-pressed="false" aria-controls="intermediate-reading-practice" disabled>課後練習</button>
-      </div>
-      <div data-reader-display-group>
-        <button type="button" data-reader-display aria-expanded="false" aria-controls="intermediate-display-settings" disabled>顯示</button>
-        <div id="intermediate-display-settings" data-reader-display-settings role="group" aria-label="閱讀顯示" hidden>
-          <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
-          <button type="button" data-reader-sentences aria-pressed="false" disabled>逐句跟讀</button>
-          <button type="button" data-reader-translation aria-pressed="false" disabled>繁中翻譯</button>
-          <button type="button" data-reader-smaller aria-label="縮小正文字體" disabled>A−</button>
-          <button type="button" data-reader-larger aria-label="放大正文字體" disabled>A＋</button>
-        </div>
-      </div>
+
+  <div data-reader-only data-intermediate-controls class="intermediate-mobile-bar">
+    <div data-reader-segments role="group" aria-label="課文和練習">
+      <button type="button" data-reader-mode="original" aria-pressed="true" aria-controls="intermediate-reading-text" disabled>📖 課文</button>
+      <button type="button" data-reader-mode="practice" aria-pressed="false" aria-controls="intermediate-reading-practice" disabled>✏️ 課後練習</button>
     </div>
   </div>
-  <div data-reader-only class="intermediate-content">
-    <p class="intermediate-reader-status" data-audio-loading role="status">正在載入課文…</p>
-    <button type="button" data-reader-retry hidden>重新載入課文</button>
-    <button type="button" class="course-primary" data-reader-sign-in hidden>用 Google 登入</button>
-    <article id="intermediate-reading-text" class="reader-body" lang="ja" aria-label="${html(title)}" hidden></article>
-    <div id="intermediate-reading-practice" data-intermediate-practice hidden></div>
-    ${extension ? `<details class="intermediate-extra-practice">
-      <summary>原創延伸閱讀</summary>
-      <div data-intermediate-extension></div>
-    </details>` : ''}
-    <details class="intermediate-source-features">
-      <summary>資料來源</summary>
-      <p>大家的日本語 ${html(course)}，第 ${lesson} 課，印刷第 ${pages.map(page => page.printedPage).join('、')} 頁。${recording?.url ? '課本原聲由天天日文提供。' : ''}</p>
-      <div data-intermediate-source></div>
-    </details>
-    <nav class="lesson-neighbours" aria-label="按教材次序轉課">
-      ${neighbour(previousKey, '← 上一課', course)}${neighbour(nextKey, '下一課 →', course)}
-    </nav>
+
+  <div data-reader-only class="intermediate-content intermediate-workspace">
+    <div class="intermediate-primary-pane">
+      <div class="intermediate-title-block">
+        <p class="intermediate-kicker">第 ${year} 學年 · ${html(course)} · 第 ${lesson} 課</p>
+        <h1 class="official-reader-title" lang="ja" tabindex="-1">${readerTitle(metadata)}</h1>
+      </div>
+      <div class="intermediate-quick-pills" data-reader-mode-controls role="group" aria-label="閱讀輔助開關">
+        <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
+        <button type="button" data-reader-translation aria-pressed="false" disabled>全文翻譯</button>
+        <button type="button" data-reader-sentences aria-pressed="false" disabled>逐句點讀</button>
+      </div>
+      <p class="intermediate-reader-status" data-audio-loading role="status">正在載入課文…</p>
+      <button type="button" data-reader-retry hidden>重新載入課文</button>
+      <button type="button" class="course-primary" data-reader-sign-in hidden>用 Google 登入</button>
+      <article id="intermediate-reading-text" class="reader-body" lang="ja" aria-label="${html(title)}" hidden></article>
+      <div class="intermediate-next-cta" data-reader-next-cta hidden>
+        <p>讀完課文了嗎？試試課後理解練習鞏固記憶。</p>
+        <button type="button" class="course-primary" data-reader-go-practice>完成閱讀 → 開始課後練習</button>
+      </div>
+      <details class="intermediate-source-features">
+        <summary>資料來源與離線副本</summary>
+        <p>大家的日本語 ${html(course)}，第 ${lesson} 課，印刷第 ${pages.map(page => page.printedPage).join('、')} 頁。${recording?.url ? '課本原聲由天天日文提供。' : ''}</p>
+        <div data-intermediate-source></div>
+      </details>
+      <nav class="lesson-neighbours" aria-label="按教材次序轉課">
+        ${neighbour(previousKey, '← 上一課', course)}${neighbour(nextKey, '下一課 →', course)}
+      </nav>
+    </div>
+
+    <aside class="intermediate-companion-pane" aria-label="閱讀練習與雙語對照">
+      <div class="companion-tabs" role="tablist" aria-label="輔助視窗分頁">
+        <button type="button" data-companion-tab="practice" aria-selected="true">課後練習</button>
+        <button type="button" data-companion-tab="bilingual" aria-selected="false">雙語對照</button>
+      </div>
+      <div id="intermediate-reading-practice" data-intermediate-practice hidden></div>
+      <div id="intermediate-bilingual-pane" class="intermediate-bilingual-pane" data-intermediate-bilingual hidden></div>
+    </aside>
+  </div>
+
+  <div id="intermediate-audio-entry" class="intermediate-audio-dock"${recording?.url ? '' : ' hidden'}>
+    <div class="intermediate-player"></div>
+    <div class="audio-dock-bar" data-reader-only>
+      <button type="button" class="dock-play-btn" data-dock-play aria-label="播放或暫停課本原聲">▶</button>
+      <div class="dock-center">
+        <div class="dock-meta">
+          <span class="dock-label" data-dock-label>課本原聲 · 點擊句子或播放全文</span>
+          <span class="dock-time" data-dock-time>0:00 / 0:00</span>
+        </div>
+        <div class="dock-track" data-dock-track role="slider" tabindex="0" aria-label="朗讀進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="dock-fill" data-dock-fill></div>
+        </div>
+      </div>
+      <button type="button" class="dock-pill" data-dock-speed title="切換語速">1.0×</button>
+      <button type="button" class="dock-pill" data-dock-loop aria-pressed="false" title="單句重播">🔁 句</button>
+    </div>
+    <p data-audio-status role="status"></p>
   </div>`;
   host.querySelector('#lesson-route-content').before(root);
   return root;
