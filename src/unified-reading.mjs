@@ -259,7 +259,8 @@ export function renderUnifiedReading(host, {
   let practiceController = null;
   let rendered = false;
   let audioRate = typeof getRate === 'function' ? getRate() : 1;
-  let activeSegment = null; // { kind: 'paragraph'|'sentence', index, start, end }
+  let activeSegment = null; // { kind: 'paragraph'|'sentence', index, start, end, pendingSeek }
+  let segmentTimer = null;
   const peekedBlocks = new Set();
 
   const pdfUrl = lesson.local?.reading?.assetId ? assetUrl(lesson.local.reading.assetId) : '';
@@ -656,19 +657,74 @@ export function renderUnifiedReading(host, {
     return null;
   }
 
-  function togglePlaySegment(kind, index, start, end) {
-    if (!hasRealAudio || !dockAudio || !Number.isFinite(start)) return;
-    if (!dockAudio.paused && activeSegment?.kind === kind && activeSegment.index === index) {
+  function clearSegmentTimer() {
+    if (segmentTimer !== null) {
+      clearTimeout(segmentTimer);
+      segmentTimer = null;
+    }
+  }
+
+  function tickSegment() {
+    clearSegmentTimer();
+    if (!activeSegment || !dockAudio) return;
+    if (activeSegment.pendingSeek !== null) {
+      if (dockAudio.readyState >= 1) {
+        const target = activeSegment.pendingSeek;
+        activeSegment.pendingSeek = null;
+        try { dockAudio.currentTime = target; } catch {}
+      }
+      segmentTimer = setTimeout(tickSegment, 25);
+      return;
+    }
+    if (!dockAudio.seeking && activeSegment.end !== null && dockAudio.currentTime >= activeSegment.end - 0.025) {
+      if (activeSegment.kind === 'sentence' && loopSentence) {
+        try { dockAudio.currentTime = activeSegment.start; } catch {}
+        segmentTimer = setTimeout(tickSegment, 25);
+        return;
+      }
       activeSegment = null;
       dockAudio.pause();
       syncActiveHighlights();
       return;
     }
-    activeSegment = { kind, index, start, end: Number.isFinite(end) ? end : null };
-    dockAudio.currentTime = start;
+    if (!dockAudio.paused) segmentTimer = setTimeout(tickSegment, 25);
+  }
+
+  function togglePlaySegment(kind, index, start, end) {
+    if (!hasRealAudio || !dockAudio || !Number.isFinite(start)) return;
+    if (!dockAudio.paused && activeSegment?.kind === kind && activeSegment.index === index) {
+      activeSegment = null;
+      clearSegmentTimer();
+      dockAudio.pause();
+      syncActiveHighlights();
+      return;
+    }
+    clearSegmentTimer();
+    const attempt = { kind, index, start, end: Number.isFinite(end) ? end : null, pendingSeek: start };
+    activeSegment = attempt;
     dockAudio.playbackRate = audioRate;
+    if (dockAudio.readyState >= 1) {
+      try {
+        dockAudio.currentTime = start;
+        attempt.pendingSeek = null;
+      } catch {}
+    }
     syncActiveHighlights();
-    void dockAudio.play().catch(() => {});
+    dockAudio.play().then(() => {
+      if (activeSegment !== attempt) return;
+      if (attempt.pendingSeek !== null && dockAudio.readyState >= 1) {
+        const target = attempt.pendingSeek;
+        attempt.pendingSeek = null;
+        try { dockAudio.currentTime = target; } catch {}
+      }
+      tickSegment();
+    }).catch(() => {
+      if (activeSegment === attempt) {
+        activeSegment = null;
+        clearSegmentTimer();
+        syncActiveHighlights();
+      }
+    });
   }
 
   listen(bodyEl, 'click', event => {
@@ -739,14 +795,28 @@ export function renderUnifiedReading(host, {
     });
     listen(dockAudio, 'loadedmetadata', () => {
       dockTime.textContent = `${fmtTime(dockAudio.currentTime)} / ${fmtTime(dockAudio.duration)}`;
+      if (activeSegment?.pendingSeek !== null && activeSegment && dockAudio.readyState >= 1) {
+        const target = activeSegment.pendingSeek;
+        activeSegment.pendingSeek = null;
+        try { dockAudio.currentTime = target; } catch {}
+      }
+    });
+    listen(dockAudio, 'canplay', () => {
+      if (activeSegment?.pendingSeek !== null && activeSegment && dockAudio.readyState >= 1) {
+        const target = activeSegment.pendingSeek;
+        activeSegment.pendingSeek = null;
+        try { dockAudio.currentTime = target; } catch {}
+      }
     });
     listen(dockAudio, 'timeupdate', () => {
-      if (activeSegment?.end !== null && activeSegment && dockAudio.currentTime >= activeSegment.end - 0.04) {
+      if (activeSegment && activeSegment.pendingSeek === null && !dockAudio.seeking
+        && activeSegment.end !== null && dockAudio.currentTime >= activeSegment.end - 0.03) {
         if (activeSegment.kind === 'sentence' && loopSentence) {
-          dockAudio.currentTime = activeSegment.start;
+          try { dockAudio.currentTime = activeSegment.start; } catch {}
           return;
         }
         activeSegment = null;
+        clearSegmentTimer();
         dockAudio.pause();
         syncActiveHighlights();
         return;
@@ -867,6 +937,7 @@ export function renderUnifiedReading(host, {
     focusTarget: titleEl,
     dispose() {
       lifecycle.abort();
+      clearSegmentTimer();
       practiceController?.stop?.();
       if (dockAudio) {
         dockAudio.pause();

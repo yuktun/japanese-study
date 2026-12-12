@@ -43,9 +43,19 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
 
   function tick() {
     if (!active) return;
+    if (active.pendingSeek !== null) {
+      if (audio.readyState >= 1) {
+        const target = active.pendingSeek;
+        active.pendingSeek = null;
+        try { audio.currentTime = target; } catch {}
+      }
+      clearTimeout(timer);
+      timer = setTimeout(tick, 25);
+      return;
+    }
     if (!audio.seeking && audio.currentTime >= active.range.end - 0.018) {
       if (!active.label && shouldLoopSentence?.()) {
-        audio.currentTime = active.range.start;
+        try { audio.currentTime = active.range.start; } catch {}
         clearTimeout(timer);
         timer = setTimeout(tick, 25);
         return;
@@ -53,7 +63,9 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
       stop();
       return;
     }
-    if (!audio.paused && !audio.seeking && audio.currentTime >= active.range.start - 0.05) audio.muted = active.muted;
+    if (!audio.paused && !audio.seeking && audio.currentTime >= active.range.start - 0.35) {
+      audio.muted = active.muted;
+    }
     clearTimeout(timer);
     timer = setTimeout(tick, 25);
   }
@@ -64,16 +76,35 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
     status.textContent = '暫時未能播放原聲，請再試。';
   }
 
-  audio.addEventListener('pause', () => { if (audio.paused) stop(); }, listenerOptions);
+  audio.addEventListener('pause', () => { if (audio.paused && !active?.pendingSeek) stop(); }, listenerOptions);
   audio.addEventListener('ended', stop, listenerOptions);
   audio.addEventListener('error', () => { if (active) fail(active); }, listenerOptions);
-  audio.addEventListener('loadedmetadata', () => {
+  const applyPendingSeek = () => {
     if (!active) return;
-    if (active.range.end > audio.duration + 0.05) fail(active);
-    else if (Math.abs(audio.currentTime - active.range.start) > 0.06) audio.currentTime = active.range.start;
-  }, listenerOptions);
+    if (Number.isFinite(audio.duration) && active.range.end > audio.duration + 0.25) {
+      fail(active);
+      return;
+    }
+    if (active.pendingSeek !== null && audio.readyState >= 1) {
+      const target = active.pendingSeek;
+      active.pendingSeek = null;
+      try { audio.currentTime = target; } catch {}
+    } else if (Math.abs(audio.currentTime - active.range.start) > 0.35 && audio.currentTime < active.range.start) {
+      try { audio.currentTime = active.range.start; } catch {}
+    }
+  };
+  audio.addEventListener('loadedmetadata', applyPendingSeek, listenerOptions);
+  audio.addEventListener('canplay', applyPendingSeek, listenerOptions);
   audio.addEventListener('seeked', () => {
-    if (sharedAudio && active && (audio.currentTime < active.range.start - 0.08 || audio.currentTime > active.range.end + 0.08)) {
+    if (!active) return;
+    if (active.pendingSeek !== null) {
+      applyPendingSeek();
+      return;
+    }
+    // Restore audio on iOS Safari even if MP3 frame boundary is slightly before range.start
+    if (audio.currentTime >= active.range.start - 0.35 && audio.currentTime <= active.range.end + 0.35) {
+      audio.muted = active.muted;
+    } else if (sharedAudio && (audio.currentTime < active.range.start - 0.45 || audio.currentTime > active.range.end + 0.45)) {
       audio.muted = release().muted;
     }
     tick();
@@ -84,7 +115,7 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
     if (active?.button === button && request.label) return stop();
     if (active) resetButton(active);
     clearTimeout(timer);
-    const attempt = { ...request, muted: active?.muted ?? audio.muted };
+    const attempt = { ...request, muted: active?.muted ?? audio.muted, pendingSeek: range.start };
     active = attempt;
     status.textContent = '';
     button.setAttribute('aria-pressed', 'true');
@@ -97,8 +128,24 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
     if (audio.error) audio.load();
     audio.defaultPlaybackRate = rate();
     audio.playbackRate = rate();
-    audio.currentTime = range.start;
-    audio.play().then(() => { if (active === attempt) tick(); }).catch(() => fail(attempt));
+    if (audio.readyState >= 1) {
+      try {
+        audio.currentTime = range.start;
+        attempt.pendingSeek = null;
+      } catch {}
+    }
+    audio.play().then(() => {
+      if (active !== attempt) return;
+      if (attempt.pendingSeek !== null && audio.readyState >= 1) {
+        const target = attempt.pendingSeek;
+        attempt.pendingSeek = null;
+        try { audio.currentTime = target; } catch {}
+      }
+      if (!audio.seeking && audio.currentTime >= range.start - 0.35) {
+        audio.muted = attempt.muted;
+      }
+      tick();
+    }).catch(() => fail(attempt));
   }
 
   for (const [index, block] of [...root.querySelectorAll('[data-block-id]')].entries()) {
