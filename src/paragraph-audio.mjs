@@ -47,14 +47,28 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
       if (audio.readyState >= 1) {
         const target = active.pendingSeek;
         active.pendingSeek = null;
+        active.seekingToTarget = true;
         try { audio.currentTime = target; } catch {}
       }
       clearTimeout(timer);
       timer = setTimeout(tick, 25);
       return;
     }
+    if (active.seekingToTarget) {
+      const nearStart = audio.currentTime >= active.range.start - 1.2 && audio.currentTime <= active.range.end + 0.25;
+      if (!audio.seeking && (nearStart || Date.now() - active.startedAt > 1200)) {
+        active.seekingToTarget = false;
+        audio.muted = active.muted;
+      } else {
+        clearTimeout(timer);
+        timer = setTimeout(tick, 25);
+        return;
+      }
+    }
     if (!audio.seeking && audio.currentTime >= active.range.end - 0.018) {
       if (!active.label && shouldLoopSentence?.()) {
+        active.seekingToTarget = true;
+        active.startedAt = Date.now();
         try { audio.currentTime = active.range.start; } catch {}
         clearTimeout(timer);
         timer = setTimeout(tick, 25);
@@ -63,7 +77,7 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
       stop();
       return;
     }
-    if (!audio.paused && !audio.seeking && audio.currentTime >= active.range.start - 0.35) {
+    if (!audio.paused && !audio.seeking) {
       audio.muted = active.muted;
     }
     clearTimeout(timer);
@@ -76,21 +90,22 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
     status.textContent = '暫時未能播放原聲，請再試。';
   }
 
-  audio.addEventListener('pause', () => { if (audio.paused && !active?.pendingSeek) stop(); }, listenerOptions);
+  audio.addEventListener('pause', () => { if (audio.paused && active && active.pendingSeek === null && !active.seekingToTarget) stop(); }, listenerOptions);
   audio.addEventListener('ended', stop, listenerOptions);
   audio.addEventListener('error', () => { if (active) fail(active); }, listenerOptions);
+  audio.addEventListener('timeupdate', () => { if (active) tick(); }, listenerOptions);
   const applyPendingSeek = () => {
     if (!active) return;
-    if (Number.isFinite(audio.duration) && active.range.end > audio.duration + 0.25) {
+    if (Number.isFinite(audio.duration) && active.range.end > audio.duration + 0.5) {
       fail(active);
       return;
     }
     if (active.pendingSeek !== null && audio.readyState >= 1) {
       const target = active.pendingSeek;
       active.pendingSeek = null;
+      active.seekingToTarget = true;
+      active.startedAt = Date.now();
       try { audio.currentTime = target; } catch {}
-    } else if (Math.abs(audio.currentTime - active.range.start) > 0.35 && audio.currentTime < active.range.start) {
-      try { audio.currentTime = active.range.start; } catch {}
     }
   };
   audio.addEventListener('loadedmetadata', applyPendingSeek, listenerOptions);
@@ -101,11 +116,16 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
       applyPendingSeek();
       return;
     }
-    // Restore audio on iOS Safari even if MP3 frame boundary is slightly before range.start
-    if (audio.currentTime >= active.range.start - 0.35 && audio.currentTime <= active.range.end + 0.35) {
+    // Never release active segment on seeked — iOS Safari can fire seeked with MP3 frame offset or stale seeks
+    if (audio.currentTime >= active.range.start - 1.2 && audio.currentTime <= active.range.end + 0.25) {
+      active.seekingToTarget = false;
       audio.muted = active.muted;
-    } else if (sharedAudio && (audio.currentTime < active.range.start - 0.45 || audio.currentTime > active.range.end + 0.45)) {
-      audio.muted = release().muted;
+    } else if (Date.now() - active.startedAt < 1200) {
+      // Stale seek landed outside target range — re-seek to exact start
+      try { audio.currentTime = active.range.start; } catch {}
+    } else {
+      active.seekingToTarget = false;
+      audio.muted = active.muted;
     }
     tick();
   }, listenerOptions);
@@ -115,7 +135,13 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
     if (active?.button === button && request.label) return stop();
     if (active) resetButton(active);
     clearTimeout(timer);
-    const attempt = { ...request, muted: active?.muted ?? audio.muted, pendingSeek: range.start };
+    const attempt = {
+      ...request,
+      muted: active?.muted ?? audio.muted,
+      pendingSeek: range.start,
+      seekingToTarget: true,
+      startedAt: Date.now()
+    };
     active = attempt;
     status.textContent = '';
     button.setAttribute('aria-pressed', 'true');
@@ -139,10 +165,9 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
       if (attempt.pendingSeek !== null && audio.readyState >= 1) {
         const target = attempt.pendingSeek;
         attempt.pendingSeek = null;
+        attempt.seekingToTarget = true;
+        attempt.startedAt = Date.now();
         try { audio.currentTime = target; } catch {}
-      }
-      if (!audio.seeking && audio.currentTime >= range.start - 0.35) {
-        audio.muted = attempt.muted;
       }
       tick();
     }).catch(() => fail(attempt));
@@ -181,6 +206,10 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
   }
   return {
     stop,
+    release() {
+      const previous = release();
+      if (previous) audio.muted = previous.muted;
+    },
     dispose() {
       stop();
       events.abort();

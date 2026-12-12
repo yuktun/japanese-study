@@ -487,6 +487,7 @@ function enhanceReader(root, metadata, options, early) {
     const rec = await ensureAudio();
     const audio = rec?.audio || audioElement;
     if (!audio) return;
+    segmentController?.release?.();
     if (audio.paused) {
       audio.play().catch(() => {});
     } else {
@@ -516,6 +517,7 @@ function enhanceReader(root, metadata, options, early) {
     const rec = await ensureAudio();
     const audio = rec?.audio || audioElement;
     if (!audio) return;
+    segmentController?.release?.();
     const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (metadata.recording?.duration || 0);
     if (!dur) return;
     const rect = dockTrack.getBoundingClientRect();
