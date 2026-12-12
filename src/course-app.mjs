@@ -5,6 +5,7 @@ import { readNavigation, recentLessonStore, saveNavigation } from './navigation-
 import { renderReaderBlocks, renderReaderStudy, validateReaderStudy } from './lesson-reader.mjs';
 import { initialiseIntermediateReader, textbookPractice } from './intermediate-reader.mjs';
 import { renderIntermediateListening } from './intermediate-listening.mjs';
+import { renderIntermediateStudy } from './intermediate-study.mjs';
 import { renderUnifiedReading } from './unified-reading.mjs';
 import { getIntermediateReadingLesson, isIntermediateReaderRoute } from './intermediate-reading-lessons.mjs';
 import { renderReadingPractice, validateReadingPractice } from './reading-practice.mjs';
@@ -687,6 +688,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
   let practiceController;
   let listeningController;
   let unifiedReadingController;
+  let studyController;
   lessonPanel.addEventListener('play', event => {
     if (event.target.tagName !== 'AUDIO') return;
     practiceController?.stop();
@@ -794,6 +796,8 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     listeningController = undefined;
     unifiedReadingController?.dispose();
     unifiedReadingController = undefined;
+    studyController?.dispose();
+    studyController = undefined;
     reader.stop();
     if (accountReaderActive()) {
       ++renderToken;
@@ -925,6 +929,26 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         }
       });
       return listeningController.focusTarget;
+    }
+    if (intermediateLesson && ['vocabulary', 'grammar', 'exercises'].includes(type)) {
+      lessonHeading.replaceChildren();
+      const records = type === 'exercises' ? [] : items.filter(item => item.type === type && lessonKey(item) === lesson.key);
+      const relatedRefs = type === 'grammar' ? references.filter(item => lessonKey(item) === lesson.key) : [];
+      const lessonQuestions = type === 'exercises' ? ensureBank().filter(q => q.lessonKey === lesson.key) : [];
+      studyController = renderIntermediateStudy(lessonContent, {
+        lesson,
+        metadata: intermediateLesson,
+        type,
+        records,
+        references: relatedRefs,
+        lessonQuestions,
+        reviewProgress: getReviewProgress(),
+        itemId: route.itemId,
+        openReview,
+        openTools: () => document.querySelector('#open-tools-btn, [data-open-tools]')?.click() || document.querySelector('#tools-dialog')?.showModal?.(),
+        savePosition: () => saveCoursePosition()
+      });
+      return studyController.focusTarget;
     }
     if (type === 'reading') {
       lessonHeading.replaceChildren();
@@ -1158,6 +1182,8 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     listeningController = undefined;
     unifiedReadingController?.dispose();
     unifiedReadingController = undefined;
+    studyController?.dispose();
+    studyController = undefined;
     activeRoute = route;
     activeUrl = location.href;
     const position = readNavigation(route.view);

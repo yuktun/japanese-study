@@ -11,7 +11,8 @@ const lessons = [
       titleTokens: ['どう', { text: '行', reading: 'い' }, 'ったらいいでしょうか'],
       goal: '行き方・道順を尋ねる、教える',
       track: '202406121718176170',
-      trackLabel: 'MP3 18'
+      trackLabel: 'MP3 18',
+      publicListening: 'https://japanese-study-sync-readers.web.app/lesson-05-listening.json'
     },
     paragraphAudio: {
       // Fingerprints of the checked paragraph and sentence text.

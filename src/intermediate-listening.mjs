@@ -213,6 +213,7 @@ export function renderIntermediateListening(host, {
       </div>
       <button type="button" class="dock-pill" data-dock-rewind title="倒退 5 秒">-5s</button>
       <button type="button" class="dock-pill" data-dock-speed title="切換語速">1.0×</button>
+      <button type="button" class="dock-pill" data-dock-loop aria-pressed="false" title="單句重播">🔁 句</button>
     </div>
     <p data-audio-status role="status"></p>
   </div>
@@ -266,13 +267,128 @@ export function renderIntermediateListening(host, {
   // Audio setup
   const dockEl = find('#intermediate-listening-audio-dock');
   const dockPlay = find('[data-dock-play]');
+  const dockLabel = find('[data-dock-label]');
   const dockTime = find('[data-dock-time]');
   const dockTrack = find('[data-dock-track]');
   const dockFill = find('[data-dock-fill]');
   const dockSpeed = find('[data-dock-speed]');
   const dockRewind = find('[data-dock-rewind]');
+  const dockLoop = find('[data-dock-loop]');
   const audioStatus = find('[data-audio-status]');
   let audioEl = null;
+  let activeSeg = null; // { kind: 'line'|'scene', id, label, start, end, pendingSeek, seekingToTarget, startedAt }
+  let segTimer = null;
+  let loopLine = false;
+
+  function clearSegTimer() {
+    if (segTimer !== null) {
+      clearTimeout(segTimer);
+      segTimer = null;
+    }
+  }
+
+  function syncSegHighlights() {
+    dialogueEl.querySelectorAll('[data-play-line]').forEach(btn => {
+      const on = activeSeg?.kind === 'line' && activeSeg.id === btn.dataset.playLine;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.textContent = on ? '⏹' : '▶';
+    });
+    dialogueEl.querySelectorAll('.listening-line').forEach(row => {
+      row.classList.toggle('is-playing', activeSeg?.kind === 'line' && activeSeg.id === row.dataset.lineId);
+    });
+    dialogueEl.querySelectorAll('[data-play-scene]').forEach(btn => {
+      const on = activeSeg?.kind === 'scene' && activeSeg.id === btn.dataset.playScene;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.textContent = on ? '⏹ 停止' : '▶ 播放本段';
+    });
+    if (dockLabel) {
+      if (!activeSeg) dockLabel.textContent = audioLabel;
+      else if (activeSeg.kind === 'scene') dockLabel.textContent = `正在播放：${activeSeg.label}`;
+      else dockLabel.textContent = `單句跟讀：${activeSeg.label}${loopLine ? '（重播中）' : ''}`;
+    }
+  }
+
+  function tickSeg() {
+    clearSegTimer();
+    if (!activeSeg || !audioEl) return;
+    if (activeSeg.pendingSeek !== null) {
+      if (audioEl.readyState >= 1) {
+        const target = activeSeg.pendingSeek;
+        activeSeg.pendingSeek = null;
+        activeSeg.seekingToTarget = true;
+        activeSeg.startedAt = Date.now();
+        try { audioEl.currentTime = target; } catch {}
+      }
+      segTimer = setTimeout(tickSeg, 25);
+      return;
+    }
+    if (activeSeg.seekingToTarget) {
+      const near = audioEl.currentTime >= activeSeg.start - 1.2 && audioEl.currentTime <= activeSeg.end + 0.25;
+      if (!audioEl.seeking && (near || Date.now() - activeSeg.startedAt > 1200)) {
+        activeSeg.seekingToTarget = false;
+        audioEl.muted = false;
+      } else {
+        segTimer = setTimeout(tickSeg, 25);
+        return;
+      }
+    }
+    if (!audioEl.seeking && audioEl.currentTime >= activeSeg.end - 0.02) {
+      if (activeSeg.kind === 'line' && loopLine) {
+        activeSeg.seekingToTarget = true;
+        activeSeg.startedAt = Date.now();
+        try { audioEl.currentTime = activeSeg.start; } catch {}
+        segTimer = setTimeout(tickSeg, 25);
+        return;
+      }
+      activeSeg = null;
+      audioEl.pause();
+      syncSegHighlights();
+      return;
+    }
+    if (!audioEl.paused && !audioEl.seeking) audioEl.muted = false;
+    if (!audioEl.paused) segTimer = setTimeout(tickSeg, 25);
+  }
+
+  function playSeg(kind, id, label, start, end) {
+    if (!audioEl || !Number.isFinite(start) || !Number.isFinite(end)) return;
+    if (!audioEl.paused && activeSeg?.kind === kind && activeSeg.id === id) {
+      activeSeg = null;
+      clearSegTimer();
+      audioEl.muted = false;
+      audioEl.pause();
+      syncSegHighlights();
+      return;
+    }
+    clearSegTimer();
+    const attempt = { kind, id, label, start, end, pendingSeek: start, seekingToTarget: true, startedAt: Date.now() };
+    activeSeg = attempt;
+    audioEl.muted = true;
+    if (audioEl.readyState >= 1) {
+      try {
+        audioEl.currentTime = start;
+        attempt.pendingSeek = null;
+      } catch {}
+    }
+    syncSegHighlights();
+    audioEl.play().then(() => {
+      if (activeSeg !== attempt) return;
+      if (attempt.pendingSeek !== null && audioEl.readyState >= 1) {
+        const target = attempt.pendingSeek;
+        attempt.pendingSeek = null;
+        attempt.seekingToTarget = true;
+        attempt.startedAt = Date.now();
+        try { audioEl.currentTime = target; } catch {}
+      }
+      tickSeg();
+    }).catch(() => {
+      if (activeSeg === attempt) {
+        activeSeg = null;
+        clearSegTimer();
+        audioEl.muted = false;
+        syncSegHighlights();
+      }
+    });
+  }
 
   function syncDock() {
     if (!audioEl) return;
@@ -297,10 +413,49 @@ export function renderIntermediateListening(host, {
     find('.intermediate-player').append(audioEl);
     if (getRate) applyRate?.(audioEl);
     listen(audioEl, 'play', syncDock);
-    listen(audioEl, 'pause', syncDock);
-    listen(audioEl, 'ended', syncDock);
-    listen(audioEl, 'timeupdate', syncDock);
-    listen(audioEl, 'loadedmetadata', syncDock);
+    listen(audioEl, 'pause', () => {
+      syncDock();
+      if (activeSeg && activeSeg.pendingSeek === null && !activeSeg.seekingToTarget) {
+        activeSeg = null;
+        clearSegTimer();
+        audioEl.muted = false;
+        syncSegHighlights();
+      }
+    });
+    listen(audioEl, 'ended', () => {
+      activeSeg = null;
+      clearSegTimer();
+      audioEl.muted = false;
+      syncSegHighlights();
+      syncDock();
+    });
+    listen(audioEl, 'timeupdate', () => { syncDock(); if (activeSeg) tickSeg(); });
+    const applyPending = () => {
+      syncDock();
+      if (activeSeg?.pendingSeek !== null && activeSeg && audioEl.readyState >= 1) {
+        const target = activeSeg.pendingSeek;
+        activeSeg.pendingSeek = null;
+        activeSeg.seekingToTarget = true;
+        activeSeg.startedAt = Date.now();
+        try { audioEl.currentTime = target; } catch {}
+      }
+    };
+    listen(audioEl, 'loadedmetadata', applyPending);
+    listen(audioEl, 'canplay', applyPending);
+    listen(audioEl, 'seeked', () => {
+      if (!activeSeg) return;
+      if (activeSeg.pendingSeek !== null) { applyPending(); return; }
+      if (audioEl.currentTime >= activeSeg.start - 1.2 && audioEl.currentTime <= activeSeg.end + 0.25) {
+        activeSeg.seekingToTarget = false;
+        audioEl.muted = false;
+      } else if (Date.now() - activeSeg.startedAt < 1200) {
+        try { audioEl.currentTime = activeSeg.start; } catch {}
+      } else {
+        activeSeg.seekingToTarget = false;
+        audioEl.muted = false;
+      }
+      tickSeg();
+    });
     listen(audioEl, 'ratechange', syncDock);
     listen(audioEl, 'playing', () => { audioStatus.textContent = ''; });
     listen(audioEl, 'error', () => { audioStatus.textContent = '暫時播唔到原聲，請檢查連線後重試。'; });
@@ -309,14 +464,28 @@ export function renderIntermediateListening(host, {
 
   listen(dockPlay, 'click', () => {
     if (!audioEl) return;
+    activeSeg = null;
+    clearSegTimer();
+    audioEl.muted = false;
+    syncSegHighlights();
     if (audioEl.paused) audioEl.play().catch(() => {});
     else audioEl.pause();
   });
 
   listen(dockRewind, 'click', () => {
     if (!audioEl) return;
+    activeSeg = null;
+    clearSegTimer();
+    audioEl.muted = false;
+    syncSegHighlights();
     audioEl.currentTime = Math.max(0, (audioEl.currentTime || 0) - 5);
     syncDock();
+  });
+
+  listen(dockLoop, 'click', () => {
+    loopLine = !loopLine;
+    dockLoop.setAttribute('aria-pressed', String(loopLine));
+    syncSegHighlights();
   });
 
   listen(dockSpeed, 'click', () => {
@@ -331,6 +500,10 @@ export function renderIntermediateListening(host, {
 
   listen(dockTrack, 'click', event => {
     if (!audioEl || !Number.isFinite(audioEl.duration) || audioEl.duration <= 0) return;
+    activeSeg = null;
+    clearSegTimer();
+    audioEl.muted = false;
+    syncSegHighlights();
     const rect = dockTrack.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
     audioEl.currentTime = ratio * audioEl.duration;
@@ -506,19 +679,27 @@ export function renderIntermediateListening(host, {
   function renderDialogue() {
     if (!data?.scenes?.length) return;
     dialogueEl.classList.toggle('is-hiding-blanks', hideBlanks);
-    dialogueEl.innerHTML = data.scenes.map(scene => `<section class="listening-scene">
+    dialogueEl.innerHTML = data.scenes.map((scene, sIdx) => `<section class="listening-scene">
       <header class="listening-scene-head">
-        <span class="listening-scene-jp" lang="ja">[${html(scene.label)}]</span>
-        ${scene.zhLabel ? `<span class="listening-scene-zh">${html(scene.zhLabel)}</span>` : ''}
+        <div class="listening-scene-titles">
+          <span class="listening-scene-jp" lang="ja">[${html(scene.label)}]</span>
+          ${scene.zhLabel ? `<span class="listening-scene-zh">${html(scene.zhLabel)}</span>` : ''}
+        </div>
+        ${audioUrl && Number.isFinite(scene.start) && Number.isFinite(scene.end) ? `<button type="button" class="paragraph-audio-button" data-play-scene="${html(scene.id)}" aria-pressed="${activeSeg?.kind === 'scene' && activeSeg.id === scene.id}" aria-label="播放場景 ${sIdx + 1}">▶ 播放本段</button>` : ''}
       </header>
       <div class="listening-lines">
         ${scene.lines.map(line => {
           const isPeeked = showAllTrans || peekedLines.has(line.id);
-          return `<div class="listening-line" data-line-id="${html(line.id)}">
+          const isPlayingLine = activeSeg?.kind === 'line' && activeSeg.id === line.id;
+          const canPlay = audioUrl && Number.isFinite(line.start) && Number.isFinite(line.end);
+          return `<div class="listening-line${isPlayingLine ? ' is-playing' : ''}" data-line-id="${html(line.id)}">
             <div class="listening-line-top">
               <span class="listening-speaker" lang="ja">${html(line.speaker)}</span>
               <div class="listening-utterance" lang="ja">${renderTokenList(line.tokens, showFurigana)}</div>
-              <button type="button" class="reader-peek-btn" data-peek-line="${html(line.id)}" aria-pressed="${isPeeked}" title="查看中文翻譯">譯</button>
+              <div class="listening-line-actions">
+                ${canPlay ? `<button type="button" class="listening-line-play" data-play-line="${html(line.id)}" aria-pressed="${isPlayingLine}" title="只播放這一句" aria-label="播放這一句">${isPlayingLine ? '⏹' : '▶'}</button>` : ''}
+                <button type="button" class="reader-peek-btn" data-peek-line="${html(line.id)}" aria-pressed="${isPeeked}" title="查看中文翻譯">譯</button>
+              </div>
             </div>
             ${isPeeked && line.zh ? `<p class="listening-line-zh">${html(line.zh)}</p>` : ''}
           </div>`;
@@ -531,6 +712,23 @@ export function renderIntermediateListening(host, {
     const focusBtn = event.target.closest('[data-focus-id]');
     if (focusBtn) {
       openFocusModal(focusBtn.dataset.focusId);
+      return;
+    }
+    const playSceneBtn = event.target.closest('[data-play-scene]');
+    if (playSceneBtn) {
+      const scene = data?.scenes?.find(s => s.id === playSceneBtn.dataset.playScene);
+      if (scene) playSeg('scene', scene.id, scene.label, scene.start, scene.end);
+      return;
+    }
+    const playLineBtn = event.target.closest('[data-play-line]');
+    if (playLineBtn) {
+      for (const sc of data?.scenes || []) {
+        const line = sc.lines.find(l => l.id === playLineBtn.dataset.playLine);
+        if (line) {
+          playSeg('line', line.id, `${line.speaker}`, line.start, line.end);
+          return;
+        }
+      }
       return;
     }
     const peekBtn = event.target.closest('[data-peek-line]');
@@ -662,37 +860,45 @@ export function renderIntermediateListening(host, {
     panelBilingual.innerHTML = '<p class="course-note">本課雙語對照尚未加入。</p>';
   }
 
-  // Load private dialogue JSON when available
+  // Load private dialogue JSON (localhost) or Firebase Hosting publicListening (GitHub Pages)
   async function loadDialogue() {
     const dialogueId = module?.dialogueId || lesson?.local?.listening?.dialogueId;
-    if (!dialogueId) {
+    const cloudUrl = listeningMeta?.publicListening;
+    let loaded = null;
+    if (dialogueId) {
+      try {
+        const response = await privateFetch(assetUrl(dialogueId), 'application/json');
+        loaded = await response.json();
+      } catch {
+        loaded = null;
+      }
+    }
+    if ((!loaded || loaded.version !== 1) && cloudUrl && !lifecycle.signal.aborted) {
+      try {
+        const res = await fetch(cloudUrl, { cache: 'no-cache', mode: 'cors', credentials: 'omit', signal: lifecycle.signal });
+        if (res.ok) loaded = await res.json();
+      } catch {
+        loaded = null;
+      }
+    }
+    if (lifecycle.signal.aborted) return;
+    if (loaded?.version !== 1 || !Array.isArray(loaded.scenes)) {
       renderFallback();
       return;
     }
-    try {
-      const response = await privateFetch(assetUrl(dialogueId), 'application/json');
-      const loaded = await response.json();
-      if (lifecycle.signal.aborted) return;
-      if (loaded?.version !== 1 || !Array.isArray(loaded.scenes)) {
-        renderFallback();
-        return;
-      }
-      data = loaded;
-      statusEl.hidden = true;
-      pillsEl.hidden = false;
-      dialogueEl.hidden = false;
-      nextCtaEl.hidden = false;
-      if (data.title) titleEl.innerHTML = renderTitleHtml(data.title, data.titleTokens, showFurigana);
-      if (data.printedPages?.length) {
-        sourceNoteEl.textContent = `大家的日本語 ${course}，第 ${lessonNumber} 課「話す・聞く」（印刷第 ${data.printedPages.join('、')} 頁）。設計階段原聲（${data.trackLabel || 'ttrw.jp'}）由天天日文提供。`;
-      }
-      renderDialogue();
-      renderPart2Panel();
-      renderFocusPanel();
-      renderBilingualPanel();
-    } catch {
-      if (!lifecycle.signal.aborted) renderFallback();
+    data = loaded;
+    statusEl.hidden = true;
+    pillsEl.hidden = false;
+    dialogueEl.hidden = false;
+    nextCtaEl.hidden = false;
+    if (data.title) titleEl.innerHTML = renderTitleHtml(data.title, data.titleTokens, showFurigana);
+    if (data.printedPages?.length) {
+      sourceNoteEl.textContent = `大家的日本語 ${course}，第 ${lessonNumber} 課「話す・聞く」（印刷第 ${data.printedPages.join('、')} 頁）。原聲（${data.trackLabel || 'ttrw.jp'}）由天天日文提供。`;
     }
+    renderDialogue();
+    renderPart2Panel();
+    renderFocusPanel();
+    renderBilingualPanel();
   }
 
   syncLayoutModes();
@@ -702,6 +908,7 @@ export function renderIntermediateListening(host, {
     focusTarget: titleEl,
     dispose() {
       lifecycle.abort();
+      clearSegTimer();
       if (audioEl) {
         audioEl.pause();
         audioEl.removeAttribute('src');

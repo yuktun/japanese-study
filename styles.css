@@ -375,14 +375,16 @@ html[data-theme="dark"] {
   --shadow: 0 16px 40px rgba(0, 0, 0, .35);
 }
 
-/* Focus Mode: hide global sidebar / bottom nav when studying a unified Reading or Listening lesson */
+/* Focus Mode: hide global sidebar / bottom nav when studying a unified Reading, Listening, or Study lesson */
 .app-shell:has(#lesson-view.active #intermediate-reader-entry[data-view="reading"]),
 .app-shell:has(#lesson-view.active #intermediate-listening-entry),
+.app-shell:has(#lesson-view.active #intermediate-study-entry),
 .app-shell:has(#lesson-view.active #unified-reading-entry) {
   grid-template-columns: minmax(0, 1fr);
 }
 .app-shell:has(#lesson-view.active #intermediate-reader-entry[data-view="reading"]) > .sidebar,
 .app-shell:has(#lesson-view.active #intermediate-listening-entry) > .sidebar,
+.app-shell:has(#lesson-view.active #intermediate-study-entry) > .sidebar,
 .app-shell:has(#lesson-view.active #unified-reading-entry) > .sidebar {
   display: none !important;
 }
