@@ -19,20 +19,26 @@ export const Y3_TTRW_READING_AUDIO = Object.freeze({
   'y3-intermediate-1-l01': {
     url: 'https://ttrw.jp/static/sound/sound202406111718097792.mp3',
     label: '課本原聲 · MP3 2（ttrw.jp）',
-    ranges: [[7.94, 31.6], [33.7, 66.3], [68.62, 90.22], [92.66, 118.3]]
+    ranges: [[7.94, 31.6], [33.7, 66.3], [68.62, 90.22], [92.66, 118.3]],
+    sentences: [[7.94, 14.14], [14.9, 19.04], [20.16, 31.6], [33.7, 38.5], [39.18, 45.94], [47.16, 50.62], [52.12, 58.46], [60.24, 66.3], [68.62, 84.76], [86.66, 90.22], [92.66, 101.26], [103.48, 109.18], [110.24, 118.3]]
   },
   'y3-intermediate-1-l02': {
     url: 'https://ttrw.jp/static/sound/sound202406111718098447.mp3',
     label: '課本原聲 · MP3 6（ttrw.jp）',
-    ranges: [[5.74, 24.24], [24.24, 42.76], [42.76, 73.08], [75.26, 98.58], [100.58, 111.64], [111.64, 122.56]]
+    ranges: [[5.74, 24.24], [24.24, 42.76], [42.76, 73.08], [75.26, 98.58], [100.58, 111.64], [111.64, 122.56]],
+    sentences: [[5.74, 10.7], [11.8, 15.38], [15.88, 21.44], [21.44, 24.24], [24.24, 28.24], [29.48, 34.62], [36.32, 42.76], [42.76, 47.68], [48.96, 54.5], [56.02, 60.56], [62.62, 66.08], [67.78, 73.08], [75.26, 79.52], [80.7, 83.52], [84.84, 88.12], [90.44, 98.58], [100.58, 104.2], [105.5, 111.64], [111.64, 117.06], [118.02, 122.56]]
   },
   'y3-intermediate-1-l03': {
     url: 'https://ttrw.jp/static/sound/sound202406111718099311.mp3',
-    label: '課本原聲 · MP3 11（ttrw.jp）'
+    label: '課本原聲 · MP3 11（ttrw.jp）',
+    ranges: [[10.08, 26.04], [27.74, 68.42], [70.3, 88.2]],
+    sentences: [[10.08, 26.04], [27.74, 31.3], [32.4, 41.94], [42.22, 56.24], [57.88, 68.42], [70.3, 78.06], [78.92, 88.2]]
   },
   'y3-intermediate-1-l04': {
     url: 'https://ttrw.jp/static/sound/sound202406121718175868.mp3',
-    label: '課本原聲 · MP3 15（ttrw.jp）'
+    label: '課本原聲 · MP3 15（ttrw.jp）',
+    ranges: [[4.8, 28.88], [30.62, 46.84], [48.4, 61.8], [64.34, 90.7], [92.76, 113.9]],
+    sentences: [[4.8, 9.12], [10.28, 20.92], [22.46, 28.88], [30.62, 37.68], [38.66, 44.58], [44.58, 46.84], [48.4, 54.4], [54.4, 61.8], [64.34, 72.08], [72.08, 83.62], [84.88, 90.7], [92.76, 102.38], [104.04, 113.9]]
   }
 });
 
@@ -91,13 +97,29 @@ function normalizePrivateReading(readerJson, studyJson, learningJson, page, less
   const timingMap = new Map(timingList.map(t => [t.id, t]));
 
   const fallbackRanges = Y3_TTRW_READING_AUDIO[lesson.key]?.ranges || [];
+  const sentenceTimings = Y3_TTRW_READING_AUDIO[lesson.key]?.sentences || [];
+  let globalSentenceIdx = 0;
   const paragraphs = blocks.map((block, index) => {
     const id = block.id || `paragraph${index + 1}`;
     const timing = timingMap.get(id);
     const fb = Array.isArray(fallbackRanges[index]) ? fallbackRanges[index] : null;
     const speaker = typeof block.speaker === 'string' && block.speaker ? block.speaker : '';
     const text = typeof block.text === 'string' ? block.text : '';
-    const tokens = flattenStudyTokens(studyMap.get(id));
+    const studyBlock = studyMap.get(id);
+    const tokens = flattenStudyTokens(studyBlock);
+    const sentences = Array.isArray(studyBlock?.sentences)
+      ? studyBlock.sentences.map(s => {
+          const sIdx = globalSentenceIdx++;
+          const stRange = Array.isArray(sentenceTimings[sIdx]) ? sentenceTimings[sIdx] : null;
+          return {
+            id: s.id || `s-${sIdx}`,
+            index: sIdx,
+            tokens: Array.isArray(s.tokens) ? s.tokens : [],
+            start: stRange ? stRange[0] : null,
+            end: stRange ? stRange[1] : null
+          };
+        })
+      : [];
     return {
       id,
       index,
@@ -105,6 +127,7 @@ function normalizePrivateReading(readerJson, studyJson, learningJson, page, less
       ja: text,
       zh: typeof translations[id] === 'string' ? translations[id] : '',
       tokens,
+      sentences,
       start: Number.isFinite(timing?.start) ? timing.start : (fb ? fb[0] : null),
       end: Number.isFinite(timing?.end) ? timing.end : (fb ? fb[1] : null)
     };
@@ -221,6 +244,8 @@ export function renderUnifiedReading(host, {
 
   let showFurigana = true;
   let showTranslation = false;
+  let showSentences = true;
+  let loopSentence = false;
   let mode = 'original'; // 'original' | 'practice'
   let companionTab = 'practice'; // 'practice' | 'bilingual'
   let practiceMode = 'questions';
@@ -230,8 +255,7 @@ export function renderUnifiedReading(host, {
   let practiceController = null;
   let rendered = false;
   let audioRate = typeof getRate === 'function' ? getRate() : 1;
-  let activeSegmentEnd = null;
-  let activeSegmentIndex = -1;
+  let activeSegment = null; // { kind: 'paragraph'|'sentence', index, start, end }
   const peekedBlocks = new Set();
 
   const pdfUrl = lesson.local?.reading?.assetId ? assetUrl(lesson.local.reading.assetId) : '';
@@ -301,6 +325,7 @@ export function renderUnifiedReading(host, {
       <div class="intermediate-quick-pills" data-reader-mode-controls role="group" aria-label="閱讀輔助開關">
         <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
         <button type="button" data-reader-translation aria-pressed="false" disabled>全文翻譯</button>
+        <button type="button" data-reader-sentences aria-pressed="true" disabled>逐句點讀</button>
       </div>
       <p class="intermediate-reader-status" data-audio-loading role="status">正在載入課文…</p>
       <article id="unified-reading-text" class="reader-body" lang="ja" hidden></article>
@@ -347,6 +372,7 @@ export function renderUnifiedReading(host, {
         </div>
       </div>
       <button type="button" class="dock-pill" data-dock-speed title="切換語速">${audioRate.toFixed(1)}×</button>
+      <button type="button" class="dock-pill" data-dock-loop aria-pressed="false" title="單句重播">🔁 句</button>
     </div>
   </div>`;
 
@@ -369,6 +395,7 @@ export function renderUnifiedReading(host, {
   const titleEl = find('.official-reader-title');
   const furiganaBtn = find('[data-reader-furigana]');
   const translationBtn = find('[data-reader-translation]');
+  const sentencesBtn = find('[data-reader-sentences]');
   const statusEl = find('[data-audio-loading]');
   const bodyEl = find('#unified-reading-text');
   const nextCta = find('[data-reader-next-cta]');
@@ -383,6 +410,7 @@ export function renderUnifiedReading(host, {
   const dockTrack = find('[data-dock-track]');
   const dockFill = find('[data-dock-fill]');
   const dockSpeed = find('[data-dock-speed]');
+  const dockLoop = find('[data-dock-loop]');
 
   function syncThemeButton() {
     const isDark = document.documentElement.dataset.theme === 'dark';
@@ -457,6 +485,19 @@ export function renderUnifiedReading(host, {
     });
   }
 
+  function renderParagraphBody(p) {
+    if (Array.isArray(p.sentences) && p.sentences.length) {
+      return p.sentences.map(s => {
+        const clickable = hasRealAudio && showSentences && Number.isFinite(s.start) && Number.isFinite(s.end);
+        const content = renderTokens(s.tokens, '', showFurigana);
+        if (!clickable) return `<span class="reader-sentence" data-sentence-index="${s.index}">${content}</span>`;
+        const pressed = activeSegment?.kind === 'sentence' && activeSegment.index === s.index;
+        return `<span class="reader-sentence" data-sentence-index="${s.index}" role="button" tabindex="0" aria-pressed="${pressed}" aria-label="播放第 ${s.index + 1} 句">${content}</span>`;
+      }).join('');
+    }
+    return renderTokens(p.tokens, p.ja, showFurigana);
+  }
+
   function renderPassage() {
     if (!readingData) return;
     titleEl.innerHTML = renderTokens(readingData.titleTokens, readingData.title, showFurigana);
@@ -466,15 +507,16 @@ export function renderUnifiedReading(host, {
     bodyEl.innerHTML = readingData.paragraphs.map(p => {
       const badge = CIRCLED[p.index] || `第 ${p.index + 1} 段`;
       const showZh = showTranslation || peekedBlocks.has(p.id);
+      const paraActive = activeSegment?.kind === 'paragraph' && activeSegment.index === p.index;
       return `<div class="reader-block" data-block-id="${html(p.id)}">
         <div class="reader-block-head">
           <span class="reader-block-badge">${html(badge)}${p.speaker ? ` · ${html(p.speaker)}` : ''}</span>
           <div class="reader-block-actions">
             ${p.zh ? `<button type="button" class="paragraph-peek-button" data-peek-block="${html(p.id)}" aria-pressed="${showZh}" aria-label="顯示或隱藏第 ${p.index + 1} 段繁中翻譯">譯</button>` : ''}
-            ${hasRealAudio && Number.isFinite(p.start) ? `<button type="button" class="paragraph-audio-button" data-speak-para="${p.index}" aria-pressed="false" aria-label="播放第 ${p.index + 1} 段">▶ 朗讀</button>` : ''}
+            ${hasRealAudio && Number.isFinite(p.start) ? `<button type="button" class="paragraph-audio-button" data-speak-para="${p.index}" aria-pressed="${paraActive}" aria-label="播放第 ${p.index + 1} 段">${paraActive ? '⏸ 朗讀中' : '▶ 朗讀'}</button>` : ''}
           </div>
         </div>
-        <p>${renderTokens(p.tokens, p.ja, showFurigana)}</p>
+        <p>${renderParagraphBody(p)}</p>
         ${p.zh ? `<p class="reader-translation" lang="zh-Hant"${showZh ? '' : ' hidden'}>${html(p.zh)}</p>` : ''}
       </div>`;
     }).join('');
@@ -555,6 +597,24 @@ export function renderUnifiedReading(host, {
     syncTranslations();
   });
 
+  listen(sentencesBtn, 'click', () => {
+    showSentences = !showSentences;
+    sentencesBtn.setAttribute('aria-pressed', String(showSentences));
+    if (!showSentences && activeSegment?.kind === 'sentence') {
+      activeSegment = null;
+      dockAudio?.pause();
+    }
+    renderPassage();
+  });
+
+  listen(dockLoop, 'click', () => {
+    loopSentence = !loopSentence;
+    dockLoop.setAttribute('aria-pressed', String(loopSentence));
+    if (activeSegment?.kind === 'sentence' && dockLabel) {
+      dockLabel.textContent = `逐句點讀 · 第 ${activeSegment.index + 1} 句${loopSentence ? '（重播中）' : ''}`;
+    }
+  });
+
   for (const btn of modeButtons) {
     listen(btn, 'click', () => selectMode(btn.dataset.readerMode));
   }
@@ -566,6 +626,46 @@ export function renderUnifiedReading(host, {
     root.querySelector('.intermediate-workspace')?.scrollIntoView({ block: 'start' });
   });
   listen(splitMedia, 'change', () => selectMode(mode));
+
+  function syncActiveHighlights() {
+    bodyEl.querySelectorAll('.paragraph-audio-button').forEach(btn => {
+      const isCurrent = activeSegment?.kind === 'paragraph' && Number(btn.dataset.speakPara) === activeSegment.index;
+      btn.setAttribute('aria-pressed', String(isCurrent));
+      btn.textContent = isCurrent ? '⏸ 朗讀中' : '▶ 朗讀';
+    });
+    bodyEl.querySelectorAll('.reader-sentence[role="button"]').forEach(el => {
+      const isCurrent = activeSegment?.kind === 'sentence' && Number(el.dataset.sentenceIndex) === activeSegment.index;
+      el.setAttribute('aria-pressed', String(isCurrent));
+    });
+    if (dockLabel) {
+      if (!activeSegment) dockLabel.textContent = audioLabel || '課本原聲 · 點擊句子或播放全文';
+      else if (activeSegment.kind === 'paragraph') dockLabel.textContent = `正在朗讀第 ${CIRCLED[activeSegment.index] || activeSegment.index + 1} 段`;
+      else dockLabel.textContent = `逐句點讀 · 第 ${activeSegment.index + 1} 句${loopSentence ? '（重播中）' : ''}`;
+    }
+  }
+
+  function findSentenceByIndex(sIdx) {
+    for (const p of readingData?.paragraphs || []) {
+      const found = (p.sentences || []).find(s => s.index === sIdx);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function togglePlaySegment(kind, index, start, end) {
+    if (!hasRealAudio || !dockAudio || !Number.isFinite(start)) return;
+    if (!dockAudio.paused && activeSegment?.kind === kind && activeSegment.index === index) {
+      activeSegment = null;
+      dockAudio.pause();
+      syncActiveHighlights();
+      return;
+    }
+    activeSegment = { kind, index, start, end: Number.isFinite(end) ? end : null };
+    dockAudio.currentTime = start;
+    dockAudio.playbackRate = audioRate;
+    syncActiveHighlights();
+    void dockAudio.play().catch(() => {});
+  }
 
   listen(bodyEl, 'click', event => {
     const peekBtn = event.target.closest('[data-peek-block]');
@@ -586,21 +686,25 @@ export function renderUnifiedReading(host, {
     if (speakBtn) {
       const idx = Number(speakBtn.dataset.speakPara);
       const para = readingData?.paragraphs?.[idx];
-      if (!para) return;
-      if (hasRealAudio && dockAudio) {
-        if (!dockAudio.paused && activeSegmentIndex === idx) {
-          activeSegmentEnd = null;
-          activeSegmentIndex = -1;
-          dockAudio.pause();
-          return;
-        }
-        if (Number.isFinite(para.start)) dockAudio.currentTime = para.start;
-        activeSegmentEnd = Number.isFinite(para.end) ? para.end : null;
-        activeSegmentIndex = idx;
-        dockAudio.playbackRate = audioRate;
-        void dockAudio.play().catch(() => {});
-      }
+      if (para) togglePlaySegment('paragraph', idx, para.start, para.end);
+      return;
     }
+    const sentEl = event.target.closest('.reader-sentence[role="button"]');
+    if (sentEl) {
+      const sIdx = Number(sentEl.dataset.sentenceIndex);
+      const sent = findSentenceByIndex(sIdx);
+      if (sent) togglePlaySegment('sentence', sIdx, sent.start, sent.end);
+    }
+  });
+
+  listen(bodyEl, 'keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const sentEl = event.target.closest('.reader-sentence[role="button"]');
+    if (!sentEl) return;
+    event.preventDefault();
+    const sIdx = Number(sentEl.dataset.sentenceIndex);
+    const sent = findSentenceByIndex(sIdx);
+    if (sent) togglePlaySegment('sentence', sIdx, sent.start, sent.end);
   });
 
   // Audio Dock (authentic ttrw.jp / local recording only — no TTS)
@@ -608,42 +712,39 @@ export function renderUnifiedReading(host, {
     dockAudio.playbackRate = audioRate;
     listen(dockPlay, 'click', () => {
       if (dockAudio.paused) {
-        activeSegmentEnd = null;
-        activeSegmentIndex = -1;
+        activeSegment = null;
         dockAudio.playbackRate = audioRate;
+        syncActiveHighlights();
         void dockAudio.play().catch(() => {});
       } else {
-        activeSegmentEnd = null;
-        activeSegmentIndex = -1;
+        activeSegment = null;
         dockAudio.pause();
+        syncActiveHighlights();
       }
     });
     listen(dockAudio, 'play', () => { dockPlay.textContent = '⏸'; });
     listen(dockAudio, 'pause', () => {
       dockPlay.textContent = '▶';
-      bodyEl.querySelectorAll('.paragraph-audio-button').forEach(btn => {
-        btn.setAttribute('aria-pressed', 'false');
-        btn.textContent = '▶ 朗讀';
-      });
+      if (!activeSegment) syncActiveHighlights();
     });
     listen(dockAudio, 'ended', () => {
-      activeSegmentEnd = null;
-      activeSegmentIndex = -1;
+      activeSegment = null;
       dockPlay.textContent = '▶';
       dockFill.style.width = '0%';
-      bodyEl.querySelectorAll('.paragraph-audio-button').forEach(btn => {
-        btn.setAttribute('aria-pressed', 'false');
-        btn.textContent = '▶ 朗讀';
-      });
+      syncActiveHighlights();
     });
     listen(dockAudio, 'loadedmetadata', () => {
       dockTime.textContent = `${fmtTime(dockAudio.currentTime)} / ${fmtTime(dockAudio.duration)}`;
     });
     listen(dockAudio, 'timeupdate', () => {
-      if (activeSegmentEnd !== null && dockAudio.currentTime >= activeSegmentEnd - 0.05) {
-        activeSegmentEnd = null;
-        activeSegmentIndex = -1;
+      if (activeSegment?.end !== null && activeSegment && dockAudio.currentTime >= activeSegment.end - 0.04) {
+        if (activeSegment.kind === 'sentence' && loopSentence) {
+          dockAudio.currentTime = activeSegment.start;
+          return;
+        }
+        activeSegment = null;
         dockAudio.pause();
+        syncActiveHighlights();
         return;
       }
       if (dockAudio.duration > 0) {
@@ -651,15 +752,6 @@ export function renderUnifiedReading(host, {
         dockFill.style.width = `${pct}%`;
         dockTrack.setAttribute('aria-valuenow', String(Math.round(pct)));
         dockTime.textContent = `${fmtTime(dockAudio.currentTime)} / ${fmtTime(dockAudio.duration)}`;
-      }
-      if (!dockAudio.paused && readingData?.paragraphs?.some(p => Number.isFinite(p.start))) {
-        const t = dockAudio.currentTime;
-        const active = readingData.paragraphs.find(p => Number.isFinite(p.start) && t >= p.start && (!Number.isFinite(p.end) || t <= p.end));
-        bodyEl.querySelectorAll('.paragraph-audio-button').forEach(btn => {
-          const isCurrent = active ? Number(btn.dataset.speakPara) === active.index : false;
-          btn.setAttribute('aria-pressed', String(isCurrent));
-          btn.textContent = isCurrent ? '⏸ 朗讀中' : '▶ 朗讀';
-        });
       }
     });
     listen(dockTrack, 'click', event => {
@@ -739,6 +831,9 @@ export function renderUnifiedReading(host, {
       statusEl.textContent = '';
       furiganaBtn.disabled = !readingData.paragraphs.some(p => Array.isArray(p.tokens) && p.tokens.length);
       translationBtn.disabled = !readingData.paragraphs.some(p => Boolean(p.zh));
+      const hasTimedSentences = hasRealAudio && readingData.paragraphs.some(p => (p.sentences || []).some(s => Number.isFinite(s.start) && Number.isFinite(s.end)));
+      sentencesBtn.disabled = !hasTimedSentences;
+      sentencesBtn.setAttribute('aria-pressed', String(showSentences && hasTimedSentences));
       for (const btn of modeButtons) {
         btn.disabled = btn.dataset.readerMode === 'practice' && !practiceModel;
       }
