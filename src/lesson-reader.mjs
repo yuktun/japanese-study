@@ -152,7 +152,9 @@ export async function verifiedRanges(entries, cues, expectedHash) {
   const digest = await crypto.subtle.digest('SHA-256', text);
   const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
   if (hash !== expectedHash) return [];
-  return cues.map(([start, end], index) => ({ id: entries[index].id, start, end }));
+  return cues.flatMap((entry, index) => Array.isArray(entry) && entry.length === 2
+    ? [{ id: entries[index].id, start: entry[0], end: entry[1] }]
+    : []);
 }
 
 export function sentenceRanges(cues, study) {

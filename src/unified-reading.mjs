@@ -18,11 +18,13 @@ const Y3_INTERMEDIATE_TITLES = {
 export const Y3_TTRW_READING_AUDIO = Object.freeze({
   'y3-intermediate-1-l01': {
     url: 'https://ttrw.jp/static/sound/sound202406111718097792.mp3',
-    label: '課本原聲 · MP3 2（ttrw.jp）'
+    label: '課本原聲 · MP3 2（ttrw.jp）',
+    ranges: [[7.94, 31.6], [33.7, 66.3], [68.62, 90.22], [92.66, 118.3]]
   },
   'y3-intermediate-1-l02': {
     url: 'https://ttrw.jp/static/sound/sound202406111718098447.mp3',
-    label: '課本原聲 · MP3 6（ttrw.jp）'
+    label: '課本原聲 · MP3 6（ttrw.jp）',
+    ranges: [[5.74, 24.24], [24.24, 42.76], [42.76, 73.08], [75.26, 98.58], [100.58, 111.64], [111.64, 122.56]]
   },
   'y3-intermediate-1-l03': {
     url: 'https://ttrw.jp/static/sound/sound202406111718099311.mp3',
@@ -88,9 +90,11 @@ function normalizePrivateReading(readerJson, studyJson, learningJson, page, less
     : Object.values(audioPages).find(Array.isArray) || [];
   const timingMap = new Map(timingList.map(t => [t.id, t]));
 
+  const fallbackRanges = Y3_TTRW_READING_AUDIO[lesson.key]?.ranges || [];
   const paragraphs = blocks.map((block, index) => {
     const id = block.id || `paragraph${index + 1}`;
     const timing = timingMap.get(id);
+    const fb = Array.isArray(fallbackRanges[index]) ? fallbackRanges[index] : null;
     const speaker = typeof block.speaker === 'string' && block.speaker ? block.speaker : '';
     const text = typeof block.text === 'string' ? block.text : '';
     const tokens = flattenStudyTokens(studyMap.get(id));
@@ -101,8 +105,8 @@ function normalizePrivateReading(readerJson, studyJson, learningJson, page, less
       ja: text,
       zh: typeof translations[id] === 'string' ? translations[id] : '',
       tokens,
-      start: Number.isFinite(timing?.start) ? timing.start : null,
-      end: Number.isFinite(timing?.end) ? timing.end : null
+      start: Number.isFinite(timing?.start) ? timing.start : (fb ? fb[0] : null),
+      end: Number.isFinite(timing?.end) ? timing.end : (fb ? fb[1] : null)
     };
   });
 
@@ -226,6 +230,8 @@ export function renderUnifiedReading(host, {
   let practiceController = null;
   let rendered = false;
   let audioRate = typeof getRate === 'function' ? getRate() : 1;
+  let activeSegmentEnd = null;
+  let activeSegmentIndex = -1;
   const peekedBlocks = new Set();
 
   const pdfUrl = lesson.local?.reading?.assetId ? assetUrl(lesson.local.reading.assetId) : '';
@@ -582,7 +588,15 @@ export function renderUnifiedReading(host, {
       const para = readingData?.paragraphs?.[idx];
       if (!para) return;
       if (hasRealAudio && dockAudio) {
+        if (!dockAudio.paused && activeSegmentIndex === idx) {
+          activeSegmentEnd = null;
+          activeSegmentIndex = -1;
+          dockAudio.pause();
+          return;
+        }
         if (Number.isFinite(para.start)) dockAudio.currentTime = para.start;
+        activeSegmentEnd = Number.isFinite(para.end) ? para.end : null;
+        activeSegmentIndex = idx;
         dockAudio.playbackRate = audioRate;
         void dockAudio.play().catch(() => {});
       }
@@ -594,34 +608,57 @@ export function renderUnifiedReading(host, {
     dockAudio.playbackRate = audioRate;
     listen(dockPlay, 'click', () => {
       if (dockAudio.paused) {
+        activeSegmentEnd = null;
+        activeSegmentIndex = -1;
         dockAudio.playbackRate = audioRate;
         void dockAudio.play().catch(() => {});
       } else {
+        activeSegmentEnd = null;
+        activeSegmentIndex = -1;
         dockAudio.pause();
       }
     });
     listen(dockAudio, 'play', () => { dockPlay.textContent = '⏸'; });
-    listen(dockAudio, 'pause', () => { dockPlay.textContent = '▶'; });
+    listen(dockAudio, 'pause', () => {
+      dockPlay.textContent = '▶';
+      bodyEl.querySelectorAll('.paragraph-audio-button').forEach(btn => {
+        btn.setAttribute('aria-pressed', 'false');
+        btn.textContent = '▶ 朗讀';
+      });
+    });
     listen(dockAudio, 'ended', () => {
+      activeSegmentEnd = null;
+      activeSegmentIndex = -1;
       dockPlay.textContent = '▶';
       dockFill.style.width = '0%';
-      bodyEl.querySelectorAll('.paragraph-audio-button').forEach(btn => btn.setAttribute('aria-pressed', 'false'));
+      bodyEl.querySelectorAll('.paragraph-audio-button').forEach(btn => {
+        btn.setAttribute('aria-pressed', 'false');
+        btn.textContent = '▶ 朗讀';
+      });
     });
     listen(dockAudio, 'loadedmetadata', () => {
       dockTime.textContent = `${fmtTime(dockAudio.currentTime)} / ${fmtTime(dockAudio.duration)}`;
     });
     listen(dockAudio, 'timeupdate', () => {
+      if (activeSegmentEnd !== null && dockAudio.currentTime >= activeSegmentEnd - 0.05) {
+        activeSegmentEnd = null;
+        activeSegmentIndex = -1;
+        dockAudio.pause();
+        return;
+      }
       if (dockAudio.duration > 0) {
         const pct = Math.min(100, (dockAudio.currentTime / dockAudio.duration) * 100);
         dockFill.style.width = `${pct}%`;
         dockTrack.setAttribute('aria-valuenow', String(Math.round(pct)));
         dockTime.textContent = `${fmtTime(dockAudio.currentTime)} / ${fmtTime(dockAudio.duration)}`;
       }
-      if (readingData?.paragraphs?.some(p => Number.isFinite(p.start))) {
+      if (!dockAudio.paused && readingData?.paragraphs?.some(p => Number.isFinite(p.start))) {
         const t = dockAudio.currentTime;
         const active = readingData.paragraphs.find(p => Number.isFinite(p.start) && t >= p.start && (!Number.isFinite(p.end) || t <= p.end));
         bodyEl.querySelectorAll('.paragraph-audio-button').forEach(btn => {
-          btn.setAttribute('aria-pressed', String(active ? Number(btn.dataset.speakPara) === active.index : false));
+          const isCurrent = active ? Number(btn.dataset.speakPara) === active.index : false;
+          btn.setAttribute('aria-pressed', String(isCurrent));
+          btn.textContent = isCurrent ? '⏸ 朗讀中' : '▶ 朗讀';
         });
       }
     });

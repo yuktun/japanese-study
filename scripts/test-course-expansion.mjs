@@ -63,7 +63,8 @@ assert.equal(cueRanges.sentences.length, 15);
 assert.ok(cueRanges.sentences.every(([start, end], i, entries) =>
   end > start && (!i || start >= entries[i - 1][1])
   && cueRanges.ranges.some(([first, last]) => start >= first && end <= last)));
-assert.equal(getIntermediateReadingLesson('y4-intermediate-1-l06').recording.paragraphAudio, undefined);
+assert.ok(getIntermediateReadingLesson('y4-intermediate-1-l06').recording.paragraphAudio.ranges.length === 4);
+assert.ok(getIntermediateReadingLesson('y4-intermediate-1-l12').recording.paragraphAudio.ranges.length === 17);
 assert.deepEqual(publicIntermediateReaders, [{
   url: 'https://japanese-study-sync-readers.web.app/lesson-05.json', sourcePageIds: ['y4-intermediate-1-l05-p-11']
 }]);
