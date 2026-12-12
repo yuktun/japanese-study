@@ -8,6 +8,13 @@ const THEME_KEY = 'jp-study-theme';
 const DOCK_SPEEDS = [0.75, 1, 1.25, 1.5];
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳'];
 
+const Y3_INTERMEDIATE_TITLES = {
+  'y3-intermediate-1-l01': '畳',
+  'y3-intermediate-1-l02': '外来語',
+  'y3-intermediate-1-l03': '時間よ、止まれ！',
+  'y3-intermediate-1-l04': '電話嫌い'
+};
+
 export const Y3_TTRW_READING_AUDIO = Object.freeze({
   'y3-intermediate-1-l01': {
     url: 'https://ttrw.jp/static/sound/sound202406111718097792.mp3',
@@ -193,7 +200,14 @@ export function renderUnifiedReading(host, {
   const listen = (el, type, fn) => el?.addEventListener(type, fn, { signal: lifecycle.signal });
   const splitMedia = window.matchMedia('(min-width: 960px)');
 
-  const yearLessons = catalog.filter(item => item.schoolYear === lesson.schoolYear);
+  const isIntermediate = Boolean(lesson.book?.startsWith('中級'));
+  const yearLessons = isIntermediate
+    ? catalog.filter(item => item.schoolYear === lesson.schoolYear && item.book?.startsWith('中級'))
+    : catalog.filter(item => item.schoolYear === lesson.schoolYear);
+  const readingPrev = isIntermediate && previousLesson && !previousLesson.book?.startsWith('中級')
+    ? null
+    : previousLesson;
+  const readingNext = nextLesson;
   const ttrwAudio = Y3_TTRW_READING_AUDIO[lesson.key] || null;
   const localAudioId = lesson.local?.listening?.audioId || null;
   const audioUrl = ttrwAudio?.url || (localAudioId ? assetUrl(localAudioId) : '');
@@ -238,9 +252,9 @@ export function renderUnifiedReading(host, {
             <span aria-hidden="true">▾</span>
           </button>
           <div id="unified-lesson-menu" class="intermediate-lesson-menu" data-lesson-picker-menu hidden>
-            <p class="intermediate-menu-label">第 ${lesson.schoolYear} 學年 · 選擇課次</p>
+            <p class="intermediate-menu-label">第 ${lesson.schoolYear} 學年 · ${html(lesson.book)}</p>
             ${yearLessons.map(entry => `<a href="${lessonUrl(entry.key, 'reading')}"${entry.key === lesson.key ? ' aria-current="page"' : ''}>
-              <span>第 ${entry.lesson} 課 · ${html(entry.book)}</span>${entry.key === lesson.key ? '<small>目前</small>' : ''}
+              <span>第 ${entry.lesson} 課 · ${html(Y3_INTERMEDIATE_TITLES[entry.key] || entry.book)}</span>${entry.key === lesson.key ? '<small>目前</small>' : ''}
             </a>`).join('')}
           </div>
         </div>
@@ -297,7 +311,7 @@ export function renderUnifiedReading(host, {
         </div>` : ''}
       </details>
       <nav class="lesson-neighbours" aria-label="按教材次序轉課">
-        ${neighbourLink(previousLesson, '← 上一課')}${neighbourLink(nextLesson, '下一課 →')}
+        ${neighbourLink(readingPrev, '← 上一課')}${neighbourLink(readingNext, '下一課 →')}
       </nav>
     </div>
 

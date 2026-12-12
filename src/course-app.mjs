@@ -19,6 +19,17 @@ const backLink = '<a class="back-link" href="#/courses">← 課程目錄</a>';
 const closeNote = '<p id="remedial-storage-status" role="status"></p>';
 const NARRATION_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const NARRATION_RATE_KEY = 'jp-study-narration-rate-v1';
+const Y3_INTERMEDIATE_TITLES = {
+  'y3-intermediate-1-l01': '畳',
+  'y3-intermediate-1-l02': '外来語',
+  'y3-intermediate-1-l03': '時間よ、止まれ！',
+  'y3-intermediate-1-l04': '電話嫌い'
+};
+const isIntermediateLesson = lesson => Boolean(lesson?.book?.startsWith('中級'));
+const lessonModuleEntries = lesson => isIntermediateLesson(lesson)
+  ? Object.entries(MODULES)
+  : [['vocabulary', '生字'], ['grammar', '文法'], ['listening', '會話'], ['exercises', '練習']];
+const moduleLabelFor = (lesson, type) => (!isIntermediateLesson(lesson) && type === 'listening' ? '會話' : MODULES[type]);
 
 function readRemedial() {
   try {
@@ -187,14 +198,16 @@ function initialisePrivateTools(lessons) {
 
 function tile(lesson) {
   const readingMeta = getIntermediateReadingLesson(lesson.key);
-  const defaultModule = readingMeta ? 'reading' : 'vocabulary';
+  const intermediate = isIntermediateLesson(lesson);
+  const readingTitle = readingMeta?.title || Y3_INTERMEDIATE_TITLES[lesson.key];
+  const defaultModule = intermediate ? 'reading' : 'vocabulary';
   return `<article class="lesson-tile" data-lesson-key="${lesson.key}">
     <div class="lesson-tile-head">
       <p>${html(lesson.book)} · 第 ${lesson.lesson} 課</p>
-      ${readingMeta ? `<span class="lesson-tile-tag">原聲閱讀</span>` : ''}
+      ${intermediate ? `<span class="lesson-tile-tag">原聲閱讀</span>` : ''}
     </div>
-    <h3><a href="${lessonUrl(lesson.key, defaultModule)}" data-course-focus="lesson-title">${readingMeta ? `<span lang="ja">${html(readingMeta.title)}</span>` : `第 ${lesson.lesson} 課`} <span aria-hidden="true">→</span></a></h3>
-    <div class="module-links">${Object.entries(MODULES).map(([type, name]) => {
+    <h3><a href="${lessonUrl(lesson.key, defaultModule)}" data-course-focus="lesson-title">${readingTitle ? `<span lang="ja">${html(readingTitle)}</span>` : `第 ${lesson.lesson} 課`} <span aria-hidden="true">→</span></a></h3>
+    <div class="module-links">${lessonModuleEntries(lesson).map(([type, name]) => {
       const module = lesson.modules[type];
       const count = type === 'vocabulary' || type === 'grammar' ? ` <small>${module.count}</small>` : '';
       return `<a href="${lessonUrl(lesson.key, type)}"><span>${name}${count}</span>${badge(module)}</a>`;
@@ -622,10 +635,13 @@ export function paintEarlyCourses(manifest, { year, getAccountId } = {}) {
   const featuredEntry = recentEntries[0] || (byKey.has('y4-intermediate-1-l05')
     ? { key: 'y4-intermediate-1-l05', module: 'reading', itemId: null, readerPosition: null } : null);
   const featuredLesson = featuredEntry ? byKey.get(featuredEntry.key) : null;
-  const featuredReading = featuredEntry ? getIntermediateReadingLesson(featuredEntry.key) : null;
+  const featuredReading = featuredEntry ? (getIntermediateReadingLesson(featuredEntry.key)?.title || Y3_INTERMEDIATE_TITLES[featuredEntry.key]) : null;
   const activeYear = year || featuredLesson?.schoolYear || 4;
-  const recentLink = entry => `<a href="${lessonUrl(entry.key, entry.module, entry.itemId)}" data-resume-reader="${html(entry.readerPosition || '')}">
-    ${html(lessonLabel(byKey.get(entry.key)))} · ${MODULES[entry.module]}</a>`;
+  const recentLink = entry => {
+    const target = byKey.get(entry.key);
+    return `<a href="${lessonUrl(entry.key, entry.module, entry.itemId)}" data-resume-reader="${html(entry.readerPosition || '')}">
+      ${html(lessonLabel(target))} · ${moduleLabelFor(target, entry.module)}</a>`;
+  };
 
   coursesPanel.innerHTML = `<header class="course-heading">
     <p class="eyebrow">大家的日本語 · 第 1–4 學年</p>
@@ -636,14 +652,14 @@ export function paintEarlyCourses(manifest, { year, getAccountId } = {}) {
       <span class="course-hero-pill" id="course-resume-title">${recentEntries.length ? '繼續上次學習' : '學習起點'}</span>
       <span class="course-hero-meta">${html(lessonLabel(featuredLesson))}</span>
     </div>
-    <h2 class="course-hero-title" lang="ja">${featuredReading ? `第 ${featuredLesson.lesson} 課 · ${html(featuredReading.title)}` : `第 ${featuredLesson.lesson} 課 · ${MODULES[featuredEntry.module]}`}</h2>
+    <h2 class="course-hero-title" lang="ja">${featuredReading ? `第 ${featuredLesson.lesson} 課 · ${html(featuredReading)}` : `第 ${featuredLesson.lesson} 課 · ${moduleLabelFor(featuredLesson, featuredEntry.module)}`}</h2>
     <div class="course-hero-actions">
       <a class="course-primary course-hero-cta" href="${lessonUrl(featuredEntry.key, featuredEntry.module, featuredEntry.itemId)}" data-resume-reader="${html(featuredEntry.readerPosition || '')}">
-        ▶ ${recentEntries.length ? `繼續${MODULES[featuredEntry.module]}` : '開始閱讀第 5 課'}
+        ▶ ${recentEntries.length ? `繼續${moduleLabelFor(featuredLesson, featuredEntry.module)}` : '開始閱讀第 5 課'}
       </a>
       <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'vocabulary')}">生字</a>
       <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'grammar')}">文法</a>
-      <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'listening')}">聆聽</a>
+      <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'listening')}">${isIntermediateLesson(featuredLesson) ? '聆聽' : '會話'}</a>
     </div>
     ${recentEntries.length > 1 ? `<details class="course-recent-more"><summary>其他最近課堂</summary><ul>${recentEntries.slice(1).map(entry => `<li>${recentLink(entry)}</li>`).join('')}</ul></details>` : ''}
   </section>` : ''}
@@ -818,10 +834,13 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const featuredEntry = recentEntries[0] || (byKey.has('y4-intermediate-1-l05')
       ? { key: 'y4-intermediate-1-l05', module: 'reading', itemId: null, readerPosition: null } : null);
     const featuredLesson = featuredEntry ? byKey.get(featuredEntry.key) : null;
-    const featuredReading = featuredEntry ? getIntermediateReadingLesson(featuredEntry.key) : null;
+    const featuredReading = featuredEntry ? (getIntermediateReadingLesson(featuredEntry.key)?.title || Y3_INTERMEDIATE_TITLES[featuredEntry.key]) : null;
     const activeYear = year || featuredLesson?.schoolYear || 4;
-    const recentLink = entry => `<a href="${lessonUrl(entry.key, entry.module, entry.itemId)}" data-resume-reader="${html(entry.readerPosition || '')}">
-      ${html(lessonLabel(byKey.get(entry.key)))} · ${MODULES[entry.module]}</a>`;
+    const recentLink = entry => {
+      const target = byKey.get(entry.key);
+      return `<a href="${lessonUrl(entry.key, entry.module, entry.itemId)}" data-resume-reader="${html(entry.readerPosition || '')}">
+        ${html(lessonLabel(target))} · ${moduleLabelFor(target, entry.module)}</a>`;
+    };
 
     coursesPanel.innerHTML = `<header class="course-heading">
       <p class="eyebrow">大家的日本語 · 第 1–4 學年</p>
@@ -832,14 +851,14 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         <span class="course-hero-pill" id="course-resume-title">${recentEntries.length ? '繼續上次學習' : '學習起點'}</span>
         <span class="course-hero-meta">${html(lessonLabel(featuredLesson))}</span>
       </div>
-      <h2 class="course-hero-title" lang="ja">${featuredReading ? `第 ${featuredLesson.lesson} 課 · ${html(featuredReading.title)}` : `第 ${featuredLesson.lesson} 課 · ${MODULES[featuredEntry.module]}`}</h2>
+      <h2 class="course-hero-title" lang="ja">${featuredReading ? `第 ${featuredLesson.lesson} 課 · ${html(featuredReading)}` : `第 ${featuredLesson.lesson} 課 · ${moduleLabelFor(featuredLesson, featuredEntry.module)}`}</h2>
       <div class="course-hero-actions">
         <a class="course-primary course-hero-cta" href="${lessonUrl(featuredEntry.key, featuredEntry.module, featuredEntry.itemId)}" data-resume-reader="${html(featuredEntry.readerPosition || '')}">
-          ▶ ${recentEntries.length ? `繼續${MODULES[featuredEntry.module]}` : '開始閱讀第 5 課'}
+          ▶ ${recentEntries.length ? `繼續${moduleLabelFor(featuredLesson, featuredEntry.module)}` : '開始閱讀第 5 課'}
         </a>
         <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'vocabulary')}">生字</a>
         <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'grammar')}">文法</a>
-        <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'listening')}">聆聽</a>
+        <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'listening')}">${isIntermediateLesson(featuredLesson) ? '聆聽' : '會話'}</a>
       </div>
       ${recentEntries.length > 1 ? `<details class="course-recent-more"><summary>其他最近課堂</summary><ul>${recentEntries.slice(1).map(entry => `<li>${recentLink(entry)}</li>`).join('')}</ul></details>` : ''}
     </section>` : ''}
@@ -938,10 +957,10 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       <header class="course-heading"><p class="eyebrow">${html(lesson.book)} · 第 ${lesson.schoolYear} 學年</p>
       <h1>第 ${lesson.lesson} 課</h1></header>
     <nav class="lesson-modules" aria-label="本課學習活動">
-      ${Object.entries(MODULES).map(([key, name]) => `<a href="${lessonUrl(lesson.key, key)}" ${key === type ? 'aria-current="page"' : ''}>
+      ${lessonModuleEntries(lesson).map(([key, name]) => `<a href="${lessonUrl(lesson.key, key)}" ${key === type ? 'aria-current="page"' : ''}>
         ${name}${badge(lesson.modules[key])}</a>`).join('')}
     </nav>
-    <div class="module-heading"><h2>${html(module.title || MODULES[type])}</h2>${badge(module)}</div>
+    <div class="module-heading"><h2>${html(module.title || moduleLabelFor(lesson, type))}</h2>${badge(module)}</div>
     ${module.evidence ? `<p class="course-note">${html(module.evidence)}</p>` : ''}`;
     lessonContent.innerHTML = `<div id="lesson-module-content"></div>
     <footer class="lesson-footer">
@@ -977,7 +996,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       content.innerHTML = `<article class="exercise-intro"><p class="content-origin">原創練習 · 可選題目 ${module.count} 題</p>
         <p>作答後可查看繁中解說、教材例句與原課連結。</p>
         <button class="course-primary" id="start-lesson-exercises" ${module.available ? '' : 'disabled'}>開始本課五題</button>
-        ${lesson.reading ? `<p><a href="${lessonUrl(lesson.key, 'reading')}?mode=questions">做本課閱讀理解 →</a></p>` : ''}</article>`;
+        ${isIntermediateLesson(lesson) && lesson.reading ? `<p><a href="${lessonUrl(lesson.key, 'reading')}?mode=questions">做本課閱讀理解 →</a></p>` : ''}</article>`;
       content.querySelector('button').addEventListener('click', () => start({ lessonKey: lesson.key }));
       return;
     }
