@@ -978,7 +978,8 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         itemId: route.itemId,
         openReview,
         openTools: () => document.querySelector('#open-tools-btn, [data-open-tools]')?.click() || document.querySelector('#tools-dialog')?.showModal?.(),
-        savePosition: () => saveCoursePosition()
+        savePosition: () => saveCoursePosition(),
+        speak
       });
       return studyController.focusTarget;
     }

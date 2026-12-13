@@ -2109,8 +2109,37 @@
     padding: 20px 36px 24px;
   }
 }
+.vocab-wb-card-wrap {
+  position: relative;
+}
+.vocab-wb-speak-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: var(--purple-strong);
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  transition: background-color .15s, border-color .15s;
+}
+.vocab-wb-speak-btn:hover {
+  background: var(--purple-soft);
+  border-color: var(--purple);
+}
+.vocab-wb-card-speak {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  z-index: 2;
+}
 .vocab-wb-card-kicker {
   justify-self: start;
+  padding-right: 52px;
   color: var(--muted);
   font-size: .82rem;
   font-weight: 650;
@@ -2247,45 +2276,71 @@
 }
 .vocab-wb-list {
   display: grid;
-  gap: 6px;
-  max-height: 440px;
+  gap: 0;
+  max-height: 68vh;
   overflow-y: auto;
+}
+.vocab-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.vocab-list-item:last-child {
+  border-bottom: 0;
+}
+.vocab-list-item.is-current {
+  background: color-mix(in srgb, var(--purple-soft) 50%, transparent);
+  border-radius: 12px;
+  padding: 12px 10px;
 }
 .vocab-list-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) auto;
-  align-items: center;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
   gap: 8px;
-  width: 100%;
+  flex: 1 1 auto;
   text-align: left;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bg);
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--ink);
   cursor: pointer;
 }
-.vocab-list-row.is-current {
-  border-color: var(--purple);
-  background: var(--purple-soft);
-}
-.vocab-list-jp {
-  display: grid;
-  gap: 2px;
-}
-.vocab-list-jp small {
+.vocab-list-num {
   color: var(--muted);
-  font-size: .76rem;
+  font-size: .84rem;
+  font-variant-numeric: tabular-nums;
+  padding-top: 4px;
+}
+.vocab-list-info {
+  display: grid;
+  gap: 3px;
+}
+.vocab-list-jp-main {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.vocab-list-kana {
+  color: var(--muted);
+  font-size: .88rem;
 }
 .vocab-list-zh {
-  font-size: .86rem;
-  color: var(--muted);
+  font-size: .94rem;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.5;
 }
 .vocab-list-meta {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  font-size: .74rem;
+  gap: 6px;
+  font-size: .76rem;
   color: var(--muted);
 }
 .vocab-list-meta .is-star { color: #d97706; font-weight: 800; }

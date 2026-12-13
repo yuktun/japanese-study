@@ -55,7 +55,8 @@ export function renderIntermediateStudy(host, {
   itemId = null,
   openReview,
   openTools,
-  savePosition
+  savePosition,
+  speak
 }) {
   const { key, year, course, lesson: lessonNumber, title, previousKey, nextKey } = metadata;
   const lifecycle = new AbortController();
@@ -190,18 +191,34 @@ export function renderIntermediateStudy(host, {
 
   // ===== 1. VOCABULARY (JPY5 Workbook Design: Hero Flip Card + 5-Action Bar + Settings Dialog + Searchable List) =====
   if (type === 'vocabulary') {
-    const STORAGE_KEY = `jp-study-vocab-wb-v1:${key}`;
+    const STORAGE_KEY = `jp-study-vocab-wb-v2:${key}`;
+    const SPEAKER_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>';
+    const speakWord = item => {
+      if (!item) return;
+      const text = item.kana || item.kanji || '';
+      if (!text) return;
+      if (typeof speak === 'function') {
+        speak(text);
+        return;
+      }
+      try {
+        window.speechSynthesis?.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ja-JP';
+        window.speechSynthesis?.speak(u);
+      } catch {}
+    };
     const loadWbState = () => {
       try {
         const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
         return {
           status: raw.status && typeof raw.status === 'object' ? raw.status : {},
           stars: new Set(Array.isArray(raw.stars) ? raw.stars : []),
-          direction: raw.direction === 'reverse' ? 'reverse' : 'normal',
+          direction: raw.direction === 'normal' ? 'normal' : 'reverse',
           shuffled: Boolean(raw.shuffled)
         };
       } catch {
-        return { status: {}, stars: new Set(), direction: 'normal', shuffled: false };
+        return { status: {}, stars: new Set(), direction: 'reverse', shuffled: false };
       }
     };
     const wb = loadWbState();
@@ -249,13 +266,16 @@ export function renderIntermediateStudy(host, {
       </header>
 
       <section class="vocab-wb-layout" aria-label="生字記憶卡">
-        <div class="vocab-wb-card-col">
-          <button type="button" class="vocab-wb-card" data-vocab-card aria-expanded="false" aria-label="點擊翻面">
-            <span class="vocab-wb-card-kicker" data-card-kicker></span>
-            <div class="vocab-wb-card-front" data-card-front></div>
-            <div class="vocab-wb-card-back" data-card-back hidden></div>
-            <small class="vocab-wb-flip-hint" data-flip-hint>點擊或按 Space 翻面</small>
-          </button>
+        <div class="vocab-wb-card-col" data-vocab-card-col>
+          <div class="vocab-wb-card-wrap">
+            <button type="button" class="vocab-wb-card" data-vocab-card aria-expanded="false" aria-label="點擊翻面">
+              <span class="vocab-wb-card-kicker" data-card-kicker></span>
+              <div class="vocab-wb-card-front" data-card-front></div>
+              <div class="vocab-wb-card-back" data-card-back hidden></div>
+              <small class="vocab-wb-flip-hint" data-flip-hint>點擊或按 Space 翻面</small>
+            </button>
+            <button type="button" class="vocab-wb-speak-btn vocab-wb-card-speak" data-card-speak aria-label="朗讀這個生字" title="朗讀發音">${SPEAKER_SVG}</button>
+          </div>
 
           <div class="vocab-wb-actions" role="group" aria-label="記憶卡操作">
             <button type="button" data-act="prev" aria-label="上一張"><span aria-hidden="true">←</span><small>上一張</small></button>
@@ -304,8 +324,8 @@ export function renderIntermediateStudy(host, {
           <legend>翻卡方向與次序</legend>
           <div class="vocab-mode-row">
             <div class="vocab-segmented">
-              <button type="button" data-vocab-dir="normal" aria-pressed="${wb.direction === 'normal'}">假名 → 漢字・中文</button>
               <button type="button" data-vocab-dir="reverse" aria-pressed="${wb.direction === 'reverse'}">漢字 → 假名・中文</button>
+              <button type="button" data-vocab-dir="normal" aria-pressed="${wb.direction === 'normal'}">假名 → 漢字・中文</button>
             </div>
             <button type="button" class="vocab-wb-btn" data-vocab-shuffle aria-pressed="${wb.shuffled}">${wb.shuffled ? '隨機模式' : '循序模式'}</button>
           </div>
@@ -332,7 +352,9 @@ export function renderIntermediateStudy(host, {
       </dialog>
     </div>`;
 
+    const cardCol = mainSlot.querySelector('[data-vocab-card-col]');
     const cardBtn = mainSlot.querySelector('[data-vocab-card]');
+    const cardSpeakBtn = mainSlot.querySelector('[data-card-speak]');
     const kickerEl = mainSlot.querySelector('[data-card-kicker]');
     const frontEl = mainSlot.querySelector('[data-card-front]');
     const backEl = mainSlot.querySelector('[data-card-back]');
@@ -436,22 +458,27 @@ export function renderIntermediateStudy(host, {
         listEl.innerHTML = '<p class="study-empty">找不到符合條件的詞彙。</p>';
         return;
       }
-      listEl.innerHTML = filtered.map(item => {
+      listEl.innerHTML = filtered.map((item, idx) => {
         const st = wb.status[item.id];
         const starred = wb.stars.has(item.id);
         const isCurrent = deck[currentIdx]?.id === item.id;
-        return `<button type="button" class="vocab-list-row${isCurrent ? ' is-current' : ''}" id="source-${html(item.id)}" data-pick-word="${html(item.id)}">
-          <div class="vocab-list-jp" lang="ja">
-            <strong>${html(item.kanji || item.kana)}</strong>
-            ${item.kanji && item.kana && item.kanji !== item.kana ? `<small>${html(item.kana)}</small>` : ''}
-          </div>
-          <div class="vocab-list-zh">${html(item.meaningZh || '')}</div>
-          <div class="vocab-list-meta">
-            ${item.category ? `<span>${html(item.category)}</span>` : ''}
-            ${starred ? '<span class="is-star">★</span>' : ''}
-            ${st === 'right' ? '<span class="is-ok">✓</span>' : st === 'wrong' ? '<span class="is-err">✕</span>' : ''}
-          </div>
-        </button>`;
+        return `<div class="vocab-list-item${isCurrent ? ' is-current' : ''}" id="source-${html(item.id)}">
+          <button type="button" class="vocab-list-row" data-pick-word="${html(item.id)}">
+            <span class="vocab-list-num">${item.sourceOrder || idx + 1}</span>
+            <div class="vocab-list-info">
+              <strong class="vocab-list-jp-main" lang="ja">${html(item.kanji || item.kana)}</strong>
+              ${item.kanji && item.kana && item.kanji !== item.kana ? `<span class="vocab-list-kana" lang="ja">${html(item.kana)}</span>` : ''}
+              <span class="vocab-list-zh">${html(item.meaningZh || '')}</span>
+              <span class="vocab-list-meta">
+                ${item.category ? `<span>${html(item.category)}</span>` : ''}
+                ${item.section ? `<span>${html(item.section)}</span>` : ''}
+                ${starred ? '<span class="is-star">★</span>' : ''}
+                ${st === 'right' ? '<span class="is-ok">✓</span>' : st === 'wrong' ? '<span class="is-err">✕</span>' : ''}
+              </span>
+            </div>
+          </button>
+          <button type="button" class="vocab-wb-speak-btn" data-speak-word="${html(item.id)}" aria-label="朗讀 ${html(item.kanji || item.kana)}" title="朗讀發音">${SPEAKER_SVG}</button>
+        </div>`;
       }).join('');
     }
 
@@ -467,6 +494,11 @@ export function renderIntermediateStudy(host, {
       if (!deck.length) return;
       flipped = !flipped;
       renderCard();
+    });
+
+    listen(cardSpeakBtn, 'click', event => {
+      event.stopPropagation();
+      speakWord(deck[currentIdx]);
     });
 
     mainSlot.querySelectorAll('[data-act]').forEach(btn => {
@@ -509,12 +541,21 @@ export function renderIntermediateStudy(host, {
     listen(listToggleBtn, 'click', () => {
       const opening = listPanel.hidden;
       listPanel.hidden = !opening;
+      cardCol.hidden = opening;
       listToggleBtn.setAttribute('aria-expanded', String(opening));
+      listToggleBtn.textContent = opening ? '返回記憶卡' : '詞表與搜尋';
       if (opening) renderWordList();
     });
     listen(listSecSel, 'change', () => { listSection = listSecSel.value; renderWordList(); });
     listen(listSearchIn, 'input', () => { listQuery = listSearchIn.value; renderWordList(); });
     listen(listEl, 'click', event => {
+      const speakBtn = event.target.closest('[data-speak-word]');
+      if (speakBtn) {
+        event.stopPropagation();
+        const found = records.find(r => r.id === speakBtn.dataset.speakWord);
+        if (found) speakWord(found);
+        return;
+      }
       const row = event.target.closest('[data-pick-word]');
       if (!row) return;
       const id = row.dataset.pickWord;
@@ -528,8 +569,10 @@ export function renderIntermediateStudy(host, {
         reviewFilter = 'all';
         rebuildDeck(id);
       }
-      renderWordList();
-      cardBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      listPanel.hidden = true;
+      cardCol.hidden = false;
+      listToggleBtn.setAttribute('aria-expanded', 'false');
+      listToggleBtn.textContent = '詞表與搜尋';
     });
 
     listen(mainSlot.querySelector('[data-vocab-settings-open]'), 'click', () => settingsDialog.showModal?.());
