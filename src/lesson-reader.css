@@ -92,17 +92,25 @@
   padding: 0 0 96px;
 }
 
-/* Slim Sticky Header */
+/* Slim Header: scrolls away on Phone (< 960px) to maximize reading area; sticky on iPad/Desktop */
 #intermediate-reader-entry[data-view="reading"] > .intermediate-header,
 #intermediate-listening-entry > .intermediate-header,
 #intermediate-study-entry > .intermediate-header,
 #unified-reading-entry > .intermediate-header {
-  position: sticky;
-  inset-block-start: 0;
+  position: static;
   z-index: 12;
   background: var(--paper);
   border-block-end: 1px solid var(--line);
   padding-block-start: env(safe-area-inset-top, 0px);
+}
+@media (min-width: 960px) {
+  #intermediate-reader-entry[data-view="reading"] > .intermediate-header,
+  #intermediate-listening-entry > .intermediate-header,
+  #intermediate-study-entry > .intermediate-header,
+  #unified-reading-entry > .intermediate-header {
+    position: sticky;
+    inset-block-start: 0;
+  }
 }
 
 .intermediate-navigation {
@@ -208,6 +216,7 @@
 
 .intermediate-aa-btn,
 #intermediate-reader-entry [data-intermediate-tools],
+#intermediate-listening-entry [data-intermediate-tools],
 #intermediate-study-entry [data-intermediate-tools],
 #unified-reading-entry [data-intermediate-tools] {
   min-height: 36px;
@@ -219,8 +228,10 @@
   font-size: .82rem;
   font-weight: 650;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 #intermediate-reader-entry [data-intermediate-tools],
+#intermediate-listening-entry [data-intermediate-tools],
 #intermediate-study-entry [data-intermediate-tools],
 #unified-reading-entry [data-intermediate-tools] {
   color: var(--muted);
@@ -298,10 +309,10 @@
   font-weight: 750;
 }
 
-/* Sticky Mobile-only 課文 / 練習 Switcher (Always reachable on Phone!) */
+/* Slim Mobile-only 課文 / 練習 Switcher (flush at top when header scrolls away) */
 .intermediate-mobile-bar {
   position: sticky;
-  inset-block-start: calc(93px + env(safe-area-inset-top, 0px));
+  inset-block-start: env(safe-area-inset-top, 0px);
   z-index: 10;
   padding: 8px 16px;
   background: var(--page);
