@@ -197,6 +197,18 @@ function initialisePrivateTools(lessons) {
   refresh();
 }
 
+function tilePill(lesson, type, module, intermediate) {
+  if (type === 'vocabulary') return module.count ? `<span class="module-status status-online">${module.count} 詞</span>` : '';
+  if (type === 'grammar') return module.count ? `<span class="module-status status-online">${module.count} 項</span>` : '';
+  if (type === 'reading') return intermediate ? '<span class="module-status status-verified">原聲課文</span>' : '';
+  if (type === 'listening') {
+    if (lesson.key === 'y4-intermediate-1-l05') return '<span class="module-status status-verified">原聲會話</span>';
+    return intermediate ? '<span class="module-status status-online">原聲</span>' : '<span class="module-status status-practice">會話</span>';
+  }
+  if (type === 'exercises') return '<span class="module-status status-online">互動測驗</span>';
+  return '';
+}
+
 function tile(lesson) {
   const readingMeta = getIntermediateReadingLesson(lesson.key);
   const intermediate = isIntermediateLesson(lesson);
@@ -210,8 +222,7 @@ function tile(lesson) {
     <h3><a href="${lessonUrl(lesson.key, defaultModule)}" data-course-focus="lesson-title">${readingTitle ? `<span lang="ja">${html(readingTitle)}</span>` : `第 ${lesson.lesson} 課`} <span aria-hidden="true">→</span></a></h3>
     <div class="module-links">${lessonModuleEntries(lesson).map(([type, name]) => {
       const module = lesson.modules[type];
-      const count = type === 'vocabulary' || type === 'grammar' ? ` <small>${module.count}</small>` : '';
-      return `<a href="${lessonUrl(lesson.key, type)}"><span>${name}${count}</span>${badge(module)}</a>`;
+      return `<a href="${lessonUrl(lesson.key, type)}"><span>${name}</span>${tilePill(lesson, type, module, intermediate)}</a>`;
     }).join('')}</div>
   </article>`;
 }
@@ -982,9 +993,9 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       <h1>第 ${lesson.lesson} 課</h1></header>
     <nav class="lesson-modules" aria-label="本課學習活動">
       ${lessonModuleEntries(lesson).map(([key, name]) => `<a href="${lessonUrl(lesson.key, key)}" ${key === type ? 'aria-current="page"' : ''}>
-        ${name}${badge(lesson.modules[key])}</a>`).join('')}
+        ${name}</a>`).join('')}
     </nav>
-    <div class="module-heading"><h2>${html(module.title || moduleLabelFor(lesson, type))}</h2>${badge(module)}</div>
+    <div class="module-heading"><h2>${html(module.title || moduleLabelFor(lesson, type))}</h2></div>
     ${module.evidence ? `<p class="course-note">${html(module.evidence)}</p>` : ''}`;
     lessonContent.innerHTML = `<div id="lesson-module-content"></div>
     <footer class="lesson-footer">
