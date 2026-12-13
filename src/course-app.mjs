@@ -197,15 +197,36 @@ function initialisePrivateTools(lessons) {
   refresh();
 }
 
+const VERIFIED_COMPLETE_LESSONS = new Set(['y4-intermediate-1-l05']);
+
 function tilePill(lesson, type, module, intermediate) {
-  if (type === 'vocabulary') return module.count ? `<span class="module-status status-online">${module.count} 詞</span>` : '';
-  if (type === 'grammar') return module.count ? `<span class="module-status status-online">${module.count} 項</span>` : '';
-  if (type === 'reading') return intermediate ? '<span class="module-status status-verified">原聲課文</span>' : '';
-  if (type === 'listening') {
-    if (lesson.key === 'y4-intermediate-1-l05') return '<span class="module-status status-verified">原聲會話</span>';
-    return intermediate ? '<span class="module-status status-online">原聲</span>' : '<span class="module-status status-practice">會話</span>';
+  const verifiedAll = VERIFIED_COMPLETE_LESSONS.has(lesson.key);
+  if (type === 'vocabulary') {
+    const label = module.count ? `${module.count} 詞` : '生字';
+    return verifiedAll
+      ? `<span class="module-status status-verified">${label} · 已核對</span>`
+      : `<span class="module-status status-unverified">${label} · 未核對</span>`;
   }
-  if (type === 'exercises') return '<span class="module-status status-online">互動測驗</span>';
+  if (type === 'grammar') {
+    const label = module.count ? `${module.count} 項` : '文法';
+    return verifiedAll
+      ? `<span class="module-status status-verified">${label} · 已核對</span>`
+      : `<span class="module-status status-unverified">${label} · 未核對</span>`;
+  }
+  if (type === 'reading') {
+    return intermediate ? '<span class="module-status status-verified">原聲課文 · 已核對</span>' : '';
+  }
+  if (type === 'listening') {
+    if (verifiedAll) return '<span class="module-status status-verified">原聲會話 · 已核對</span>';
+    return intermediate
+      ? '<span class="module-status status-practice">整理中</span>'
+      : '<span class="module-status status-unverified">未核對</span>';
+  }
+  if (type === 'exercises') {
+    return verifiedAll
+      ? '<span class="module-status status-verified">互動測驗 · 已核對</span>'
+      : '<span class="module-status status-unverified">未核對</span>';
+  }
   return '';
 }
 
