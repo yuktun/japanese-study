@@ -2030,3 +2030,392 @@
   color: var(--muted);
   padding: 28px 12px;
 }
+
+/* ===== JPY5-Style Vocabulary Flip-Card Workbook ===== */
+.vocab-wb {
+  max-width: 780px;
+  margin-inline: auto;
+}
+.vocab-wb-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.vocab-wb-kicker {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: .78rem;
+  font-weight: 600;
+}
+.vocab-wb-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.2vw, 2rem);
+  font-weight: 750;
+  line-height: 1.3;
+}
+.vocab-wb-head-actions {
+  display: flex;
+  gap: 8px;
+}
+.vocab-wb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--purple-strong);
+  font-size: .86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.vocab-wb-btn[aria-expanded="true"],
+.vocab-wb-btn[aria-pressed="true"],
+.vocab-wb-btn:hover {
+  background: var(--purple-soft);
+  border-color: var(--purple);
+}
+.vocab-wb-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.vocab-wb-card {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: stretch;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 310px;
+  padding: 18px 24px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: 0 6px 24px rgba(31, 41, 55, .06);
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  text-align: center;
+}
+@media (min-width: 720px) {
+  .vocab-wb-card {
+    min-height: 380px;
+    padding: 20px 36px 24px;
+  }
+}
+.vocab-wb-card-kicker {
+  justify-self: start;
+  color: var(--muted);
+  font-size: .82rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.vocab-wb-card-front {
+  padding: 10px 0;
+}
+.vocab-front-main {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: clamp(1.9rem, 5.5vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.vocab-wb-card-back {
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+  display: grid;
+  gap: 8px;
+}
+.vocab-back-alt {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--purple-strong);
+}
+.vocab-back-zh {
+  font-size: 1.12rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.vocab-wb-flip-hint {
+  color: var(--muted);
+  font-size: .78rem;
+}
+.vocab-wb-actions {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.vocab-wb-actions button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 54px;
+  padding: 6px 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.vocab-wb-actions button > span {
+  font-size: 1.1rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.vocab-wb-actions button > small {
+  font-size: .74rem;
+  color: var(--muted);
+  font-weight: 650;
+}
+.vocab-wb-actions button.is-danger {
+  border-color: color-mix(in srgb, #dc2626 35%, var(--line));
+  color: #dc2626;
+}
+.vocab-wb-actions button.is-success {
+  border-color: color-mix(in srgb, #16a34a 35%, var(--line));
+  color: #16a34a;
+}
+.vocab-wb-actions button[data-act="star"][aria-pressed="true"] {
+  border-color: #f59e0b;
+  background: color-mix(in srgb, #f59e0b 14%, var(--paper));
+  color: #b45309;
+}
+.vocab-wb-foot {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: .82rem;
+  color: var(--muted);
+}
+.vocab-wb-link-btn {
+  border: 0;
+  background: transparent;
+  color: var(--purple-strong);
+  font-size: .82rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.vocab-wb-list-col {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+.vocab-wb-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.vocab-wb-list-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.vocab-wb-list-head span {
+  font-size: .8rem;
+  color: var(--muted);
+}
+.vocab-wb-list-tools {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.vocab-wb-list-tools select,
+.vocab-wb-list-tools input {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: .86rem;
+}
+.vocab-wb-list {
+  display: grid;
+  gap: 6px;
+  max-height: 440px;
+  overflow-y: auto;
+}
+.vocab-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+.vocab-list-row.is-current {
+  border-color: var(--purple);
+  background: var(--purple-soft);
+}
+.vocab-list-jp {
+  display: grid;
+  gap: 2px;
+}
+.vocab-list-jp small {
+  color: var(--muted);
+  font-size: .76rem;
+}
+.vocab-list-zh {
+  font-size: .86rem;
+  color: var(--muted);
+}
+.vocab-list-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: .74rem;
+  color: var(--muted);
+}
+.vocab-list-meta .is-star { color: #d97706; font-weight: 800; }
+.vocab-list-meta .is-ok { color: #16a34a; font-weight: 800; }
+.vocab-list-meta .is-err { color: #dc2626; font-weight: 800; }
+
+/* Settings Dialog */
+.vocab-settings-dialog {
+  width: min(520px, calc(100vw - 24px));
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.vocab-settings-dialog::backdrop {
+  background: rgba(15, 23, 42, .45);
+  backdrop-filter: blur(3px);
+}
+.vocab-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.vocab-settings-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.vocab-setting-field {
+  border: 0;
+  margin: 0 0 14px;
+  padding: 0;
+}
+.vocab-setting-field legend {
+  font-size: .8rem;
+  font-weight: 750;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.vocab-setting-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vocab-setting-chips button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: .84rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.vocab-setting-chips button[aria-pressed="true"] {
+  background: var(--purple-strong);
+  border-color: var(--purple-strong);
+  color: #fff;
+}
+.vocab-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.vocab-segmented {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+.vocab-segmented button {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.vocab-segmented button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--purple-strong);
+}
+.vocab-jump-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .88rem;
+}
+.vocab-jump-row input {
+  width: 72px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: .9rem;
+}
+.vocab-settings-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  text-align: center;
+  font-size: .78rem;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.vocab-settings-summary strong {
+  display: block;
+  font-size: 1.1rem;
+  color: var(--ink);
+}
+.vocab-reset-btn {
+  border: 0;
+  background: transparent;
+  color: #dc2626;
+  font-size: .84rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 0;
+}

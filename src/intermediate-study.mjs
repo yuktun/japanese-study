@@ -188,111 +188,406 @@ export function renderIntermediateStudy(host, {
 
   const progressCards = reviewProgress?.cards || {};
 
-  // ===== 1. VOCABULARY =====
+  // ===== 1. VOCABULARY (JPY5 Workbook Design: Hero Flip Card + 5-Action Bar + Settings Dialog + Searchable List) =====
   if (type === 'vocabulary') {
-    const categories = [...new Set(records.map(r => r.category || '其他').filter(Boolean))];
-    let activeCategory = 'ALL';
-    let query = '';
-    let hideMeaning = false;
-    const peeked = new Set();
+    const STORAGE_KEY = `jp-study-vocab-wb-v1:${key}`;
+    const loadWbState = () => {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        return {
+          status: raw.status && typeof raw.status === 'object' ? raw.status : {},
+          stars: new Set(Array.isArray(raw.stars) ? raw.stars : []),
+          direction: raw.direction === 'reverse' ? 'reverse' : 'normal',
+          shuffled: Boolean(raw.shuffled)
+        };
+      } catch {
+        return { status: {}, stars: new Set(), direction: 'normal', shuffled: false };
+      }
+    };
+    const wb = loadWbState();
+    const saveWbState = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          status: wb.status,
+          stars: [...wb.stars],
+          direction: wb.direction,
+          shuffled: wb.shuffled
+        }));
+      } catch {}
+    };
 
-    mainSlot.innerHTML = `<div class="study-toolbar">
-      <div class="study-search-wrap">
-        <input type="search" class="study-search-input" data-vocab-search placeholder="搜尋漢字、假名或中文意思…" aria-label="搜尋本課生字">
-      </div>
-      <div class="study-toolbar-actions">
-        <button type="button" class="study-pill-btn" data-toggle-hide-zh aria-pressed="false">🙈 隱藏中文自測</button>
-        <button type="button" class="course-primary study-cta-btn" data-open-deck>🃏 閃卡溫習 (${records.length})</button>
-      </div>
-    </div>
-    <div class="study-filter-chips" data-cat-chips role="group" aria-label="詞性篩選">
-      <button type="button" data-cat="ALL" aria-pressed="true">全部 (${records.length})</button>
-      ${categories.map(cat => {
-        const count = records.filter(r => (r.category || '其他') === cat).length;
-        return `<button type="button" data-cat="${html(cat)}" aria-pressed="false">${html(cat)} (${count})</button>`;
-      }).join('')}
-    </div>
-    <p class="study-count-note" data-vocab-count></p>
-    <div class="study-vocab-grid" data-vocab-grid></div>`;
+    const SECTION_DEFS = [
+      { id: 'all', label: '全部', match: () => true },
+      { id: 'grammar', label: '文法', match: r => r.section === '文法・練習' },
+      { id: 'speaking', label: '會話', match: r => r.section === '話す・聞く' },
+      { id: 'reading', label: '閱讀', match: r => r.section === '読む・書く' },
+      { id: 'proper', label: '固有名詞', match: r => r.section === '固有名詞' }
+    ].filter(s => s.id === 'all' || records.some(s.match));
 
-    const gridEl = mainSlot.querySelector('[data-vocab-grid]');
-    const countEl = mainSlot.querySelector('[data-vocab-count]');
-    const searchEl = mainSlot.querySelector('[data-vocab-search]');
-    const hideBtn = mainSlot.querySelector('[data-toggle-hide-zh]');
+    let activeSection = 'all';
+    let reviewFilter = 'all'; // 'all' | 'wrong' | 'right' | 'starred'
+    let deck = [...records];
+    let currentIdx = 0;
+    let flipped = false;
+    let listSection = 'all';
+    let listQuery = '';
 
-    function renderVocab() {
-      const q = query.trim().toLowerCase();
+    // Hide duplicate centered title block on vocab so we match JPY5's crisp heading row
+    const titleBlock = root.querySelector('.intermediate-title-block');
+    if (titleBlock) titleBlock.hidden = true;
+
+    mainSlot.innerHTML = `<div class="vocab-wb">
+      <header class="vocab-wb-heading">
+        <div>
+          <p class="vocab-wb-kicker">第 ${year} 學年 · ${html(course)} · 第 ${lessonNumber} 課</p>
+          <h1 class="vocab-wb-title" tabindex="-1">生字</h1>
+        </div>
+        <div class="vocab-wb-head-actions">
+          <button type="button" class="vocab-wb-btn" data-vocab-list-toggle aria-expanded="false" aria-controls="vocab-wb-list-panel">詞表與搜尋</button>
+          <button type="button" class="vocab-wb-btn" data-vocab-settings-open aria-haspopup="dialog" aria-controls="vocab-wb-settings">設定</button>
+        </div>
+      </header>
+
+      <section class="vocab-wb-layout" aria-label="生字記憶卡">
+        <div class="vocab-wb-card-col">
+          <button type="button" class="vocab-wb-card" data-vocab-card aria-expanded="false" aria-label="點擊翻面">
+            <span class="vocab-wb-card-kicker" data-card-kicker></span>
+            <div class="vocab-wb-card-front" data-card-front></div>
+            <div class="vocab-wb-card-back" data-card-back hidden></div>
+            <small class="vocab-wb-flip-hint" data-flip-hint>點擊或按 Space 翻面</small>
+          </button>
+
+          <div class="vocab-wb-actions" role="group" aria-label="記憶卡操作">
+            <button type="button" data-act="prev" aria-label="上一張"><span aria-hidden="true">←</span><small>上一張</small></button>
+            <button type="button" class="is-danger" data-act="wrong" aria-label="答錯"><span aria-hidden="true">✕</span><small>答錯</small></button>
+            <button type="button" data-act="star" aria-label="收藏" aria-pressed="false"><span aria-hidden="true" data-star-icon>☆</span><small>收藏</small></button>
+            <button type="button" class="is-success" data-act="right" aria-label="答對"><span aria-hidden="true">✓</span><small>答對</small></button>
+            <button type="button" data-act="next" aria-label="下一張"><span aria-hidden="true">→</span><small>下一張</small></button>
+          </div>
+
+          <div class="vocab-wb-foot">
+            <span data-vocab-progress></span>
+            <button type="button" class="vocab-wb-link-btn" data-open-global-deck>開啟跨課閃卡 →</button>
+          </div>
+        </div>
+
+        <section class="vocab-wb-list-col" id="vocab-wb-list-panel" aria-label="詞表與搜尋" hidden>
+          <div class="vocab-wb-list-head">
+            <h2>詞彙表</h2>
+            <span data-list-count role="status"></span>
+          </div>
+          <div class="vocab-wb-list-tools">
+            <select data-list-section aria-label="詞彙表分類">
+              ${SECTION_DEFS.map(s => `<option value="${s.id}">${s.id === 'all' ? '全部分類' : html(s.label)}</option>`).join('')}
+            </select>
+            <input type="search" data-list-search placeholder="假名、漢字或中文" aria-label="搜尋詞彙">
+          </div>
+          <div class="vocab-wb-list" data-vocab-list></div>
+        </section>
+      </section>
+
+      <dialog id="vocab-wb-settings" class="vocab-settings-dialog" aria-labelledby="vocab-settings-title">
+        <div class="vocab-settings-head">
+          <h2 id="vocab-settings-title">生字記憶卡設定</h2>
+          <form method="dialog"><button type="submit" class="vocab-wb-btn" autofocus>完成</button></form>
+        </div>
+        <fieldset class="vocab-setting-field">
+          <legend>詞彙分類</legend>
+          <div class="vocab-setting-chips" data-setting-sections>
+            ${SECTION_DEFS.map(s => {
+              const cnt = records.filter(s.match).length;
+              return `<button type="button" data-vocab-section="${s.id}" aria-pressed="${s.id === 'all'}">${html(s.label)} ${cnt}</button>`;
+            }).join('')}
+          </div>
+        </fieldset>
+        <fieldset class="vocab-setting-field">
+          <legend>翻卡方向與次序</legend>
+          <div class="vocab-mode-row">
+            <div class="vocab-segmented">
+              <button type="button" data-vocab-dir="normal" aria-pressed="${wb.direction === 'normal'}">假名 → 漢字・中文</button>
+              <button type="button" data-vocab-dir="reverse" aria-pressed="${wb.direction === 'reverse'}">漢字 → 假名・中文</button>
+            </div>
+            <button type="button" class="vocab-wb-btn" data-vocab-shuffle aria-pressed="${wb.shuffled}">${wb.shuffled ? '隨機模式' : '循序模式'}</button>
+          </div>
+        </fieldset>
+        <fieldset class="vocab-setting-field">
+          <legend>重溫範圍</legend>
+          <div class="vocab-setting-chips" data-setting-filters>
+            <button type="button" data-vocab-filter="all" aria-pressed="true">全部</button>
+            <button type="button" data-vocab-filter="wrong" aria-pressed="false">答錯</button>
+            <button type="button" data-vocab-filter="right" aria-pressed="false">答對</button>
+            <button type="button" data-vocab-filter="starred" aria-pressed="false">收藏</button>
+          </div>
+        </fieldset>
+        <fieldset class="vocab-setting-field">
+          <legend>卡片編號</legend>
+          <div class="vocab-jump-row">
+            <label for="vocab-wb-jump">跳至</label>
+            <input id="vocab-wb-jump" data-vocab-jump type="number" min="1" max="${records.length}" inputmode="numeric">
+            <span data-vocab-jump-total>/ ${records.length}</span>
+          </div>
+        </fieldset>
+        <div class="vocab-settings-summary" data-vocab-summary></div>
+        <button type="button" class="vocab-reset-btn" data-vocab-reset>清除本課詞彙進度</button>
+      </dialog>
+    </div>`;
+
+    const cardBtn = mainSlot.querySelector('[data-vocab-card]');
+    const kickerEl = mainSlot.querySelector('[data-card-kicker]');
+    const frontEl = mainSlot.querySelector('[data-card-front]');
+    const backEl = mainSlot.querySelector('[data-card-back]');
+    const hintEl = mainSlot.querySelector('[data-flip-hint]');
+    const progressEl = mainSlot.querySelector('[data-vocab-progress]');
+    const starBtn = mainSlot.querySelector('[data-act="star"]');
+    const starIcon = mainSlot.querySelector('[data-star-icon]');
+    const listToggleBtn = mainSlot.querySelector('[data-vocab-list-toggle]');
+    const listPanel = mainSlot.querySelector('#vocab-wb-list-panel');
+    const listEl = mainSlot.querySelector('[data-vocab-list]');
+    const listCountEl = mainSlot.querySelector('[data-list-count]');
+    const listSecSel = mainSlot.querySelector('[data-list-section]');
+    const listSearchIn = mainSlot.querySelector('[data-list-search]');
+    const settingsDialog = mainSlot.querySelector('#vocab-wb-settings');
+    const summaryEl = mainSlot.querySelector('[data-vocab-summary]');
+    const jumpInput = mainSlot.querySelector('[data-vocab-jump]');
+    const jumpTotalEl = mainSlot.querySelector('[data-vocab-jump-total]');
+
+    function rebuildDeck(keepId = null) {
+      const sec = SECTION_DEFS.find(s => s.id === activeSection) || SECTION_DEFS[0];
+      let pool = records.filter(sec.match);
+      if (reviewFilter === 'wrong') pool = pool.filter(r => wb.status[r.id] === 'wrong');
+      else if (reviewFilter === 'right') pool = pool.filter(r => wb.status[r.id] === 'right');
+      else if (reviewFilter === 'starred') pool = pool.filter(r => wb.stars.has(r.id));
+      deck = wb.shuffled ? shuffle(pool) : pool;
+      if (keepId) {
+        const idx = deck.findIndex(r => r.id === keepId);
+        currentIdx = idx >= 0 ? idx : 0;
+      } else {
+        currentIdx = Math.min(currentIdx, Math.max(0, deck.length - 1));
+      }
+      flipped = false;
+      renderCard();
+      renderSummary();
+    }
+
+    function renderSummary() {
+      const rightCount = records.filter(r => wb.status[r.id] === 'right').length;
+      const wrongCount = records.filter(r => wb.status[r.id] === 'wrong').length;
+      const starCount = wb.stars.size;
+      summaryEl.innerHTML = `<span><strong>${records.length}</strong> 全部詞彙</span>
+        <span><strong>${rightCount}</strong> 答對</span>
+        <span><strong>${wrongCount}</strong> 答錯</span>
+        <span><strong>${starCount}</strong> 收藏</span>`;
+      progressEl.textContent = deck.length
+        ? `第 ${currentIdx + 1} / ${deck.length} 張 · 答對 ${rightCount} · 答錯 ${wrongCount} · 收藏 ${starCount}`
+        : `目前篩選無符合詞彙（共 ${records.length} 詞）`;
+      jumpInput.max = String(Math.max(1, deck.length));
+      jumpInput.value = deck.length ? String(currentIdx + 1) : '';
+      jumpTotalEl.textContent = `/ ${deck.length}`;
+    }
+
+    function renderCard() {
+      const item = deck[currentIdx];
+      if (!item) {
+        kickerEl.textContent = '沒有符合條件的卡片';
+        frontEl.innerHTML = '<p class="vocab-wb-empty">請在「設定」切換回「全部」或其他分類。</p>';
+        backEl.hidden = true;
+        hintEl.hidden = true;
+        cardBtn.disabled = true;
+        starBtn.setAttribute('aria-pressed', 'false');
+        starIcon.textContent = '☆';
+        renderSummary();
+        return;
+      }
+      cardBtn.disabled = false;
+      hintEl.hidden = false;
+      const st = wb.status[item.id];
+      const stLabel = st === 'right' ? ' · ✓ 已答對' : st === 'wrong' ? ' · ✕ 待重溫' : '';
+      kickerEl.textContent = `${currentIdx + 1} / ${deck.length}${item.section ? ` · ${item.section}` : ''}${item.category ? ` · ${item.category}` : ''}${stLabel}`;
+
+      const showKanjiFirst = wb.direction === 'reverse' && item.kanji;
+      const frontMain = showKanjiFirst ? item.kanji : (item.kana || item.kanji);
+      const backPrimary = showKanjiFirst ? item.kana : (item.kanji && item.kanji !== item.kana ? item.kanji : '');
+
+      frontEl.innerHTML = `<div class="vocab-front-main" lang="ja">${html(frontMain)}</div>`;
+      backEl.innerHTML = `${backPrimary ? `<div class="vocab-back-alt" lang="ja">${html(backPrimary)}</div>` : ''}
+        <div class="vocab-back-zh">${html(item.meaningZh || '')}</div>
+        ${studyDetailsHtml(item)}`;
+      backEl.hidden = !flipped;
+      cardBtn.setAttribute('aria-expanded', String(flipped));
+      hintEl.textContent = flipped ? '點擊或按 Space 回到正面' : '點擊或按 Space 翻面';
+
+      const starred = wb.stars.has(item.id);
+      starBtn.setAttribute('aria-pressed', String(starred));
+      starIcon.textContent = starred ? '★' : '☆';
+      renderSummary();
+    }
+
+    function renderWordList() {
+      const sec = SECTION_DEFS.find(s => s.id === listSection) || SECTION_DEFS[0];
+      const q = listQuery.trim().toLowerCase();
       const filtered = records.filter(item => {
-        if (activeCategory !== 'ALL' && (item.category || '其他') !== activeCategory) return false;
+        if (!sec.match(item)) return false;
         if (!q) return true;
         return [item.kanji, item.kana, item.meaningZh, item.category]
           .some(v => typeof v === 'string' && v.toLowerCase().includes(q));
       });
-      countEl.textContent = filtered.length === records.length
-        ? `共 ${records.length} 個生字${hideMeaning ? ' · 點擊卡片即可揭曉中文意思' : ''}`
-        : `顯示 ${filtered.length} / ${records.length} 個生字`;
+      listCountEl.textContent = `顯示 ${filtered.length} / ${records.length} 詞`;
       if (!filtered.length) {
-        gridEl.innerHTML = '<p class="study-empty">找不到符合條件的生字。</p>';
+        listEl.innerHTML = '<p class="study-empty">找不到符合條件的詞彙。</p>';
         return;
       }
-      gridEl.innerHTML = filtered.map((item, idx) => {
-        const revealed = !hideMeaning || peeked.has(item.id);
-        const rec = progressCards[`vocabulary:${item.id}`] || progressCards[item.id];
-        return `<article class="study-vocab-card${hideMeaning && !revealed ? ' is-masked' : ''}" id="source-${html(item.id)}" data-vocab-card="${html(item.id)}" tabindex="-1">
-          <div class="study-vocab-top">
-            <span class="study-vocab-num">${String(item.sourceOrder || idx + 1).padStart(2, '0')}</span>
-            ${item.category ? `<span class="study-cat-tag">${html(item.category)}</span>` : ''}
-            <span class="study-badges">${reviewBadge(rec)}</span>
+      listEl.innerHTML = filtered.map(item => {
+        const st = wb.status[item.id];
+        const starred = wb.stars.has(item.id);
+        const isCurrent = deck[currentIdx]?.id === item.id;
+        return `<button type="button" class="vocab-list-row${isCurrent ? ' is-current' : ''}" id="source-${html(item.id)}" data-pick-word="${html(item.id)}">
+          <div class="vocab-list-jp" lang="ja">
+            <strong>${html(item.kanji || item.kana)}</strong>
+            ${item.kanji && item.kana && item.kanji !== item.kana ? `<small>${html(item.kana)}</small>` : ''}
           </div>
-          <div class="study-vocab-word" lang="ja">
-            <strong class="study-vocab-main">${html(item.kanji || item.kana)}</strong>
-            ${item.kanji && item.kana && item.kanji !== item.kana ? `<span class="study-vocab-kana">${html(item.kana)}</span>` : ''}
+          <div class="vocab-list-zh">${html(item.meaningZh || '')}</div>
+          <div class="vocab-list-meta">
+            ${item.category ? `<span>${html(item.category)}</span>` : ''}
+            ${starred ? '<span class="is-star">★</span>' : ''}
+            ${st === 'right' ? '<span class="is-ok">✓</span>' : st === 'wrong' ? '<span class="is-err">✕</span>' : ''}
           </div>
-          <p class="study-vocab-zh${revealed ? '' : ' is-hidden-zh'}">${revealed ? html(item.meaningZh || '') : '點擊揭曉中文意思'}</p>
-          ${studyDetailsHtml(item)}
-          <div class="study-card-foot">
-            <button type="button" class="study-mini-action" data-material-review="${html(item.id)}">溫習這張卡 →</button>
-          </div>
-        </article>`;
+        </button>`;
       }).join('');
     }
 
-    listen(searchEl, 'input', () => { query = searchEl.value; renderVocab(); });
-    listen(hideBtn, 'click', () => {
-      hideMeaning = !hideMeaning;
-      peeked.clear();
-      hideBtn.setAttribute('aria-pressed', String(hideMeaning));
-      renderVocab();
+    function stepCard(delta) {
+      if (!deck.length) return;
+      currentIdx = (currentIdx + delta + deck.length) % deck.length;
+      flipped = false;
+      renderCard();
+      if (!listPanel.hidden) renderWordList();
+    }
+
+    listen(cardBtn, 'click', () => {
+      if (!deck.length) return;
+      flipped = !flipped;
+      renderCard();
     });
-    listen(mainSlot.querySelector('[data-open-deck]'), 'click', () => {
+
+    mainSlot.querySelectorAll('[data-act]').forEach(btn => {
+      listen(btn, 'click', () => {
+        const item = deck[currentIdx];
+        const act = btn.dataset.act;
+        if (act === 'prev') return stepCard(-1);
+        if (act === 'next') return stepCard(1);
+        if (!item) return;
+        if (act === 'star') {
+          if (wb.stars.has(item.id)) wb.stars.delete(item.id);
+          else wb.stars.add(item.id);
+          saveWbState();
+          renderCard();
+          if (!listPanel.hidden) renderWordList();
+        } else if (act === 'right' || act === 'wrong') {
+          wb.status[item.id] = act;
+          saveWbState();
+          if (deck.length > 1) stepCard(1);
+          else renderCard();
+          if (!listPanel.hidden) renderWordList();
+        }
+      });
+    });
+
+    listen(document, 'keydown', event => {
+      if (settingsDialog.open) return;
+      const tag = event.target?.tagName;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+      if (event.code === 'Space') {
+        event.preventDefault();
+        if (deck.length) { flipped = !flipped; renderCard(); }
+      } else if (event.key === 'ArrowLeft') {
+        stepCard(-1);
+      } else if (event.key === 'ArrowRight') {
+        stepCard(1);
+      }
+    });
+
+    listen(listToggleBtn, 'click', () => {
+      const opening = listPanel.hidden;
+      listPanel.hidden = !opening;
+      listToggleBtn.setAttribute('aria-expanded', String(opening));
+      if (opening) renderWordList();
+    });
+    listen(listSecSel, 'change', () => { listSection = listSecSel.value; renderWordList(); });
+    listen(listSearchIn, 'input', () => { listQuery = listSearchIn.value; renderWordList(); });
+    listen(listEl, 'click', event => {
+      const row = event.target.closest('[data-pick-word]');
+      if (!row) return;
+      const id = row.dataset.pickWord;
+      const idx = deck.findIndex(r => r.id === id);
+      if (idx >= 0) {
+        currentIdx = idx;
+        flipped = false;
+        renderCard();
+      } else {
+        activeSection = 'all';
+        reviewFilter = 'all';
+        rebuildDeck(id);
+      }
+      renderWordList();
+      cardBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    listen(mainSlot.querySelector('[data-vocab-settings-open]'), 'click', () => settingsDialog.showModal?.());
+    listen(mainSlot.querySelector('[data-open-global-deck]'), 'click', () => {
       savePosition?.();
       openReview?.(lesson, 'vocabulary');
     });
-    mainSlot.querySelectorAll('[data-cat]').forEach(btn => {
+
+    settingsDialog.querySelectorAll('[data-vocab-section]').forEach(btn => {
       listen(btn, 'click', () => {
-        activeCategory = btn.dataset.cat;
-        mainSlot.querySelectorAll('[data-cat]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-        renderVocab();
+        activeSection = btn.dataset.vocabSection;
+        settingsDialog.querySelectorAll('[data-vocab-section]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        rebuildDeck();
       });
     });
-    listen(gridEl, 'click', event => {
-      const reviewBtn = event.target.closest('[data-material-review]');
-      if (reviewBtn) {
-        savePosition?.();
-        openReview?.(lesson, 'vocabulary', reviewBtn.dataset.materialReview);
-        return;
-      }
-      if (hideMeaning) {
-        const card = event.target.closest('[data-vocab-card]');
-        if (card) {
-          const id = card.dataset.vocabCard;
-          if (peeked.has(id)) peeked.delete(id);
-          else peeked.add(id);
-          renderVocab();
-        }
+    settingsDialog.querySelectorAll('[data-vocab-dir]').forEach(btn => {
+      listen(btn, 'click', () => {
+        wb.direction = btn.dataset.vocabDir;
+        saveWbState();
+        settingsDialog.querySelectorAll('[data-vocab-dir]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        flipped = false;
+        renderCard();
+      });
+    });
+    listen(settingsDialog.querySelector('[data-vocab-shuffle]'), 'click', event => {
+      wb.shuffled = !wb.shuffled;
+      saveWbState();
+      event.currentTarget.setAttribute('aria-pressed', String(wb.shuffled));
+      event.currentTarget.textContent = wb.shuffled ? '隨機模式' : '循序模式';
+      rebuildDeck();
+    });
+    settingsDialog.querySelectorAll('[data-vocab-filter]').forEach(btn => {
+      listen(btn, 'click', () => {
+        reviewFilter = btn.dataset.vocabFilter;
+        settingsDialog.querySelectorAll('[data-vocab-filter]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        rebuildDeck();
+      });
+    });
+    listen(jumpInput, 'change', () => {
+      const n = Number(jumpInput.value);
+      if (Number.isInteger(n) && n >= 1 && n <= deck.length) {
+        currentIdx = n - 1;
+        flipped = false;
+        renderCard();
       }
     });
-    renderVocab();
+    listen(settingsDialog.querySelector('[data-vocab-reset]'), 'click', () => {
+      wb.status = {};
+      wb.stars.clear();
+      saveWbState();
+      reviewFilter = 'all';
+      settingsDialog.querySelectorAll('[data-vocab-filter]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.vocabFilter === 'all')));
+      rebuildDeck();
+      if (!listPanel.hidden) renderWordList();
+    });
+
+    if (itemId) rebuildDeck(itemId);
+    else rebuildDeck();
   }
 
   // ===== 2. GRAMMAR =====
