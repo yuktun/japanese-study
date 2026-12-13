@@ -10,7 +10,12 @@ const READING_MODES = {
   wrong: '錯題重溫'
 };
 const LISTENING_MODES = { original: '分段聆聽', evidence: '聽音找答案', wrong: '錯題重溫' };
-const EXERCISE_MODES = new Set(['questions', 'wrong']);
+const PILOT_READING_MODES = {
+  ...READING_MODES,
+  questions: '課後練習'
+};
+const EXERCISE_MODES = new Set(['questions', 'evidence', 'vocabulary', 'exam', 'wrong']);
+const PILOT_EMBEDDED_MODES = EXERCISE_MODES;
 const HIRAGANA = /^[ぁ-ゖゝゞー]+$/u;
 const HAN = /\p{Script=Han}/u;
 const nonEmpty = value => typeof value === 'string' && value.trim().length > 0;
@@ -145,9 +150,9 @@ function vocabularyFor(data, records) {
 
 export function renderReadingPractice(root, data, options = {}) {
   if (!validateReadingPractice(data, data?.key)) return null;
-  const { vocabulary = [], accountId, listening = false, official = false, speak, onModeChange } = options;
+  const { vocabulary = [], accountId, listening = false, official = false, jpy5Pilot = false, onOpenSourcePreview, speak, onModeChange } = options;
   const embedded = options.embedded && official && !listening;
-  const modes = listening ? LISTENING_MODES : READING_MODES;
+  const modes = listening ? LISTENING_MODES : (jpy5Pilot ? PILOT_READING_MODES : READING_MODES);
   const tasks = practiceTasks(data);
   let cards = listening ? [] : vocabularyFor(data, vocabulary);
   const instance = root.ownerDocument.createElement('section');
@@ -157,6 +162,7 @@ export function renderReadingPractice(root, data, options = {}) {
   instance.dataset.readingPractice = data.key;
   instance.dataset.practiceActivity = listening ? 'listening' : 'reading';
   instance.toggleAttribute('data-practice-embedded', embedded);
+  instance.toggleAttribute('data-jpy5-embedded', Boolean(embedded && jpy5Pilot));
   const sourceLabel = official ? '課本原文 · App 譯文及練習'
     : listening ? 'App 原創閱讀 · 合成朗讀聆聽練習' : 'App 原創閱讀';
   instance.setAttribute('aria-label', sourceLabel);
@@ -172,7 +178,8 @@ export function renderReadingPractice(root, data, options = {}) {
   const showFurigana = options.furigana ?? (store.read('furigana') !== false);
   instance.dataset.furigana = showFurigana ? 'show' : 'hide';
   const allowedTasks = new Set([...tasks.values()].filter(task => !listening || task.kind === 'evidence').map(task => task.id));
-  const supportsMode = value => Object.hasOwn(modes, value) && (!embedded || EXERCISE_MODES.has(value));
+  const allowedEmbedded = jpy5Pilot ? PILOT_EMBEDDED_MODES : EXERCISE_MODES;
+  const supportsMode = value => Object.hasOwn(modes, value) && (!embedded || allowedEmbedded.has(value));
   let mode = supportsMode(options.mode) ? options.mode : embedded ? 'questions' : 'original';
   let selectedParagraph = 0;
   let showTranscript = !listening;
@@ -274,20 +281,21 @@ export function renderReadingPractice(root, data, options = {}) {
     return '<button type="button" class="rp-jump" data-practice-action="show-task">返回練習</button>';
   }
 
-  function jumpToSource() {
-    return '<button type="button" class="rp-jump" data-practice-action="show-source">查看原文</button>';
+  function jumpToSource(evidenceIndex = null) {
+    const attr = Number.isInteger(evidenceIndex) ? ` data-evidence-paragraph="${evidenceIndex}"` : '';
+    return `<button type="button" class="rp-jump" data-practice-action="show-source"${attr}>查看原文</button>`;
   }
 
   function exerciseLayout(taskPanel, evidenceTask, answered) {
-    if (embedded && !evidenceTask) {
+    if (jpy5Pilot && embedded && !evidenceTask) {
       return `<div class="rp-assessment rp-assessment-compact">${taskPanel}</div>`;
     }
     return `<div class="rp-assessment">
       ${taskPanel}
       <section class="rp-panel rp-source">
-        <div class="rp-panel-heading"><h4 tabindex="-1">原文</h4>${jumpToQuestion()}</div>
+        <div class="rp-panel-heading"><h4 tabindex="-1">${jpy5Pilot && evidenceTask ? '點擊答案所在的段落' : '原文'}</h4>${onOpenSourcePreview ? '' : jumpToQuestion()}</div>
         ${paragraphs({ evidenceTask, answered })}
-        <div class="rp-source-end">${jumpToQuestion()}</div>
+        ${onOpenSourcePreview ? '' : `<div class="rp-source-end">${jumpToQuestion()}</div>`}
       </section>
     </div>`;
   }
@@ -380,7 +388,7 @@ export function renderReadingPractice(root, data, options = {}) {
     const instruction = task.kind === 'evidence' ? (listening ? '聽完各段後，選出有答案的一段。' : '從原文選出有答案的一段。') : '';
     const paragraphChoice = embedded && task.kind === 'evidence';
     const question = `<section class="rp-panel rp-question">
-      <div class="rp-panel-heading"><h4 tabindex="-1">${modes[mode]}</h4>${embedded ? jumpToSource() : ''}</div>
+      <div class="rp-panel-heading"><h4 tabindex="-1">${modes[mode]}</h4>${embedded ? jumpToSource(answered ? task.question.evidence : null) : ''}</div>
       <p class="rp-muted">第 ${index + 1} 題，共 ${session.steps.length} 題</p>
       ${paragraphChoice ? `<p class="rp-paragraph-prompt">${html(task.question.prompt)}</p>` : ''}
       ${instruction ? `<p class="rp-muted">${instruction}</p>` : ''}
@@ -533,6 +541,15 @@ export function renderReadingPractice(root, data, options = {}) {
       paint('h4[tabindex]');
     }
     if (action === 'next') nextQuestion();
+    if (onOpenSourcePreview && (action === 'show-source' || action === 'show-evidence')) {
+      const currentTask = session && !session.complete ? tasks.get(session.current) : null;
+      const explicitIdx = button?.hasAttribute('data-evidence-paragraph') ? Number(button.dataset.evidenceParagraph) : null;
+      const targetParagraphIndex = action === 'show-evidence' && currentTask
+        ? currentTask.question.evidence
+        : explicitIdx;
+      onOpenSourcePreview({ targetParagraphIndex, trigger: button });
+      return;
+    }
     const jumpTarget = {
       'show-source': '.rp-source h4',
       'show-task': '.rp-assessment > :first-child h4',

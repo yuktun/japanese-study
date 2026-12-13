@@ -1,7 +1,7 @@
 /* Bump CACHE_VERSION and check ESTIMATED_BYTES when releasing app or lesson changes. */
 importScripts('./assets/reader-manifest.js');
-const CACHE_VERSION='2026-12-11-shared-intermediate-reader';
-const ESTIMATED_BYTES=3370000;
+const CACHE_VERSION='2026-12-13-l05-jpy5-pilot';
+const ESTIMATED_BYTES=3700000;
 const LEGACY_CACHE_PREFIX='jp-study-offline-';
 const SCOPED_PACKAGE_PREFIX=`${LEGACY_CACHE_PREFIX}package-`;
 const PACKAGE_PREFIX=`${SCOPED_PACKAGE_PREFIX}${encodeURIComponent(self.registration.scope)}-`;

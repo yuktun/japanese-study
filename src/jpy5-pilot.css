@@ -1,0 +1,2485 @@
+/* ==========================================================================
+   JPY5 UI Alignment Pilot — Scoped strictly to Year 4 Lesson 5
+   Reference: Japanese Year 5 · Lesson 15 (assets/study-design.css,
+   unified-reading.css, study-media.css, book-workbooks.css,
+   reading-audio-dock.css, ch14-notes-mobile.css)
+   ========================================================================== */
+
+:root {
+  --book-paper: #F8F7F3;
+  --book-surface: #FFFFFF;
+  --book-ink: #202B3D;
+  --book-primary: #253F68;
+  --book-muted: #59677A;
+  --book-tint: #EAF0F8;
+  --book-soft: #F0EFEA;
+  --book-line: #E1DED6;
+  --book-accent: #AD402D;
+  --book-on-primary: #FFFFFF;
+  --book-success: #1B6A4A;
+  --book-success-bg: #E7F4EE;
+  --book-danger-bg: #FCEEEB;
+  --book-ja: "Yu Mincho", YuMincho, "Hiragino Mincho ProN", "Noto Serif CJK JP", "Noto Serif JP", "MS PMincho", serif;
+  --book-serif: "Noto Serif TC", "Source Han Serif TC", "Songti TC", PMingLiU, serif;
+  --book-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --book-radius: 14px;
+  --book-width: 1120px;
+  --book-shadow: 0 4px 18px rgb(32 43 61 / 5%);
+}
+
+html[data-theme="dark"] {
+  --book-paper: #171B22;
+  --book-surface: #212731;
+  --book-ink: #EFF2F8;
+  --book-primary: #B9D3FA;
+  --book-muted: #B9C4D2;
+  --book-tint: #293E58;
+  --book-soft: #2A313C;
+  --book-line: #404956;
+  --book-accent: #F2A18C;
+  --book-on-primary: #17283D;
+  --book-success: #7EE0B5;
+  --book-success-bg: #18362B;
+  --book-danger-bg: #3A2220;
+  --book-shadow: 0 4px 18px rgb(0 0 0 / 20%);
+}
+
+/* Full-bleed JPY5 study surface when Lesson 5 pilot is active */
+body:has(#lesson-view.active [data-jpy5-pilot="true"]) {
+  background: var(--book-paper);
+  color: var(--book-ink);
+  font-family: var(--book-sans);
+}
+
+body:has(#lesson-view.active [data-jpy5-pilot="true"]) .app-shell {
+  display: block;
+  min-height: 100dvh;
+}
+
+body:has(#lesson-view.active [data-jpy5-pilot="true"]) :is(.sidebar, .topbar) {
+  display: none !important;
+}
+
+#lesson-view.active:has([data-jpy5-pilot="true"]) {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.book-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+[data-jpy5-pilot="true"] {
+  --jpy5-font-size: 1.15rem;
+  --jpy5-scale: 1;
+  --jpy5-dock-clearance: calc(96px + env(safe-area-inset-bottom, 0px));
+  --paper: var(--book-paper);
+  --ink: var(--book-ink);
+  --muted: var(--book-muted);
+  --line: var(--book-line);
+  --surface-soft: var(--book-soft);
+  --purple: var(--book-primary);
+  --purple-strong: var(--book-primary);
+  --purple-soft: var(--book-tint);
+  color: var(--book-ink);
+  background: var(--book-paper);
+  font-family: var(--book-sans);
+  min-height: 100dvh;
+}
+
+[data-jpy5-pilot="true"]:has(.jpy5-audio-dock:not([hidden])) {
+  padding-bottom: var(--jpy5-dock-clearance);
+}
+
+[data-jpy5-pilot="true"] [tabindex="-1"]:focus {
+  outline: none;
+}
+
+[data-jpy5-pilot="true"] :where(a, button, input, select, summary):focus-visible {
+  outline: 2px solid var(--book-primary);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   1. Shared Header & Primary 5-Tab Bar (scrolls away naturally)
+   ========================================================================== */
+
+.jpy5-study-header {
+  position: static;
+  display: block;
+  width: 100%;
+  background: var(--book-surface);
+  border-bottom: 1px solid var(--book-line);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.jpy5-study-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(var(--book-width), calc(100% - 32px));
+  min-height: 60px;
+  margin-inline: auto;
+  gap: 8px;
+}
+
+.jpy5-home-link,
+.jpy5-lesson-picker > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--book-primary);
+  font: 700 .91rem/1.35 var(--book-sans);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.jpy5-home-link {
+  flex: 0 0 44px;
+  width: 44px;
+  justify-content: center;
+  padding: 0;
+}
+
+.jpy5-home-link:hover,
+.jpy5-lesson-picker > summary:hover,
+.jpy5-utilities > summary:hover,
+.jpy5-display > summary:hover {
+  background: var(--book-tint);
+}
+
+.jpy5-lesson-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.jpy5-lesson-picker > summary,
+.jpy5-display > summary,
+.jpy5-utilities > summary,
+.jpy5-more-menu > summary {
+  list-style: none;
+}
+
+.jpy5-lesson-picker > summary::-webkit-details-marker,
+.jpy5-display > summary::-webkit-details-marker,
+.jpy5-utilities > summary::-webkit-details-marker,
+.jpy5-more-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.jpy5-lesson-picker > summary::after,
+.jpy5-utilities > summary::after {
+  content: "";
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.4px 1.4px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.jpy5-lesson-picker[open] > summary::after,
+.jpy5-utilities[open] > summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.jpy5-current-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--book-muted);
+  font: 600 1rem/1.35 var(--book-ja);
+}
+
+.jpy5-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex: none;
+}
+
+.jpy5-display,
+.jpy5-utilities {
+  position: relative;
+}
+
+.jpy5-display > summary {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--book-line);
+  border-radius: 8px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font: 600 .98rem/1 var(--book-serif);
+  cursor: pointer;
+}
+
+.jpy5-utilities > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 7px;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--book-muted);
+  font: 700 .9rem/1.35 var(--book-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.jpy5-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: 35;
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  background: var(--book-surface);
+  color: var(--book-ink);
+  box-shadow: 0 12px 32px rgb(22 31 45 / 16%);
+}
+
+.jpy5-lesson-menu {
+  left: 0;
+  width: min(360px, calc(100vw - 24px));
+  max-height: 65dvh;
+  padding: 8px;
+  overflow: auto;
+}
+
+.jpy5-lesson-menu a {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: var(--book-ink);
+  font-size: .85rem;
+  text-decoration: none;
+}
+
+.jpy5-lesson-menu a span[lang="ja"] {
+  color: var(--book-muted);
+  font: 500 .96rem/1.4 var(--book-ja);
+  overflow-wrap: anywhere;
+}
+
+.jpy5-lesson-menu a:hover,
+.jpy5-lesson-menu a[aria-current="page"] {
+  background: var(--book-tint);
+  color: var(--book-primary);
+}
+
+.jpy5-lesson-menu .jpy5-hub-link {
+  display: flex;
+  grid-template-columns: none;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--book-line);
+  border-radius: 8px 8px 0 0;
+  color: var(--book-primary);
+  font-weight: 700;
+}
+
+.jpy5-display-panel {
+  right: 0;
+  width: min(224px, calc(100vw - 24px));
+  padding: 12px;
+}
+
+.jpy5-panel-label {
+  margin: 0 0 8px;
+  color: var(--book-muted);
+  font-size: .84rem;
+  font-weight: 600;
+}
+
+.jpy5-size-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.jpy5-size-steppers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 6px;
+}
+
+[data-jpy5-pilot="true"] .jpy5-display-panel button {
+  min-height: 42px;
+  padding: 4px 6px;
+  border: 1px solid var(--book-line);
+  border-radius: 7px;
+  background: var(--book-paper);
+  color: var(--book-primary);
+  font: 650 .83rem/1.2 var(--book-sans);
+}
+
+[data-jpy5-pilot="true"] .jpy5-display-panel button[aria-pressed="true"],
+[data-jpy5-pilot="true"] .jpy5-display-panel button:hover:not(:disabled) {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+}
+
+.jpy5-display-panel button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.jpy5-utility-panel {
+  right: 0;
+  width: min(252px, calc(100vw - 24px));
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.jpy5-utility-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--book-line);
+}
+
+.jpy5-utility-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  color: var(--book-ink);
+  font-size: .86rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.jpy5-utility-nav a:hover {
+  background: var(--book-tint);
+  color: var(--book-primary);
+}
+
+.jpy5-theme-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 4px;
+  font-size: .86rem;
+  font-weight: 650;
+  color: var(--book-ink);
+}
+
+.jpy5-theme-control select {
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 1px solid var(--book-line);
+  border-radius: 8px;
+  background: var(--book-paper);
+  color: var(--book-ink);
+  font: 600 .85rem/1.2 var(--book-sans);
+}
+
+[data-jpy5-pilot="true"] .jpy5-utility-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 1px solid var(--book-line);
+  border-radius: 8px;
+  background: var(--book-paper);
+  color: var(--book-primary);
+  font: 650 .85rem/1.3 var(--book-sans);
+  text-align: left;
+}
+
+.jpy5-utility-btn:hover {
+  background: var(--book-tint);
+  border-color: var(--book-primary);
+}
+
+.jpy5-primary-switcher {
+  width: min(var(--book-width), calc(100% - 32px));
+  margin: 0 auto;
+}
+
+.jpy5-primary-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+}
+
+.jpy5-primary-tabs a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--book-muted);
+  font: 650 .89rem/1.4 var(--book-sans);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.jpy5-primary-tabs a:hover {
+  background: var(--book-soft);
+  color: var(--book-primary);
+}
+
+.jpy5-primary-tabs a.active,
+.jpy5-primary-tabs a[aria-current="page"] {
+  color: var(--book-primary);
+  border-bottom-color: var(--book-primary);
+}
+
+@media (max-width: 680px) {
+  .jpy5-study-top {
+    width: calc(100% - 20px);
+    min-height: 54px;
+    gap: 4px;
+  }
+  .jpy5-primary-switcher {
+    width: calc(100% - 20px);
+  }
+  .jpy5-current-title {
+    display: none;
+  }
+  .jpy5-lesson-picker {
+    position: static;
+  }
+  .jpy5-lesson-menu {
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+  .jpy5-utilities > summary {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+}
+
+@media (max-width: 359px) {
+  .jpy5-study-top,
+  .jpy5-primary-switcher {
+    width: calc(100% - 16px);
+  }
+  .jpy5-home-link {
+    flex-basis: 40px;
+    width: 40px;
+  }
+  .jpy5-display > summary {
+    min-width: 40px;
+    padding-inline: 6px;
+  }
+  .jpy5-lesson-picker > summary {
+    padding-inline: 6px;
+    font-size: .86rem;
+  }
+  .jpy5-utilities > summary {
+    padding-inline: 6px;
+    font-size: .85rem;
+  }
+  .jpy5-primary-tabs a {
+    font-size: .84rem;
+  }
+}
+
+/* ==========================================================================
+   2. Shared Segmented Secondary Navigation + 更多練習 ⌄
+   ========================================================================== */
+
+.jpy5-secondary-nav {
+  position: static;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  width: min(var(--book-width), calc(100% - 32px));
+  margin: 12px auto 0;
+  padding: 4px;
+  border: 1px solid var(--book-line);
+  border-radius: 13px;
+  background: var(--book-soft);
+}
+
+[data-jpy5-pilot="true"] .jpy5-secondary-nav > :is(a, button),
+[data-jpy5-pilot="true"] .jpy5-more-menu > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  gap: 5px;
+  margin: 0;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--book-muted);
+  font: 700 .92rem/1.35 var(--book-sans);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.jpy5-secondary-nav > :is(a, button):hover:not(:disabled),
+.jpy5-more-menu > summary:hover {
+  color: var(--book-primary);
+}
+
+[data-jpy5-pilot="true"] .jpy5-secondary-nav > :is(a, button):is(.active, [aria-pressed="true"], [aria-current="page"]),
+[data-jpy5-pilot="true"] .jpy5-more-menu.is-active > summary {
+  background: var(--book-surface);
+  color: var(--book-primary);
+  box-shadow: var(--book-shadow);
+}
+
+.jpy5-secondary-nav > button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.jpy5-more-menu {
+  position: relative;
+  min-width: 0;
+}
+
+.jpy5-more-menu > summary::after {
+  content: "";
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.4px 1.4px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.jpy5-more-menu[open] > summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.jpy5-more-dropdown {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 2px;
+  min-width: 11.5rem;
+  max-width: calc(100vw - 24px);
+  padding: 5px;
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  background: var(--book-surface);
+  box-shadow: 0 12px 28px rgb(22 31 45 / 15%);
+}
+
+[data-jpy5-pilot="true"] .jpy5-more-dropdown button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--book-ink);
+  font: 650 .88rem/1.35 var(--book-sans);
+  text-align: left;
+}
+
+.jpy5-more-dropdown button:hover,
+.jpy5-more-dropdown button[aria-pressed="true"] {
+  background: var(--book-tint);
+  color: var(--book-primary);
+}
+
+@media (max-width: 540px) {
+  .jpy5-secondary-nav {
+    width: calc(100% - 20px);
+    margin-top: 10px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .jpy5-secondary-nav > :is(a, button),
+  .jpy5-more-menu > summary {
+    min-height: 40px;
+    padding-inline: 4px;
+    font-size: min(.87rem, 4.3vw);
+  }
+}
+
+/* ==========================================================================
+   3. Shared Responsive Directory (>=681px left sticky, <=680px floating sheet)
+   ========================================================================== */
+
+.jpy5-dir-layout {
+  width: min(var(--book-width), calc(100% - 32px));
+  margin: 0 auto;
+  padding: 20px 0 48px;
+}
+
+.jpy5-dir-sidebar {
+  display: none;
+}
+
+.jpy5-toc-trigger,
+.jpy5-toc-sheet {
+  display: none;
+}
+
+@media (min-width: 681px) {
+  .jpy5-dir-layout {
+    display: grid;
+    grid-template-columns: minmax(160px, 1fr) minmax(0, 3fr);
+    align-items: start;
+    gap: 16px 22px;
+  }
+  .jpy5-dir-sidebar {
+    display: grid;
+    gap: 8px;
+    position: sticky;
+    top: 20px;
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    padding: 14px;
+    border: 1px solid var(--book-line);
+    border-radius: var(--book-radius);
+    background: var(--book-surface);
+    box-shadow: var(--book-shadow);
+  }
+  .jpy5-dir-title {
+    margin: 0 0 4px;
+    color: var(--book-ink);
+    font: 700 .96rem/1.4 var(--book-sans);
+  }
+  .jpy5-dir-links {
+    display: grid;
+    gap: 3px;
+  }
+  .jpy5-dir-group-label {
+    margin-top: 6px;
+    padding: 4px 6px 2px;
+    color: var(--book-muted);
+    font: 700 .78rem/1.4 var(--book-sans);
+  }
+  .jpy5-dir-link {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 5px;
+    min-height: 40px;
+    padding: 7px 8px;
+    border-radius: 8px;
+    color: var(--book-ink);
+    font: 500 .94rem/1.55 var(--book-sans);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .jpy5-dir-link .jpy5-dir-text[lang="ja"] {
+    font-family: var(--book-ja);
+  }
+  .jpy5-dir-num {
+    color: var(--book-primary);
+    font: 700 .88rem/1.4 var(--book-sans);
+  }
+  .jpy5-dir-meta {
+    color: var(--book-muted);
+    font-size: .75rem;
+    white-space: nowrap;
+  }
+  .jpy5-dir-link:hover,
+  .jpy5-dir-link[aria-current="location"] {
+    background: var(--book-tint);
+    color: var(--book-primary);
+    font-weight: 700;
+  }
+}
+
+@media (max-width: 680px) {
+  .jpy5-dir-layout {
+    --jpy5-toc-gutter: calc(64px + env(safe-area-inset-right, 0px));
+    width: 100%;
+    padding: 16px var(--jpy5-toc-gutter) 36px 12px;
+  }
+  [data-jpy5-pilot="true"] .jpy5-toc-trigger {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    z-index: 24;
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: 50px;
+    height: 46px;
+    padding: 0;
+    border: 1px solid var(--book-primary);
+    border-radius: 13px;
+    background: var(--book-primary);
+    color: var(--book-on-primary);
+    box-shadow: var(--book-shadow);
+    font: 700 .84rem/1 var(--book-sans);
+  }
+  [data-jpy5-pilot="true"]:has(.jpy5-audio-dock:not([hidden])) .jpy5-toc-trigger {
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  }
+  .jpy5-toc-sheet[open] {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: 680px;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px));
+    margin: 0 auto;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    border: 1px solid var(--book-line);
+    border-bottom: 0;
+    border-radius: 20px 20px 0 0;
+    background: var(--book-surface);
+    color: var(--book-ink);
+    box-shadow: 0 -16px 48px rgb(0 0 0 / 24%);
+    overflow: hidden;
+  }
+  .jpy5-toc-sheet::backdrop {
+    background: rgb(14 21 33 / 58%);
+  }
+  .jpy5-toc-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--book-line);
+  }
+  .jpy5-toc-head h2 {
+    margin: 0;
+    font-size: 1.08rem;
+  }
+  [data-jpy5-pilot="true"] .jpy5-toc-close {
+    padding: 0;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--book-line);
+    border-radius: 50%;
+    background: var(--book-paper);
+    color: var(--book-ink);
+    font-size: 1.35rem;
+    line-height: 1;
+  }
+  .jpy5-toc-list {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px 10px 12px;
+  }
+  .jpy5-toc-group-label {
+    padding: 8px 8px 4px;
+    color: var(--book-muted);
+    font: 700 .76rem/1.4 var(--book-sans);
+  }
+  .jpy5-toc-item {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    color: var(--book-ink);
+    font-size: .88rem;
+    line-height: 1.45;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .jpy5-toc-item .jpy5-toc-text[lang="ja"] {
+    font-family: var(--book-ja);
+  }
+  .jpy5-toc-num {
+    color: var(--book-primary);
+    font-weight: 700;
+  }
+  .jpy5-toc-current {
+    color: var(--book-muted);
+    font-size: .74rem;
+    font-weight: 700;
+  }
+  .jpy5-toc-item[aria-current="location"] {
+    background: var(--book-tint);
+    color: var(--book-primary);
+    font-weight: 700;
+  }
+  .jpy5-toc-item[aria-current="location"] .jpy5-toc-current {
+    color: var(--book-primary);
+  }
+}
+
+/* ==========================================================================
+   4. Reading Module (Priority 1) & Source Preview Modal
+   ========================================================================== */
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .jpy5-reading-workspace {
+  width: min(var(--book-width), calc(100% - 32px));
+  margin: 0 auto;
+  padding: 20px 0 36px;
+  min-width: 0;
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .jpy5-reading-stage,
+#intermediate-reader-entry[data-jpy5-pilot="true"] .jpy5-reading-companion {
+  min-width: 0;
+}
+
+.jpy5-article-heading {
+  margin-bottom: 20px;
+  padding: 4px 0 18px;
+  border-bottom: 1px solid var(--book-line);
+  text-align: center;
+}
+
+.jpy5-article-heading h1 {
+  margin: .22em auto .42em;
+  color: var(--book-ink);
+  font: 600 clamp(1.9rem, 3.8vw, 3rem)/1.38 var(--book-ja);
+  letter-spacing: .015em;
+  overflow-wrap: anywhere;
+}
+
+.jpy5-article-heading h1 rt {
+  color: var(--book-muted);
+  font: 450 .4em/1.1 var(--book-ja);
+}
+
+.jpy5-aids {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+[data-jpy5-pilot="true"] .jpy5-aids button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 6px 15px;
+  border: 1px solid var(--book-line);
+  border-radius: 999px;
+  background: var(--book-surface);
+  color: var(--book-muted);
+  font: 700 .87rem/1.3 var(--book-sans);
+  white-space: nowrap;
+}
+
+.jpy5-aids button:hover:not(:disabled) {
+  border-color: var(--book-primary);
+  color: var(--book-primary);
+}
+
+[data-jpy5-pilot="true"] .jpy5-aids button[aria-pressed="true"]:not(:disabled) {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+  color: var(--book-primary);
+}
+
+.jpy5-aids button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-body {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-block {
+  margin: 0;
+  padding: clamp(14px, 1.9vw, 24px) clamp(16px, 2.1vw, 28px) clamp(18px, 2.2vw, 28px);
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  background: var(--book-surface);
+  box-shadow: var(--book-shadow);
+  color: var(--book-ink);
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--book-line) 70%, transparent);
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-block-badge {
+  margin-right: auto;
+  padding: 0;
+  background: transparent;
+  color: var(--book-primary);
+  font: 700 1rem/1.3 var(--book-sans);
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-block-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-block-actions > button,
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-body .paragraph-audio-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 42px;
+  min-height: 40px;
+  margin: 0;
+  padding: 5px 11px;
+  border: 1px solid var(--book-line);
+  border-radius: 9px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font: 650 .86rem/1.1 var(--book-sans);
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-body .paragraph-audio-button {
+  background: var(--book-soft);
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-block-actions > button:hover,
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-block-actions > button[aria-pressed="true"],
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-body .paragraph-audio-button[aria-pressed="true"] {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+  color: var(--book-primary);
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-block > p:not(.reader-translation) {
+  margin: 0;
+  color: var(--book-ink);
+  font-family: var(--book-ja);
+  font-size: var(--intermediate-text-size, 1.15rem);
+  font-weight: 500;
+  line-height: 2.06;
+  letter-spacing: .015em;
+  overflow-wrap: anywhere;
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-body rt {
+  color: var(--book-muted);
+  font-family: var(--book-ja);
+  font-size: .52em;
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-sentence[role="button"] {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--book-primary);
+  text-underline-offset: .22em;
+  border-radius: 4px;
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-sentence[role="button"][aria-pressed="true"] {
+  background: var(--book-tint);
+  color: var(--book-primary);
+}
+
+#intermediate-reader-entry[data-jpy5-pilot="true"] .reader-body .reader-translation {
+  margin: 13px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--book-line);
+  color: var(--book-muted);
+  font-family: var(--book-sans);
+  font-size: .95rem;
+  line-height: 1.82;
+}
+
+@media (min-width: 960px) {
+  #intermediate-reader-entry[data-jpy5-pilot="true"] .jpy5-reading-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+    align-items: start;
+    gap: 24px;
+  }
+  #intermediate-reader-entry[data-jpy5-pilot="true"] .jpy5-reading-companion {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100dvh - 118px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-left: 20px;
+    border-left: 1px solid var(--book-line);
+    scrollbar-width: thin;
+  }
+}
+
+@media (max-width: 959px) {
+  #intermediate-reader-entry[data-jpy5-pilot="true"] .jpy5-reading-workspace {
+    width: min(780px, calc(100% - 24px));
+  }
+  #intermediate-reader-entry[data-jpy5-pilot="true"][data-reader-mode-state="original"] .jpy5-reading-companion,
+  #intermediate-reader-entry[data-jpy5-pilot="true"][data-reader-mode-state="practice"] .jpy5-reading-stage {
+    display: none;
+  }
+}
+
+/* Reading Practice inside JPY5 Pilot */
+[data-jpy5-pilot="true"] .reading-practice {
+  margin: 0;
+  color: var(--book-ink);
+}
+
+[data-jpy5-pilot="true"] .reading-practice[data-jpy5-embedded] > .rp-modes {
+  display: none;
+}
+
+[data-jpy5-pilot="true"] .reading-practice .rp-workspace {
+  margin-top: 0;
+}
+
+[data-jpy5-pilot="true"] .reading-practice .rp-panel {
+  padding: 18px;
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  background: var(--book-surface);
+  box-shadow: var(--book-shadow);
+}
+
+[data-jpy5-pilot="true"] .reading-practice .rp-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+[data-jpy5-pilot="true"] .reading-practice .rp-panel-heading h4 {
+  margin: 0;
+  color: var(--book-primary);
+  font: 750 1.08rem/1.4 var(--book-sans);
+}
+
+[data-jpy5-pilot="true"] .reading-practice button {
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--book-line);
+  border-radius: 9px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font: 650 .88rem/1.3 var(--book-sans);
+}
+
+[data-jpy5-pilot="true"] .reading-practice button:hover:not(:disabled) {
+  background: var(--book-tint);
+  border-color: var(--book-primary);
+}
+
+[data-jpy5-pilot="true"] .reading-practice button.rp-primary {
+  border-color: var(--book-primary);
+  background: var(--book-primary);
+  color: var(--book-on-primary);
+}
+
+[data-jpy5-pilot="true"] .reading-practice button.rp-primary:hover:not(:disabled) {
+  filter: brightness(.94);
+}
+
+[data-jpy5-pilot="true"] .reading-practice .rp-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--book-line);
+  border-radius: 10px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+  font-size: .93rem;
+  line-height: 1.55;
+}
+
+[data-jpy5-pilot="true"] .reading-practice .rp-choice input {
+  accent-color: var(--book-primary);
+}
+
+[data-jpy5-pilot="true"] .reading-practice .rp-choice:has(:checked) {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+  color: var(--book-primary);
+  font-weight: 650;
+}
+
+[data-jpy5-pilot="true"] .reading-practice .rp-choice[data-correct] {
+  border-color: var(--book-success);
+  background: var(--book-success-bg);
+  color: var(--book-ink);
+}
+
+[data-jpy5-pilot="true"] .reading-practice .rp-feedback {
+  margin-top: 12px;
+  padding: 13px 14px;
+  border-inline-start: 3px solid var(--book-success);
+  border-radius: 9px;
+  background: var(--book-soft);
+}
+
+[data-jpy5-pilot="true"] .reading-practice .rp-feedback[data-correct="false"] {
+  border-inline-start-color: var(--book-accent);
+}
+
+[data-jpy5-pilot="true"] .reading-practice .rp-evidence-option {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+}
+
+[data-jpy5-pilot="true"] .reading-practice .rp-evidence-option [lang="ja"] {
+  font: 500 1.02rem/1.85 var(--book-ja);
+}
+
+/* 查看原文 Modal */
+html:has(.jpy5-reader-preview[open]) {
+  overflow: hidden;
+}
+
+.jpy5-reader-preview {
+  width: min(740px, calc(100% - 24px));
+  max-width: none;
+  max-height: 86dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--book-line);
+  border-radius: 16px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 28%);
+  overflow: hidden;
+}
+
+.jpy5-reader-preview[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.jpy5-reader-preview::backdrop {
+  background: rgb(16 22 32 / 56%);
+}
+
+.jpy5-reader-preview[data-furigana="hide"] rt {
+  display: none;
+}
+
+.jpy5-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px 10px 20px;
+  border-bottom: 1px solid var(--book-line);
+  background: var(--book-surface);
+}
+
+.jpy5-preview-head h2 {
+  margin: 0;
+  color: var(--book-primary);
+  font: 750 1.06rem/1.4 var(--book-sans);
+}
+
+.jpy5-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-jpy5-pilot="true"] .jpy5-preview-furi {
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 1px solid var(--book-line);
+  border-radius: 999px;
+  background: var(--book-paper);
+  color: var(--book-muted);
+  font: 700 .83rem/1 var(--book-sans);
+}
+
+[data-jpy5-pilot="true"] .jpy5-preview-furi[aria-pressed="true"] {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+  color: var(--book-primary);
+}
+
+[data-jpy5-pilot="true"] .jpy5-preview-close {
+  padding: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--book-soft);
+  color: var(--book-primary);
+  font-size: 1.05rem;
+}
+
+.jpy5-preview-body {
+  padding: 16px clamp(16px, 3.5vw, 28px) 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 14px;
+}
+
+.jpy5-preview-paragraph {
+  padding: 14px 16px;
+  border: 1px solid var(--book-line);
+  border-radius: 12px;
+  background: var(--book-paper);
+}
+
+.jpy5-preview-paragraph.is-evidence-target {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+}
+
+.jpy5-preview-num {
+  display: inline-block;
+  margin-bottom: 6px;
+  color: var(--book-primary);
+  font: 700 .88rem/1.2 var(--book-sans);
+}
+
+.jpy5-preview-paragraph p {
+  margin: 0;
+  font: 500 1.12rem/2 var(--book-ja);
+  color: var(--book-ink);
+  overflow-wrap: anywhere;
+}
+
+.jpy5-preview-paragraph rt {
+  color: var(--book-muted);
+  font-size: .52em;
+}
+
+/* ==========================================================================
+   5. Compact JPY5 Bottom Audio Dock (Reading & Listening)
+   ========================================================================== */
+
+.jpy5-audio-dock {
+  position: fixed;
+  z-index: 22;
+  inset-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px));
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  width: auto;
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: 8px;
+  border: 1px solid var(--book-line);
+  border-radius: 16px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  box-shadow: 0 8px 32px rgb(32 43 61 / 14%);
+}
+
+html[data-theme="dark"] .jpy5-audio-dock {
+  box-shadow: 0 8px 32px rgb(0 0 0 / 36%);
+}
+
+.jpy5-audio-dock .intermediate-player {
+  display: none;
+}
+
+.jpy5-audio-dock .audio-dock-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+[data-jpy5-pilot="true"] .jpy5-audio-dock :is(button, select) {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 9px;
+  border: 1px solid var(--book-line);
+  border-radius: 11px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font: 650 .85rem/1.15 var(--book-sans);
+  white-space: nowrap;
+}
+
+.jpy5-audio-dock button:hover:not(:disabled),
+.jpy5-audio-dock select:hover {
+  background: var(--book-soft);
+}
+
+[data-jpy5-pilot="true"] .jpy5-audio-dock button[aria-pressed="true"] {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+}
+
+.jpy5-audio-dock .dock-play-btn {
+  font-size: 1.05rem;
+}
+
+.jpy5-audio-dock .dock-center {
+  flex: 1;
+  min-width: 0;
+}
+
+.jpy5-audio-dock .dock-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 5px;
+}
+
+.jpy5-audio-dock .dock-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--book-ink);
+  font: 700 .83rem/1.25 var(--book-sans);
+}
+
+.jpy5-audio-dock .dock-time {
+  flex: none;
+  color: var(--book-muted);
+  font: 600 .74rem/1.2 var(--book-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.jpy5-audio-dock .dock-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--book-soft);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.jpy5-audio-dock .dock-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--book-primary);
+}
+
+.jpy5-audio-dock [data-audio-status] {
+  margin: 4px 4px 0;
+  color: var(--book-accent);
+  font-size: .78rem;
+}
+
+.jpy5-audio-dock [data-audio-status]:empty {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  .jpy5-audio-dock {
+    padding: 6px;
+    border-radius: 14px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .jpy5-audio-dock .audio-dock-bar {
+    gap: 5px;
+  }
+  .jpy5-audio-dock .dock-meta {
+    display: grid;
+    gap: 1px;
+    margin-bottom: 4px;
+  }
+  .jpy5-audio-dock .dock-label {
+    font-size: .75rem;
+  }
+  .jpy5-audio-dock .dock-time {
+    font-size: .68rem;
+  }
+  [data-jpy5-pilot="true"] .jpy5-audio-dock :is(button, select) {
+    min-width: 40px;
+    min-height: 42px;
+    padding-inline: 6px;
+    font-size: .79rem;
+  }
+}
+
+/* ==========================================================================
+   6. Listening Module (Priority 3)
+   ========================================================================== */
+
+.jpy5-listening-stage {
+  width: min(776px, calc(100% - 28px));
+  margin: 0 auto;
+  padding: 20px 0 32px;
+}
+
+.jpy5-scene-block + .jpy5-scene-block {
+  margin-top: 22px;
+}
+
+.jpy5-scene-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.jpy5-scene-title {
+  color: var(--book-muted);
+  font: 700 .88rem/1.4 var(--book-sans);
+}
+
+.jpy5-scene-title [lang="ja"] {
+  color: var(--book-ink);
+  font-family: var(--book-ja);
+}
+
+[data-jpy5-pilot="true"] .jpy5-scene-play {
+  min-height: 40px;
+  padding: 5px 13px;
+  border: 1px solid var(--book-line);
+  border-radius: 999px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font: 700 .83rem/1.2 var(--book-sans);
+}
+
+.jpy5-scene-play:hover,
+.jpy5-scene-play[aria-pressed="true"] {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+}
+
+.jpy5-dialogue-list {
+  display: grid;
+  gap: 12px;
+}
+
+.jpy5-dialogue-card {
+  padding: 15px 18px 18px;
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  background: var(--book-surface);
+  box-shadow: var(--book-shadow);
+}
+
+.jpy5-dialogue-card.is-playing {
+  border-color: var(--book-primary);
+}
+
+.jpy5-dialogue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.jpy5-speaker-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--book-tint);
+  color: var(--book-primary);
+  font: 700 .84rem/1.55 var(--book-sans);
+}
+
+.jpy5-speaker-badge[data-speaker-tone="1"] {
+  background: var(--book-soft);
+  color: var(--book-ink);
+}
+
+.jpy5-speaker-badge[data-speaker-tone="2"] {
+  background: color-mix(in srgb, var(--book-surface) 88%, var(--book-accent) 12%);
+  color: var(--book-accent);
+}
+
+.jpy5-speaker-badge rt {
+  font-size: .58em;
+}
+
+.jpy5-line-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+[data-jpy5-pilot="true"] .jpy5-line-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 4px 6px;
+  border: 1px solid var(--book-line);
+  border-radius: 8px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font: 700 .84rem/1 var(--book-sans);
+}
+
+[data-jpy5-pilot="true"] .jpy5-line-btn:hover,
+[data-jpy5-pilot="true"] .jpy5-line-btn[aria-pressed="true"] {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+}
+
+.jpy5-utterance {
+  margin: 0;
+  color: var(--book-ink);
+  font-family: var(--book-ja);
+  font-size: var(--jpy5-font-size, 1.15rem);
+  font-weight: 500;
+  line-height: 2;
+  overflow-wrap: anywhere;
+}
+
+.jpy5-utterance rt {
+  color: var(--book-muted);
+  font-size: .51em;
+}
+
+[data-jpy5-pilot="true"] .jpy5-focus-phrase {
+  display: inline;
+  min-height: 0;
+  padding: 1px 4px;
+  border: 0;
+  border-bottom: 2px solid var(--book-primary);
+  border-radius: 3px 3px 0 0;
+  background: var(--book-tint);
+  color: var(--book-ink);
+  font: inherit;
+  text-align: left;
+}
+
+[data-jpy5-pilot="true"] .is-hiding-underlines .jpy5-focus-phrase {
+  border-bottom-color: transparent;
+  background: transparent;
+}
+
+.jpy5-line-zh {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-inline-start: 2px solid var(--book-primary);
+  border-radius: 6px;
+  background: var(--book-tint);
+  color: var(--book-ink);
+  font-size: .92rem;
+  line-height: 1.7;
+}
+
+/* Listening Textbook Activities & Binary / Multi-Choice Questions */
+.jpy5-activity-content {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.jpy5-activity-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 18px;
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  background: var(--book-surface);
+  box-shadow: var(--book-shadow);
+}
+
+.jpy5-activity-banner p {
+  margin: 0;
+  color: var(--book-muted);
+  font-size: .9rem;
+}
+
+.jpy5-activity-score {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 .9rem/1.3 var(--book-sans);
+  color: var(--book-primary);
+}
+
+.jpy5-activity-section {
+  display: grid;
+  gap: 12px;
+  scroll-margin-top: 18px;
+}
+
+.jpy5-activity-section h2 {
+  margin: 0;
+  color: var(--book-primary);
+  font: 750 1.08rem/1.4 var(--book-sans);
+}
+
+.jpy5-question-card {
+  padding: 18px;
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  background: var(--book-surface);
+  box-shadow: var(--book-shadow);
+  min-width: 0;
+}
+
+.jpy5-question-prompt {
+  margin: 0 0 12px;
+  color: var(--book-ink);
+  font: 650 1rem/1.65 var(--book-sans);
+  overflow-wrap: anywhere;
+}
+
+.jpy5-question-prompt[lang="ja"] {
+  font: 550 1.15rem/1.8 var(--book-ja);
+}
+
+.jpy5-choice-grid {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.jpy5-choice-grid.is-binary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+[data-jpy5-pilot="true"] .jpy5-choice-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 13px;
+  border: 1px solid var(--book-line);
+  border-radius: 9px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+  font: 600 .93rem/1.5 var(--book-sans);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.jpy5-choice-grid.is-binary [data-jpy5-pilot="true"] .jpy5-choice-btn {
+  justify-content: center;
+  text-align: center;
+  font-weight: 700;
+}
+
+.jpy5-choice-btn:hover:not(:disabled) {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+}
+
+.jpy5-choice-btn.is-selected {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+  color: var(--book-primary);
+}
+
+[data-jpy5-pilot="true"] .jpy5-choice-btn.is-correct {
+  border-color: var(--book-success);
+  background: var(--book-success-bg);
+  color: var(--book-ink);
+  font-weight: 700;
+}
+
+[data-jpy5-pilot="true"] .jpy5-choice-btn.is-wrong {
+  border-color: var(--book-accent);
+  background: var(--book-danger-bg);
+  color: var(--book-accent);
+  font-weight: 700;
+}
+
+.jpy5-choice-letter {
+  flex: 0 0 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--book-soft);
+  color: var(--book-primary);
+  font: 700 .8rem/1 var(--book-sans);
+}
+
+.jpy5-feedback-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-inline-start: 3px solid var(--book-success);
+  border-radius: 8px;
+  background: var(--book-soft);
+  color: var(--book-ink);
+  font-size: .9rem;
+  line-height: 1.65;
+}
+
+.jpy5-feedback-box.is-wrong {
+  border-inline-start-color: var(--book-accent);
+}
+
+.jpy5-feedback-box blockquote {
+  margin: 8px 0 0;
+  padding-left: 11px;
+  border-left: 2px solid var(--book-line);
+  color: var(--book-muted);
+}
+
+.jpy5-feedback-box blockquote [lang="ja"] {
+  color: var(--book-ink);
+  font-family: var(--book-ja);
+}
+
+/* ==========================================================================
+   7. Grammar Module (Priority 4)
+   ========================================================================== */
+
+.jpy5-grammar-main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.jpy5-grammar-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+[data-jpy5-pilot="true"] .jpy5-pill-toggle {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--book-line);
+  border-radius: 999px;
+  background: var(--book-surface);
+  color: var(--book-muted);
+  font: 700 .85rem/1.2 var(--book-sans);
+}
+
+[data-jpy5-pilot="true"] .jpy5-pill-toggle:hover,
+[data-jpy5-pilot="true"] .jpy5-pill-toggle[aria-pressed="true"] {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+  color: var(--book-primary);
+}
+
+.jpy5-note-card {
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  background: var(--book-surface);
+  box-shadow: var(--book-shadow);
+  scroll-margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+
+.jpy5-note-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--book-muted);
+  font: 700 .82rem/1.3 var(--book-sans);
+}
+
+.jpy5-note-num {
+  color: var(--book-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.jpy5-note-pattern {
+  margin: 8px 0 10px;
+  color: var(--book-ink);
+  font: 550 clamp(1.55rem, 3.2vw, 2.25rem)/1.42 var(--book-ja);
+}
+
+.jpy5-note-meaning {
+  margin: 0 0 12px;
+  color: var(--book-ink);
+  font: 650 .98rem/1.7 var(--book-sans);
+}
+
+.jpy5-note-formation {
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  background: var(--book-tint);
+  color: var(--book-ink);
+  font-size: .9rem;
+  line-height: 1.65;
+}
+
+.jpy5-note-formation strong {
+  color: var(--book-primary);
+  margin-right: 6px;
+}
+
+.jpy5-note-examples {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.jpy5-note-example {
+  padding-top: 10px;
+  border-top: 1px solid var(--book-line);
+}
+
+.jpy5-note-ex-ja {
+  margin: 0;
+  color: var(--book-ink);
+  font: 500 clamp(1.08rem, 2vw, 1.25rem)/1.95 var(--book-ja);
+}
+
+.jpy5-note-ex-zh {
+  margin: 3px 0 0;
+  color: var(--book-muted);
+  font-size: .88rem;
+  line-height: 1.65;
+}
+
+.jpy5-note-extra {
+  margin: 14px 0 0;
+  padding: 10px 13px;
+  border-inline-start: 2px solid var(--book-primary);
+  border-radius: 0 8px 8px 0;
+  background: var(--book-paper);
+  color: var(--book-ink);
+  font-size: .88rem;
+  line-height: 1.7;
+}
+
+.jpy5-note-extra ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.jpy5-note-extra li + li {
+  margin-top: 4px;
+}
+
+/* ==========================================================================
+   8. Vocabulary & Grammar Flashcard Workbooks (Priority 4 & 5)
+   ========================================================================== */
+
+.jpy5-workbook {
+  --jpy5-wb-width: 780px;
+  width: min(var(--jpy5-wb-width), calc(100% - 32px));
+  margin: 0 auto;
+  padding: 20px 0 44px;
+}
+
+@media (min-width: 960px) {
+  .jpy5-workbook.is-split-list {
+    --jpy5-wb-width: 1120px;
+  }
+  .jpy5-workbook.is-split-list .jpy5-vocab-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+    align-items: start;
+    gap: 24px;
+  }
+}
+
+@media (max-width: 680px) {
+  .jpy5-workbook {
+    width: calc(100% - 24px);
+    padding: 16px 0 36px;
+  }
+}
+
+.jpy5-flashcard-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+[data-jpy5-pilot="true"] .jpy5-flashcard {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: stretch;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 396px;
+  padding: 16px 32px 20px;
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  background: var(--book-surface);
+  color: var(--book-ink);
+  box-shadow: var(--book-shadow);
+  text-align: center;
+}
+
+.jpy5-flashcard-kicker {
+  justify-self: start;
+  min-height: 38px;
+  padding-right: 48px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--book-muted);
+  font: 650 .84rem/1.4 var(--book-sans);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-jpy5-pilot="true"] .jpy5-card-speak {
+  padding: 0;
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--book-line);
+  border-radius: 10px;
+  background: var(--book-soft);
+  color: var(--book-primary);
+}
+
+.jpy5-card-speak:hover {
+  background: var(--book-tint);
+  border-color: var(--book-primary);
+}
+
+.jpy5-card-front-main {
+  margin: 8px 0;
+  color: var(--book-ink);
+  font: 500 clamp(2.2rem, 5.8vw, 4.1rem)/1.28 var(--book-ja);
+  overflow-wrap: anywhere;
+}
+
+.jpy5-card-front-main.is-grammar {
+  font-size: clamp(1.55rem, 3.8vw, 2.6rem);
+  line-height: 1.45;
+}
+
+.jpy5-card-back {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  width: 100%;
+}
+
+.jpy5-card-back-kana {
+  color: var(--book-primary);
+  font: 500 clamp(1.5rem, 3.6vw, 2.35rem)/1.35 var(--book-ja);
+  overflow-wrap: anywhere;
+}
+
+.jpy5-card-back-zh {
+  color: var(--book-ink);
+  font: 700 clamp(1.18rem, 2.6vw, 1.55rem)/1.5 var(--book-sans);
+  max-width: 52ch;
+}
+
+.jpy5-card-flip-hint {
+  justify-self: center;
+  color: var(--book-muted);
+  font-size: .82rem;
+}
+
+.jpy5-card-actions {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+[data-jpy5-pilot="true"] .jpy5-card-actions button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 5px 3px;
+  border: 1px solid var(--book-line);
+  border-radius: 10px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+  line-height: 1.15;
+}
+
+.jpy5-card-actions button > span {
+  font-size: 1.25rem;
+}
+
+.jpy5-card-actions button > small {
+  font-size: .75rem;
+  font-weight: 650;
+}
+
+.jpy5-card-actions button:hover,
+.jpy5-card-actions button[aria-pressed="true"] {
+  background: var(--book-tint);
+  border-color: var(--book-primary);
+}
+
+.jpy5-card-actions .is-danger {
+  color: var(--book-accent);
+}
+
+.jpy5-card-actions .is-primary {
+  color: var(--book-primary);
+}
+
+.jpy5-under-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+[data-jpy5-pilot="true"] .jpy5-settings-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--book-line);
+  border-radius: 9px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font: 650 .87rem/1.2 var(--book-sans);
+}
+
+.jpy5-settings-btn:hover {
+  background: var(--book-tint);
+  border-color: var(--book-primary);
+}
+
+.jpy5-stats-line {
+  color: var(--book-muted);
+  font: 600 .84rem/1.5 var(--book-sans);
+}
+
+.jpy5-vocab-list-panel {
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  background: var(--book-surface);
+  box-shadow: var(--book-shadow);
+  overflow: hidden;
+}
+
+.jpy5-vocab-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 16px 10px;
+}
+
+.jpy5-vocab-list-head h2 {
+  margin: 0;
+  font-size: 1.06rem;
+}
+
+.jpy5-vocab-list-head span {
+  color: var(--book-muted);
+  font-size: .8rem;
+}
+
+.jpy5-vocab-list-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: 0 14px 12px;
+}
+
+.jpy5-vocab-list-tools input,
+.jpy5-vocab-list-tools select {
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--book-line);
+  border-radius: 8px;
+  background: var(--book-paper);
+  color: var(--book-ink);
+  font-size: .87rem;
+}
+
+.jpy5-vocab-rows {
+  border-top: 1px solid var(--book-line);
+  max-height: min(68dvh, 720px);
+  overflow-y: auto;
+}
+
+@media (max-width: 680px) {
+  [data-jpy5-pilot="true"] .jpy5-flashcard {
+    min-height: 336px;
+    padding: 13px 16px 16px;
+  }
+  [data-jpy5-pilot="true"] .jpy5-card-speak {
+  padding: 0;
+    top: 12px;
+    right: 12px;
+  }
+  .jpy5-vocab-rows {
+    max-height: none;
+  }
+  .jpy5-vocab-list-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 359px) {
+  .jpy5-card-actions {
+    gap: 4px;
+  }
+  .jpy5-card-actions button > small {
+    font-size: .69rem;
+  }
+}
+
+.jpy5-vocab-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--book-line);
+}
+
+.jpy5-vocab-row:last-child {
+  border-bottom: 0;
+}
+
+.jpy5-vocab-row.is-current {
+  background: var(--book-tint);
+}
+
+[data-jpy5-pilot="true"] .jpy5-vocab-pick {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--book-ink);
+  text-align: left;
+  min-width: 0;
+}
+
+.jpy5-vocab-num {
+  color: var(--book-muted);
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.jpy5-vocab-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.jpy5-vocab-jp {
+  color: var(--book-ink);
+  font: 600 1.1rem/1.45 var(--book-ja);
+  overflow-wrap: anywhere;
+}
+
+.jpy5-vocab-kana {
+  color: var(--book-muted);
+  font: 500 .86rem/1.4 var(--book-ja);
+}
+
+.jpy5-vocab-zh {
+  color: var(--book-ink);
+  font-size: .88rem;
+}
+
+.jpy5-vocab-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--book-muted);
+  font-size: .75rem;
+}
+
+[data-jpy5-pilot="true"] .jpy5-row-speak {
+  padding: 0;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--book-line);
+  border-radius: 9px;
+  background: var(--book-soft);
+  color: var(--book-primary);
+}
+
+.jpy5-row-speak:hover {
+  background: var(--book-tint);
+  border-color: var(--book-primary);
+}
+
+/* ==========================================================================
+   9. Exercises, Grammar Quiz & Quiz History (Priority 6) + Footer
+   ========================================================================== */
+
+.jpy5-exercise-pills {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.jpy5-quiz-setup,
+.jpy5-history-card,
+.jpy5-empty-card {
+  padding: clamp(18px, 3.5vw, 28px);
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  background: var(--book-surface);
+  box-shadow: var(--book-shadow);
+}
+
+.jpy5-quiz-setup h2 {
+  margin: 0 0 14px;
+  font-size: 1.12rem;
+}
+
+.jpy5-setup-group {
+  margin-bottom: 16px;
+}
+
+.jpy5-setup-label {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--book-muted);
+  font: 700 .84rem/1.3 var(--book-sans);
+}
+
+.jpy5-setup-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+[data-jpy5-pilot="true"] .jpy5-setup-chip {
+  min-height: 44px;
+  padding: 7px 13px;
+  border: 1px solid var(--book-line);
+  border-radius: 9px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+  font: 650 .86rem/1.3 var(--book-sans);
+}
+
+[data-jpy5-pilot="true"] .jpy5-setup-chip[aria-pressed="true"],
+[data-jpy5-pilot="true"] .jpy5-setup-chip:hover {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+  color: var(--book-primary);
+}
+
+[data-jpy5-pilot="true"] .jpy5-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid var(--book-primary);
+  border-radius: 9px;
+  background: var(--book-primary);
+  color: var(--book-on-primary);
+  font: 700 .9rem/1.3 var(--book-sans);
+  text-decoration: none;
+}
+
+[data-jpy5-pilot="true"] .jpy5-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 9px 15px;
+  border: 1px solid var(--book-line);
+  border-radius: 9px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font: 650 .88rem/1.3 var(--book-sans);
+  text-decoration: none;
+}
+
+.jpy5-secondary-btn:hover {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+}
+
+.jpy5-progress-bar {
+  height: 5px;
+  margin: 10px 0 16px;
+  border-radius: 999px;
+  background: var(--book-soft);
+  overflow: hidden;
+}
+
+.jpy5-progress-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--book-primary);
+}
+
+.jpy5-history-list {
+  display: grid;
+  gap: 10px;
+}
+
+.jpy5-history-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jpy5-history-score {
+  color: var(--book-primary);
+  font: 750 1.3rem/1.3 var(--book-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.jpy5-history-meta {
+  color: var(--book-muted);
+  font-size: .82rem;
+}
+
+.jpy5-history-card details {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--book-line);
+}
+
+.jpy5-history-card summary {
+  cursor: pointer;
+  color: var(--book-primary);
+  font: 650 .86rem/1.4 var(--book-sans);
+}
+
+/* Shared Bottom Remarks, Shortcuts & Neighbours Footer */
+.jpy5-bottom-footer {
+  width: min(var(--book-width), calc(100% - 32px));
+  margin: 24px auto 0;
+  padding: 18px 0 28px;
+  border-top: 1px solid var(--book-line);
+  display: grid;
+  gap: 14px;
+  color: var(--book-muted);
+  font-size: .84rem;
+}
+
+@media (max-width: 680px) {
+  .jpy5-bottom-footer {
+    width: calc(100% - 24px);
+  }
+  .jpy5-dir-layout + .jpy5-bottom-footer {
+    padding-right: calc(64px + env(safe-area-inset-right, 0px));
+  }
+}
+
+.jpy5-bottom-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+[data-jpy5-pilot="true"] .jpy5-bottom-shortcuts :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--book-line);
+  border-radius: 9px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font: 650 .84rem/1.3 var(--book-sans);
+  text-decoration: none;
+}
+
+.jpy5-bottom-shortcuts :is(a, button):hover {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+}
+
+.jpy5-source-remarks {
+  padding: 12px 15px;
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  background: var(--book-surface);
+}
+
+.jpy5-source-remarks summary {
+  cursor: pointer;
+  color: var(--book-primary);
+  font-weight: 700;
+}
+
+.jpy5-source-remarks p {
+  margin: 8px 0 0;
+  line-height: 1.7;
+}
+
+[data-jpy5-pilot="true"] .lesson-neighbours {
+  margin: 4px 0 0;
+  gap: 10px;
+}
+
+[data-jpy5-pilot="true"] .lesson-neighbours a {
+  padding: 11px 14px;
+  border: 1px solid var(--book-line);
+  border-radius: 11px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font-weight: 650;
+}
+
+[data-jpy5-pilot="true"] .lesson-neighbours a:hover {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+}

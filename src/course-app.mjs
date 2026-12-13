@@ -965,6 +965,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     if (intermediateLesson && ['vocabulary', 'grammar', 'exercises'].includes(type)) {
       lessonHeading.replaceChildren();
       const records = type === 'exercises' ? [] : items.filter(item => item.type === type && lessonKey(item) === lesson.key);
+      const grammarRecords = type === 'exercises' ? items.filter(item => item.type === 'grammar' && lessonKey(item) === lesson.key) : [];
       const relatedRefs = type === 'grammar' ? references.filter(item => lessonKey(item) === lesson.key) : [];
       const lessonQuestions = type === 'exercises' ? ensureBank().filter(q => q.lessonKey === lesson.key) : [];
       studyController = renderIntermediateStudy(lessonContent, {
@@ -972,6 +973,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         metadata: intermediateLesson,
         type,
         records,
+        grammarRecords,
         references: relatedRefs,
         lessonQuestions,
         reviewProgress: getReviewProgress(),

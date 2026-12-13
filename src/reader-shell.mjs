@@ -1,6 +1,7 @@
 import { courseUrl, lessonUrl, MODULES, parseCourseRoute } from './course-catalog.mjs';
 import { getIntermediateReadingLesson, intermediateReadingLessons, isIntermediateReaderRoute } from './intermediate-reading-lessons.mjs';
 import { hiraganaReading } from './lesson-reader.mjs';
+import { isJpy5PilotLesson, renderJpy5Header, REPEAT_ICON_SVG } from './jpy5-pilot.mjs';
 import { escapeHtml as html } from './study-content.mjs';
 
 export function intermediateReaderRoute(hash) {
@@ -30,12 +31,93 @@ export function mountReaderShell(host, metadata, module) {
   if (previous) removeReaderShell(previous);
 
   const { key, year, course, lesson, title, pages, recording, previousKey, nextKey } = metadata;
+  const isPilot = isJpy5PilotLesson(key);
   const root = host.ownerDocument.createElement('section');
   root.id = 'intermediate-reader-entry';
   root.dataset.lessonKey = key;
   root.dataset.view = module;
   root.dataset.readerModeState = 'original';
   root.dataset.companionTab = 'practice';
+  if (isPilot) {
+    root.dataset.jpy5Pilot = 'true';
+    root.className = 'jpy5-pilot-shell';
+    root.innerHTML = `${renderJpy5Header(metadata, 'reading')}
+  <nav data-reader-only data-intermediate-controls class="jpy5-secondary-nav" aria-label="閱讀模式">
+    <button type="button" data-reader-mode="original" aria-pressed="true" aria-controls="intermediate-reading-text" disabled>課文</button>
+    <details class="jpy5-more-menu" data-jpy5-disclosure data-reader-more>
+      <summary>更多練習</summary>
+      <div class="jpy5-more-dropdown" data-reader-more-menu role="group" aria-label="更多閱讀練習">
+        <button type="button" data-jpy5-practice-mode="questions" aria-pressed="true">課後練習</button>
+        <button type="button" data-jpy5-practice-mode="wrong" aria-pressed="false">錯題重溫</button>
+        <button type="button" data-jpy5-practice-mode="evidence" aria-pressed="false">原文找答案</button>
+        <button type="button" data-jpy5-practice-mode="vocabulary" aria-pressed="false">單字練習</button>
+        <button type="button" data-jpy5-practice-mode="exam" aria-pressed="false">模擬考試</button>
+      </div>
+    </details>
+  </nav>
+
+  <div data-reader-only class="intermediate-content jpy5-reading-workspace">
+    <div class="jpy5-reading-stage">
+      <div class="jpy5-article-heading">
+        <h1 class="official-reader-title" lang="ja" tabindex="-1">${readerTitle(metadata)}</h1>
+        <div class="jpy5-aids" data-reader-mode-controls role="group" aria-label="閱讀輔助開關">
+          <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
+          <button type="button" data-reader-translation aria-pressed="false" disabled>全文翻譯</button>
+          <button type="button" data-reader-sentences aria-pressed="false" disabled>逐句點讀</button>
+        </div>
+      </div>
+      <p class="intermediate-reader-status" data-audio-loading role="status">正在載入課文…</p>
+      <button type="button" class="jpy5-secondary-btn" data-reader-retry hidden>重新載入課文</button>
+      <button type="button" class="jpy5-primary-btn" data-reader-sign-in hidden>用 Google 登入</button>
+      <article id="intermediate-reading-text" class="reader-body" lang="ja" aria-label="${html(title)}" hidden></article>
+    </div>
+
+    <aside class="jpy5-reading-companion" aria-label="閱讀練習">
+      <div id="intermediate-reading-practice" data-intermediate-practice hidden></div>
+    </aside>
+  </div>
+
+  <footer data-reader-only class="jpy5-bottom-footer">
+    <details class="jpy5-source-remarks">
+      <summary>資料來源與離線副本</summary>
+      <p>大家的日本語 ${html(course)}，第 ${lesson} 課，印刷第 ${pages.map(page => page.printedPage).join('、')} 頁。${recording?.url ? '課本原聲由天天日文提供。' : ''}</p>
+      <div data-intermediate-source></div>
+    </details>
+    <nav class="lesson-neighbours" aria-label="按教材次序轉課">
+      ${neighbour(previousKey, '← 上一課', course)}${neighbour(nextKey, '下一課 →', course)}
+    </nav>
+  </footer>
+
+  <div id="intermediate-audio-entry" class="intermediate-audio-dock jpy5-audio-dock"${recording?.url ? '' : ' hidden'}>
+    <div class="intermediate-player"></div>
+    <div class="audio-dock-bar" data-reader-only>
+      <button type="button" class="dock-play-btn" data-dock-play aria-label="播放或暫停課本原聲">▶</button>
+      <div class="dock-center">
+        <div class="dock-meta">
+          <span class="dock-label" data-dock-label>課本原聲</span>
+          <span class="dock-time" data-dock-time>0:00 / 0:00</span>
+        </div>
+        <div class="dock-track" data-dock-track role="slider" tabindex="0" aria-label="朗讀進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="dock-fill" data-dock-fill></div>
+        </div>
+      </div>
+      <select class="dock-speed-select" data-dock-speed aria-label="播放速度" title="切換語速">
+        <option value="0.25">0.25×</option>
+        <option value="0.5">0.5×</option>
+        <option value="0.75">0.75×</option>
+        <option value="1" selected>1×</option>
+        <option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option>
+        <option value="1.75">1.75×</option>
+        <option value="2">2×</option>
+      </select>
+      <button type="button" class="dock-pill" data-dock-loop aria-pressed="false" title="單句重播">${REPEAT_ICON_SVG}<span>句</span></button>
+    </div>
+    <p data-audio-status role="status"></p>
+  </div>`;
+    host.querySelector('#lesson-route-content').before(root);
+    return root;
+  }
   root.innerHTML = `<header class="intermediate-header" data-reader-only>
     <div class="intermediate-navigation">
       <div class="intermediate-nav-left">

@@ -1,11 +1,14 @@
 import { readerBlocks, parseCourseRoute } from './course-catalog.mjs';
 import { hiraganaReading, renderReaderBlocks, renderReaderStudy, sentenceRanges, validateReaderStudy, verifiedRanges } from './lesson-reader.mjs';
+import { bindJpy5Header, CIRCLED_NUMBERS, createJpy5SourcePreviewModal, isJpy5PilotLesson } from './jpy5-pilot.mjs';
 import { mountParagraphAudio } from './paragraph-audio.mjs';
 import { renderReadingPractice, validateReadingPractice } from './reading-practice.mjs';
 import { fetchPublicReader, mountReaderShell, prepareReaderRecording, removeReaderShell } from './reader-shell.mjs';
 import { getIntermediateReadingLesson, isIntermediateReaderRoute } from './intermediate-reading-lessons.mjs';
+import { escapeHtml as html } from './study-content.mjs';
 
 const PRACTICE_MODES = new Set(['questions', 'wrong']);
+const PILOT_PRACTICE_MODES = new Set(['questions', 'wrong', 'evidence', 'vocabulary', 'exam']);
 const TEXT_SIZE_KEY = 'jp-study-intermediate-reader-text-size-v1';
 const SHADOWING_KEY = 'jp-study-intermediate-reader-shadowing-v1';
 
@@ -85,11 +88,14 @@ function enhanceReader(root, metadata, options, early) {
   const content = find('.intermediate-content');
   const smaller = find('[data-reader-smaller]');
   const larger = find('[data-reader-larger]');
+  const isPilot = isJpy5PilotLesson(metadata.key);
+  const moreDisclosure = find('[data-reader-more]');
+  const pilotModeBtns = [...root.querySelectorAll('[data-jpy5-practice-mode]')];
   const splitMedia = window.matchMedia('(min-width: 960px)');
   const lifecycle = new AbortController();
   const listen = (element, type, handler) => element?.addEventListener(type, handler, { signal: lifecycle.signal });
   const protectedArticle = !options.local && !metadata.publicReader;
-  const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮'];
+  const CIRCLED = CIRCLED_NUMBERS;
   const DOCK_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   let accountId = options.getAccountId();
   let official;
@@ -108,12 +114,42 @@ function enhanceReader(root, metadata, options, early) {
   let mode = 'original';
   let linkedPractice;
   let practiceMode = 'questions';
+  let savedReadingScrollY = 0;
   let showTranslation = false;
   let sourceMounted = false;
   let sourceCleanup;
   let showSentences = savedPreference(SHADOWING_KEY, 'jp-study-lesson5-shadowing-v1') !== 'off';
   const savedSize = Number(savedPreference(TEXT_SIZE_KEY, 'jp-study-lesson5-text-size-v1'));
   let size = savedSize >= 0.95 && savedSize <= 1.9 ? savedSize : 1.15;
+  const sourcePreview = isPilot ? createJpy5SourcePreviewModal(root, lifecycle.signal) : null;
+  const headerCtrl = isPilot ? bindJpy5Header(root, {
+    signal: lifecycle.signal,
+    initialSize: size,
+    onSizeChange: nextSize => { size = nextSize; }
+  }) : null;
+
+  function renderPreviewParagraphsHtml() {
+    if (!official?.paragraphs?.length) return '';
+    return official.paragraphs.map((p, idx) => {
+      const rubyText = Array.isArray(p.tokens)
+        ? p.tokens.map(t => typeof t === 'string' ? html(t) : `<ruby>${html(t.text)}<rt>${html(t.reading)}</rt></ruby>`).join('')
+        : html(p.ja);
+      return `<article class="jpy5-preview-paragraph" data-preview-paragraph="${idx}">
+        <span class="jpy5-preview-num">${CIRCLED[idx] || `第 ${idx + 1} 段`}</span>
+        <p lang="ja">${rubyText}</p>
+      </article>`;
+    }).join('');
+  }
+
+  function syncPilotModeMenu() {
+    if (!isPilot) return;
+    for (const btn of pilotModeBtns) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.jpy5PracticeMode === practiceMode));
+    }
+    if (moreDisclosure) {
+      moreDisclosure.classList.toggle('is-active', mode === 'practice');
+    }
+  }
 
   function fmtTime(seconds) {
     if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -179,11 +215,24 @@ function enhanceReader(root, metadata, options, early) {
       practiceController.openMode(practiceMode);
     } else {
       practiceController = renderReadingPractice(practiceBody, official, {
-        official: true, embedded: true, mode: practiceMode, vocabulary: options.getVocabulary(metadata.key), accountId,
+        official: true, embedded: true, jpy5Pilot: isPilot, mode: practiceMode,
+        vocabulary: options.getVocabulary(metadata.key), accountId,
         furigana: furigana.getAttribute('aria-pressed') === 'true',
-        onModeChange: changed => { practiceMode = changed; }
+        onOpenSourcePreview: isPilot ? ({ targetParagraphIndex, trigger }) => {
+          sourcePreview?.open({
+            paragraphsHtml: renderPreviewParagraphsHtml(),
+            targetParagraphIndex,
+            furigana: furigana.getAttribute('aria-pressed') === 'true',
+            trigger
+          });
+        } : undefined,
+        onModeChange: changed => {
+          practiceMode = changed;
+          syncPilotModeMenu();
+        }
       });
     }
+    syncPilotModeMenu();
   }
 
   function selectCompanionTab(tab) {
@@ -208,7 +257,8 @@ function enhanceReader(root, metadata, options, early) {
     body.hidden = !rendered || (!isSplit && isPractice);
     if (nextCta) nextCta.hidden = !rendered || !official || isSplit || isPractice;
     for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.readerMode === mode));
-    display.disabled = !rendered;
+    if (display) display.disabled = !rendered;
+    syncPilotModeMenu();
     if (!isPractice && !isSplit) {
       practiceController?.stop();
     }
@@ -247,6 +297,10 @@ function enhanceReader(root, metadata, options, early) {
   }
 
   function resize(delta) {
+    if (isPilot) {
+      headerCtrl?.setSize(size + delta, Boolean(delta));
+      return;
+    }
     size = Math.min(1.9, Math.max(0.95, Math.round((size + delta) * 100) / 100));
     root.style.setProperty('--intermediate-text-size', `${size}rem`);
     smaller.disabled = size <= 0.95;
@@ -258,7 +312,21 @@ function enhanceReader(root, metadata, options, early) {
 
   function switchMode(next) {
     setDisplayOpen(false);
+    headerCtrl?.closeMenus();
     if (next === mode) return;
+    if (isPilot && !splitMedia.matches) {
+      if (mode === 'original' && next === 'practice') {
+        savedReadingScrollY = window.scrollY;
+      }
+      selectMode(next);
+      if (next === 'original') {
+        window.scrollTo({ top: savedReadingScrollY, behavior: 'instant' });
+      } else {
+        const needsScroll = content.getBoundingClientRect().top < 0;
+        if (needsScroll) content.scrollIntoView({ block: 'start' });
+      }
+      return;
+    }
     const needsScroll = content.getBoundingClientRect().top < toolbar.getBoundingClientRect().bottom - 1;
     selectMode(next);
     if (needsScroll) content.scrollIntoView({ block: 'start' });
@@ -271,7 +339,10 @@ function enhanceReader(root, metadata, options, early) {
     if (annotated) {
       const annotatedBlocks = pages.flatMap(page => page.study?.blocks || page.blocks);
       renderReaderStudy(root, { blocks: annotatedBlocks }, {
-        toggle: furigana, signal, onFuriganaChange: visible => practiceController?.setFurigana(visible)
+        toggle: furigana, signal, onFuriganaChange: visible => {
+          practiceController?.setFurigana(visible);
+          sourcePreview?.setFurigana(visible);
+        }
       });
     } else renderReaderBlocks(root, blocks);
     const renderedBlocks = [...body.querySelectorAll('[data-block-id]')];
@@ -373,7 +444,8 @@ function enhanceReader(root, metadata, options, early) {
       shouldLoopSentence: () => loopSentence,
       onActiveChange: req => {
         if (!dockLabel) return;
-        if (!req) dockLabel.textContent = '課本原聲 · 點擊句子或播放全文';
+        const defaultLabel = isPilot ? '課本原聲' : '課本原聲 · 點擊句子或播放全文';
+        if (!req) dockLabel.textContent = defaultLabel;
         else if (req.label) dockLabel.textContent = `正在朗讀第 ${CIRCLED[req.index] || req.index + 1} 段`;
         else dockLabel.textContent = `逐句點讀 · 第 ${(req.sentenceIndex ?? 0) + 1} 句${loopSentence ? '（重播中）' : ''}`;
       }
@@ -431,6 +503,8 @@ function enhanceReader(root, metadata, options, early) {
   function stop() {
     setDisplayOpen(false);
     setPickerOpen(false);
+    headerCtrl?.closeMenus();
+    sourcePreview?.close();
     segmentController?.stop();
     audioEntry.querySelector('audio')?.pause();
     practiceController?.stop();
@@ -475,14 +549,28 @@ function enhanceReader(root, metadata, options, early) {
     } finally { signIn.disabled = false; }
   });
   for (const button of modeButtons) listen(button, 'click', () => switchMode(button.dataset.readerMode));
+  for (const btn of pilotModeBtns) {
+    listen(btn, 'click', () => {
+      practiceMode = btn.dataset.jpy5PracticeMode || 'questions';
+      if (moreDisclosure) moreDisclosure.open = false;
+      ensurePracticeMounted();
+      if (!splitMedia.matches) switchMode('practice');
+      else {
+        syncPilotModeMenu();
+        practiceBody.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
   for (const button of companionTabs) listen(button, 'click', () => selectCompanionTab(button.dataset.companionTab));
   listen(goPracticeBtn, 'click', () => switchMode('practice'));
-  listen(display, 'click', () => { setPickerOpen(false); setDisplayOpen(displaySettings.hidden); });
-  listen(pickerBtn, 'click', () => { setDisplayOpen(false); setPickerOpen(pickerMenu.hidden); });
-  listen(themeBtn, 'click', () => {
-    document.getElementById('theme-toggle')?.click();
-    syncThemeLabel();
-  });
+  if (!isPilot) {
+    listen(display, 'click', () => { setPickerOpen(false); setDisplayOpen(displaySettings.hidden); });
+    listen(pickerBtn, 'click', () => { setDisplayOpen(false); setPickerOpen(pickerMenu.hidden); });
+    listen(themeBtn, 'click', () => {
+      document.getElementById('theme-toggle')?.click();
+      syncThemeLabel();
+    });
+  }
   listen(translation, 'click', toggleTranslation);
   listen(splitMedia, 'change', () => { if (rendered) selectMode(mode); });
 
@@ -531,32 +619,34 @@ function enhanceReader(root, metadata, options, early) {
     syncDock(audio);
   });
 
-  function dismissDisplayFromOutside(event) {
-    if (!displaySettings.hidden && !displayGroup.contains(event.target)) setDisplayOpen(false);
-    if (pickerMenu && !pickerMenu.hidden && !pickerGroup.contains(event.target)) setPickerOpen(false);
-  }
-  listen(document, 'click', dismissDisplayFromOutside);
-  listen(document, 'focusin', dismissDisplayFromOutside);
-  listen(document, 'keydown', event => {
-    if (event.key !== 'Escape') return;
-    if (!displaySettings.hidden) {
-      event.preventDefault();
-      setDisplayOpen(false);
-      display.focus({ preventScroll: true });
-    } else if (pickerMenu && !pickerMenu.hidden) {
-      event.preventDefault();
-      setPickerOpen(false);
-      pickerBtn.focus({ preventScroll: true });
+  if (!isPilot) {
+    function dismissDisplayFromOutside(event) {
+      if (displaySettings && !displaySettings.hidden && !displayGroup.contains(event.target)) setDisplayOpen(false);
+      if (pickerMenu && !pickerMenu.hidden && !pickerGroup.contains(event.target)) setPickerOpen(false);
     }
-  });
+    listen(document, 'click', dismissDisplayFromOutside);
+    listen(document, 'focusin', dismissDisplayFromOutside);
+    listen(document, 'keydown', event => {
+      if (event.key !== 'Escape') return;
+      if (displaySettings && !displaySettings.hidden) {
+        event.preventDefault();
+        setDisplayOpen(false);
+        display.focus({ preventScroll: true });
+      } else if (pickerMenu && !pickerMenu.hidden) {
+        event.preventDefault();
+        setPickerOpen(false);
+        pickerBtn.focus({ preventScroll: true });
+      }
+    });
+    listen(smaller, 'click', () => resize(-0.15));
+    listen(larger, 'click', () => resize(0.15));
+  }
   listen(shadowing, 'click', () => {
     showSentences = !showSentences;
     try { localStorage.setItem(SHADOWING_KEY, showSentences ? 'on' : 'off'); } catch {}
     shadowing.setAttribute('aria-pressed', String(showSentences));
     segmentController?.showSentenceControls(showSentences, { keepParagraphs: true });
   });
-  listen(smaller, 'click', () => resize(-0.15));
-  listen(larger, 'click', () => resize(0.15));
 
   return {
     root, metadata, stop, refreshAccount,
@@ -578,7 +668,8 @@ function enhanceReader(root, metadata, options, early) {
       }
       void ensureAudio();
       if (changedModule || hash !== location.hash) {
-        linkedPractice = PRACTICE_MODES.has(route.mode) ? route.mode : undefined;
+        const supportedModes = isPilot ? PILOT_PRACTICE_MODES : PRACTICE_MODES;
+        linkedPractice = supportedModes.has(route.mode) ? route.mode : undefined;
         if (linkedPractice) practiceMode = linkedPractice;
         setTranslation(route.mode === 'translation');
         selectMode(linkedPractice ? 'practice' : 'original');
