@@ -5,7 +5,7 @@ import { escapeHtml as html } from './study-content.mjs';
 
 const TEXT_SIZE_KEY = 'jp-study-intermediate-reader-text-size-v1';
 const THEME_KEY = 'jp-study-theme';
-const DOCK_SPEEDS = [0.75, 1, 1.25, 1.5];
+const DOCK_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳'];
 
 const Y3_INTERMEDIATE_TITLES = {
@@ -376,7 +376,9 @@ export function renderUnifiedReading(host, {
           <div class="dock-fill" data-dock-fill></div>
         </div>
       </div>
-      <button type="button" class="dock-pill" data-dock-speed title="切換語速">${audioRate.toFixed(1)}×</button>
+      <select class="dock-speed-select" data-dock-speed aria-label="播放速度" title="切換語速">
+        ${DOCK_SPEEDS.map(v => `<option value="${v}"${Math.abs(v - audioRate) < 0.01 ? ' selected' : ''}>${v}×</option>`).join('')}
+      </select>
       <button type="button" class="dock-pill" data-dock-loop aria-pressed="false" title="單句重播">🔁 句</button>
     </div>
   </div>`;
@@ -842,11 +844,15 @@ export function renderUnifiedReading(host, {
     });
   }
 
-  listen(dockSpeed, 'click', () => {
-    const idx = DOCK_SPEEDS.findIndex(r => Math.abs(r - audioRate) < 0.05);
-    audioRate = DOCK_SPEEDS[(idx + 1) % DOCK_SPEEDS.length];
-    dockSpeed.textContent = `${audioRate.toFixed(1)}×`;
-    if (dockAudio) dockAudio.playbackRate = audioRate;
+  listen(dockSpeed, 'change', () => {
+    audioRate = Number(dockSpeed.value) || 1;
+    if (dockAudio) {
+      dockAudio.defaultPlaybackRate = audioRate;
+      dockAudio.playbackRate = audioRate;
+      for (const prop of ['preservesPitch', 'webkitPreservesPitch', 'mozPreservesPitch']) {
+        if (prop in dockAudio) dockAudio[prop] = true;
+      }
+    }
     setRate?.(audioRate);
   });
 

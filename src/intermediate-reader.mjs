@@ -90,7 +90,7 @@ function enhanceReader(root, metadata, options, early) {
   const listen = (element, type, handler) => element?.addEventListener(type, handler, { signal: lifecycle.signal });
   const protectedArticle = !options.local && !metadata.publicReader;
   const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮'];
-  const DOCK_SPEEDS = [0.75, 1, 1.25, 1.5];
+  const DOCK_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   let accountId = options.getAccountId();
   let official;
   let rendered = false;
@@ -131,7 +131,10 @@ function enhanceReader(root, metadata, options, early) {
     if (dockTime) dockTime.textContent = `${fmtTime(cur)} / ${fmtTime(dur)}`;
     if (dockFill) dockFill.style.width = `${pct}%`;
     if (dockTrack) dockTrack.setAttribute('aria-valuenow', String(Math.round(pct)));
-    if (dockSpeed) dockSpeed.textContent = `${Number(audio.playbackRate || 1).toFixed(2).replace(/\.00$/, '.0').replace(/0$/, '')}×`;
+    if (dockSpeed) {
+      const rate = Number(audio.playbackRate || 1);
+      if (DOCK_SPEEDS.includes(rate)) dockSpeed.value = String(rate);
+    }
   }
 
   function syncThemeLabel() {
@@ -494,14 +497,16 @@ function enhanceReader(root, metadata, options, early) {
       audio.pause();
     }
   });
-  listen(dockSpeed, 'click', async () => {
+  listen(dockSpeed, 'change', async () => {
     const rec = await ensureAudio();
     const audio = rec?.audio || audioElement;
     if (!audio) return;
-    const currentIdx = DOCK_SPEEDS.findIndex(r => Math.abs(r - (audio.playbackRate || 1)) < 0.05);
-    const nextRate = DOCK_SPEEDS[(currentIdx + 1) % DOCK_SPEEDS.length];
+    const nextRate = Number(dockSpeed.value) || 1;
     audio.defaultPlaybackRate = nextRate;
     audio.playbackRate = nextRate;
+    for (const prop of ['preservesPitch', 'webkitPreservesPitch', 'mozPreservesPitch']) {
+      if (prop in audio) audio[prop] = true;
+    }
     const rateSelect = audioEntry.querySelector('.narration-rate select');
     if (rateSelect) {
       rateSelect.value = String(nextRate);

@@ -132,7 +132,16 @@ export function mountReaderShell(host, metadata, module) {
           <div class="dock-fill" data-dock-fill></div>
         </div>
       </div>
-      <button type="button" class="dock-pill" data-dock-speed title="切換語速">1.0×</button>
+      <select class="dock-speed-select" data-dock-speed aria-label="播放速度" title="切換語速">
+        <option value="0.25">0.25×</option>
+        <option value="0.5">0.5×</option>
+        <option value="0.75">0.75×</option>
+        <option value="1" selected>1×</option>
+        <option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option>
+        <option value="1.75">1.75×</option>
+        <option value="2">2×</option>
+      </select>
       <button type="button" class="dock-pill" data-dock-loop aria-pressed="false" title="單句重播">🔁 句</button>
     </div>
     <p data-audio-status role="status"></p>

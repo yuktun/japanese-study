@@ -5,7 +5,29 @@ import { escapeHtml as html } from './study-content.mjs';
 
 const TEXT_SIZE_KEY = 'jp-study-intermediate-reader-text-size-v1';
 const STAR_KEY_PREFIX = 'jp-study-listening-stars-v1:';
-const DOCK_SPEEDS = [0.75, 1, 1.25, 1.5];
+const DOCK_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+const SPEAKER_RUBY = {
+  '池田': '<ruby>池田<rt>いけだ</rt></ruby>',
+  '通行人': '<ruby>通行人<rt>つうこうにん</rt></ruby>'
+};
+
+function renderSpeakerLabel(name, showFurigana) {
+  if (showFurigana && SPEAKER_RUBY[name]) return SPEAKER_RUBY[name];
+  return html(name);
+}
+
+function findLineFocusId(tokens) {
+  if (!Array.isArray(tokens)) return null;
+  for (const t of tokens) {
+    if (t && typeof t === 'object' && t.focusId) return t.focusId;
+  }
+  return null;
+}
+
+function speedOptionsHtml(currentRate) {
+  const rate = DOCK_SPEEDS.includes(Number(currentRate)) ? Number(currentRate) : 1;
+  return DOCK_SPEEDS.map(v => `<option value="${v}"${Math.abs(v - rate) < 0.01 ? ' selected' : ''}>${v}×</option>`).join('');
+}
 
 function readSavedSize() {
   try {
@@ -212,7 +234,7 @@ export function renderIntermediateListening(host, {
         </div>
       </div>
       <button type="button" class="dock-pill" data-dock-rewind title="倒退 5 秒">-5s</button>
-      <button type="button" class="dock-pill" data-dock-speed title="切換語速">1.0×</button>
+      <select class="dock-speed-select" data-dock-speed aria-label="播放速度" title="切換語速">${speedOptionsHtml(getRate ? getRate() : 1)}</select>
       <button type="button" class="dock-pill" data-dock-loop aria-pressed="false" title="單句重播">🔁 句</button>
     </div>
     <p data-audio-status role="status"></p>
@@ -293,7 +315,7 @@ export function renderIntermediateListening(host, {
       btn.setAttribute('aria-pressed', String(on));
       btn.textContent = on ? '⏹' : '▶';
     });
-    dialogueEl.querySelectorAll('.listening-line').forEach(row => {
+    dialogueEl.querySelectorAll('.listening-line-card').forEach(row => {
       row.classList.toggle('is-playing', activeSeg?.kind === 'line' && activeSeg.id === row.dataset.lineId);
     });
     dialogueEl.querySelectorAll('[data-play-scene]').forEach(btn => {
@@ -401,7 +423,7 @@ export function renderIntermediateListening(host, {
     dockFill.style.width = `${pct}%`;
     dockTrack.setAttribute('aria-valuenow', String(Math.round(pct)));
     const rate = audioEl.playbackRate || 1;
-    dockSpeed.textContent = `${Number(rate).toFixed(rate % 1 === 0 ? 1 : 2).replace(/0$/, '')}×`;
+    if (dockSpeed && DOCK_SPEEDS.includes(Number(rate))) dockSpeed.value = String(rate);
   }
 
   if (audioUrl) {
@@ -409,6 +431,9 @@ export function renderIntermediateListening(host, {
     audioEl.preload = 'metadata';
     audioEl.controls = true;
     audioEl.src = audioUrl;
+    for (const prop of ['preservesPitch', 'webkitPreservesPitch', 'mozPreservesPitch']) {
+      if (prop in audioEl) audioEl[prop] = true;
+    }
     audioEl.setAttribute('aria-label', audioLabel);
     find('.intermediate-player').append(audioEl);
     if (getRate) applyRate?.(audioEl);
@@ -488,11 +513,10 @@ export function renderIntermediateListening(host, {
     syncSegHighlights();
   });
 
-  listen(dockSpeed, 'click', () => {
+  listen(dockSpeed, 'change', () => {
     if (!audioEl) return;
-    const cur = audioEl.playbackRate || 1;
-    const idx = DOCK_SPEEDS.findIndex(r => Math.abs(r - cur) < 0.06);
-    const next = DOCK_SPEEDS[(idx + 1) % DOCK_SPEEDS.length];
+    const next = Number(dockSpeed.value) || 1;
+    audioEl.defaultPlaybackRate = next;
     audioEl.playbackRate = next;
     try { localStorage.setItem('jp-study-narration-rate-v1', String(next)); } catch {}
     syncDock();
@@ -679,6 +703,12 @@ export function renderIntermediateListening(host, {
   function renderDialogue() {
     if (!data?.scenes?.length) return;
     dialogueEl.classList.toggle('is-hiding-blanks', hideBlanks);
+    const speakerTones = new Map();
+    for (const sc of data.scenes) {
+      for (const ln of sc.lines) {
+        if (!speakerTones.has(ln.speaker)) speakerTones.set(ln.speaker, speakerTones.size % 3);
+      }
+    }
     dialogueEl.innerHTML = data.scenes.map((scene, sIdx) => `<section class="listening-scene">
       <header class="listening-scene-head">
         <div class="listening-scene-titles">
@@ -692,17 +722,20 @@ export function renderIntermediateListening(host, {
           const isPeeked = showAllTrans || peekedLines.has(line.id);
           const isPlayingLine = activeSeg?.kind === 'line' && activeSeg.id === line.id;
           const canPlay = audioUrl && Number.isFinite(line.start) && Number.isFinite(line.end);
-          return `<div class="listening-line${isPlayingLine ? ' is-playing' : ''}" data-line-id="${html(line.id)}">
-            <div class="listening-line-top">
-              <span class="listening-speaker" lang="ja">${html(line.speaker)}</span>
-              <div class="listening-utterance" lang="ja">${renderTokenList(line.tokens, showFurigana)}</div>
+          const focusId = findLineFocusId(line.tokens);
+          const tone = speakerTones.get(line.speaker) ?? 0;
+          return `<article class="listening-line-card${isPlayingLine ? ' is-playing' : ''}" data-line-id="${html(line.id)}">
+            <div class="listening-line-head">
+              <span class="listening-speaker" data-speaker-tone="${tone}" lang="ja">${renderSpeakerLabel(line.speaker, showFurigana)}</span>
               <div class="listening-line-actions">
-                ${canPlay ? `<button type="button" class="listening-line-play" data-play-line="${html(line.id)}" aria-pressed="${isPlayingLine}" title="只播放這一句" aria-label="播放這一句">${isPlayingLine ? '⏹' : '▶'}</button>` : ''}
-                <button type="button" class="reader-peek-btn" data-peek-line="${html(line.id)}" aria-pressed="${isPeeked}" title="查看中文翻譯">譯</button>
+                ${canPlay ? `<button type="button" class="listening-action-btn listening-line-play" data-play-line="${html(line.id)}" aria-pressed="${isPlayingLine}" title="只播放這一句" aria-label="播放這一句">${isPlayingLine ? '⏹' : '▶'}</button>` : ''}
+                <button type="button" class="listening-action-btn" data-peek-line="${html(line.id)}" aria-pressed="${isPeeked}" title="查看中文翻譯">譯</button>
+                ${focusId ? `<button type="button" class="listening-action-btn" data-focus-id="${html(focusId)}" title="查看重點表現筆記" aria-label="查看重點表現筆記">筆</button>` : ''}
               </div>
             </div>
+            <div class="listening-utterance" lang="ja">${renderTokenList(line.tokens, showFurigana)}</div>
             ${isPeeked && line.zh ? `<p class="listening-line-zh">${html(line.zh)}</p>` : ''}
-          </div>`;
+          </article>`;
         }).join('')}
       </div>
     </section>`).join('');
