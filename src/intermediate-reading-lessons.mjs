@@ -29,6 +29,14 @@ const lessons = [
   {
     title: 'メンタルトレーニング', titleTokens: ['メンタルトレーニング'], printedPages: [82],
     track: '202406121718176737', audioId: 'y4l06-reading-narration-v1', duration: 128.9418125,
+    listening: {
+      title: '行かせていただきたいんですが',
+      titleTokens: [{ text: '行', reading: 'い' }, 'かせていただきたいんですが'],
+      goal: '許可を求める、交渉する',
+      track: '202406121718176659',
+      trackLabel: 'MP3 23',
+      publicListening: 'https://japanese-study-sync-readers.web.app/lesson-06-listening.json'
+    },
     paragraphAudio: {
       textHash: '23af0e4e90694edaec79dc4f6cc54dddd52ddb7334db16fc15c35bc38f55aae5',
       ranges: [[7.56,10.06],[12.56,63.56],[66.28,106.38],[108.14,123.04]],
@@ -39,6 +47,14 @@ const lessons = [
   {
     title: 'まんじゅう、怖い', titleTokens: ['まんじゅう、', { text: '怖', reading: 'こわ' }, 'い'], printedPages: [96],
     track: '202406121718177082', audioId: 'y4l07-reading-narration-v1', duration: 112.2234375,
+    listening: {
+      title: '楽しみにしてます・遠慮させてください',
+      titleTokens: [{ text: '楽', reading: 'たの' }, 'しみにしてます・', { text: '遠慮', reading: 'えんりょ' }, 'させてください'],
+      goal: '誘いを受ける、丁寧に断る',
+      track: '202406121718176991',
+      trackLabel: 'MP3 27',
+      publicListening: 'https://japanese-study-sync-readers.web.app/lesson-07-listening.json'
+    },
     paragraphAudio: {
       textHash: '7b4c4bcffa8c9d87a839acc486658cae48407a25e511a6c27e1ca88016720d55',
       ranges: [[7.64,20.28],[21.34,28.38],[29.28,33.04],[33.38,34.2],[34.84,37.1],[37.56,40.58],[41.14,43.04],[43.6,48.38],[48.38,52.96],[54.6,57.62],[57.9,61.56],[61.82,68.22],[68.22,75.14],[76.08,78.56],[79.32,81.62],[82.98,86.22],[87.3,91.62],[92.28,96],[97.8,102.14],[103.52,106.4]],
@@ -50,6 +66,14 @@ const lessons = [
     title: '科学者ってどう見える？',
     titleTokens: [{ text: '科学者', reading: 'かがくしゃ' }, 'ってどう', { text: '見', reading: 'み' }, 'える？'],
     printedPages: [110], track: '202406121718177430', audioId: 'y4l08-reading-narration-v1', duration: 113.5701875,
+    listening: {
+      title: '迷子になっちゃったんです',
+      titleTokens: [{ text: '迷子', reading: 'まいご' }, 'になっちゃったんです'],
+      goal: '人の外見や特徴を説明する',
+      track: '202406121718177333',
+      trackLabel: 'MP3 31',
+      publicListening: 'https://japanese-study-sync-readers.web.app/lesson-08-listening.json'
+    },
     paragraphAudio: {
       textHash: 'a9ea8f325b68be6eaba16f4be365a80a99c55f18af24d5eabf04b7cf177ca62c',
       ranges: [[7.9,21.62],[23.68,45.78],[47.64,57.62],[58.78,78.86],[80.84,107.66]],
@@ -60,6 +84,14 @@ const lessons = [
   {
     title: 'カラオケ', titleTokens: ['カラオケ'], printedPages: [124],
     track: '202406121718177750', audioId: 'y4-intermediate-1-l09-narration-v1', duration: 121.6971875,
+    listening: {
+      title: 'どこが違うんですか',
+      titleTokens: ['どこが', { text: '違', reading: 'ちが' }, 'うんですか'],
+      goal: '商品の違いを聞き、希望を伝えて選ぶ',
+      track: '202406121718177676',
+      trackLabel: 'MP3 35',
+      publicListening: 'https://japanese-study-sync-readers.web.app/lesson-09-listening.json'
+    },
     paragraphAudio: {
       textHash: '89bc32c7bca2dbf1642d476dea978efd77c4e045d57b66ba5fb7f34e9d547600',
       ranges: [[6.5,12.56],[13.86,33.9],[35.12,69.06],[70.58,85.06],[86.58,115.8]],
@@ -70,6 +102,14 @@ const lessons = [
   {
     title: '記憶型と注意型', titleTokens: [{ text: '記憶型', reading: 'きおくがた' }, 'と', { text: '注意型', reading: 'ちゅういがた' }],
     printedPages: [138], track: '202406121718178242', audioId: 'y4-intermediate-1-l10-narration-v1', duration: 153.833625,
+    listening: {
+      title: 'そんなはずはありません',
+      titleTokens: ['そんなはずはありません'],
+      goal: '誤解を解く、弁解する',
+      track: '202406121718178093',
+      trackLabel: 'MP3 39',
+      publicListening: 'https://japanese-study-sync-readers.web.app/lesson-10-listening.json'
+    },
     paragraphAudio: {
       textHash: 'ef330f0ed2d5a0493411a0dc2a5b6c683a6a2c4d40a38eceac181ad5412148d0',
       ranges: [[8.26,56.72],[58.52,77.94],[79.5,106.16],[106.16,124.6],[126.44,147.96]],
@@ -80,6 +120,14 @@ const lessons = [
   {
     title: '白川郷の黄金伝説', titleTokens: [{ text: '白川郷', reading: 'しらかわごう' }, 'の', { text: '黄金伝説', reading: 'おうごんでんせつ' }],
     printedPages: [152], track: '202406121718178584', audioId: 'y4-intermediate-1-l11-narration-v1', duration: 172.5024375,
+    listening: {
+      title: 'お勧めのところ、ありませんか',
+      titleTokens: ['お', { text: '勧', reading: 'すす' }, 'めのところ、ありませんか'],
+      goal: 'アドバイスを求める、提案する',
+      track: '202406121718178521',
+      trackLabel: 'MP3 44',
+      publicListening: 'https://japanese-study-sync-readers.web.app/lesson-11-listening.json'
+    },
     paragraphAudio: {
       textHash: '09ccc5bbfa5833162853bced3949c497c85e320241d79d46a642dc158f8cb92c',
       ranges: [[8.88,14.26],[15.5,31.58],[33.12,59.92],[61.56,85.36],[86.82,100.04],[102.08,126.18],[127.36,144.12],[145.92,166.66]],
@@ -91,6 +139,14 @@ const lessons = [
     title: '【座談会】日本で暮らす',
     titleTokens: ['【', { text: '座談会', reading: 'ざだんかい' }, '】', { text: '日本', reading: 'にほん' }, 'で', { text: '暮', reading: 'く' }, 'らす'],
     printedPages: [166, 167], track: '202406121718178942', audioId: 'y4-intermediate-1-l12-narration-v1', duration: 187.73475,
+    listening: {
+      title: 'ご迷惑をかけてすみませんでした',
+      titleTokens: ['ご', { text: '迷惑', reading: 'めいわく' }, 'をかけてすみませんでした'],
+      goal: '苦情を受け、丁寧に謝って解決策を伝える',
+      track: '202406121718178854',
+      trackLabel: 'MP3 49',
+      publicListening: 'https://japanese-study-sync-readers.web.app/lesson-12-listening.json'
+    },
     paragraphAudio: {
       textHash: 'e1ce08c8372a44b7afc0fe8bdd5b2183e12d026a2c8bd12b00cab657812bedb1',
       ranges: [null,[12.44,23.36],[25.1,40.2],null,[42.5,45.92],[47.76,50.1],[50.46,85.78],[86.22,96.96],[97.84,110.74],[111.36,112.7],[113.3,121.34],[121.92,128.44],[129.02,150.56],[150.94,154.9],[155.88,165.28],[165.82,175.26],[175.8,181.66]],

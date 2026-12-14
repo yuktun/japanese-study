@@ -10,7 +10,16 @@ const ANSWERS_KEY_PREFIX = 'jp-study-listening-answers-v1:';
 const DOCK_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const SPEAKER_RUBY = {
   '池田': '<ruby>池田<rt>いけだ</rt></ruby>',
-  '通行人': '<ruby>通行人<rt>つうこうにん</rt></ruby>'
+  '通行人': '<ruby>通行人<rt>つうこうにん</rt></ruby>',
+  '課長': '<ruby>課長<rt>かちょう</rt></ruby>',
+  '渡辺': '<ruby>渡辺<rt>わたなべ</rt></ruby>',
+  '広田': '<ruby>広田<rt>ひろた</rt></ruby>',
+  '係員': '<ruby>係員<rt>かかりいん</rt></ruby>',
+  '店員': '<ruby>店員<rt>てんいん</rt></ruby>',
+  '管理人': '<ruby>管理人<rt>かんりにん</rt></ruby>',
+  '山田一郎': '<ruby>山田一郎<rt>やまだいちろう</rt></ruby>',
+  '山田友子': '<ruby>山田友子<rt>やまだともこ</rt></ruby>',
+  '野村': '<ruby>野村<rt>のむら</rt></ruby>'
 };
 
 function renderSpeakerLabel(name, showFurigana) {
@@ -1694,7 +1703,20 @@ function renderJpy5PilotListening(host, {
     }
     if (lifecycle.signal.aborted) return;
     if (loaded?.version !== 1 || !Array.isArray(loaded.scenes)) {
-      statusEl.textContent = '暫時未能載入本課會話，請檢查網絡連線或使用下方播放器聆聽原聲。';
+      statusEl.hidden = true;
+      pillsEl.hidden = true;
+      dialogueEl.hidden = false;
+      const actTab = root.querySelector('[data-listen-tab="activities"]');
+      if (actTab) actTab.hidden = true;
+      if (moreDetails) moreDetails.hidden = true;
+      dialogueEl.innerHTML = `<article class="jpy5-empty-card">
+        <h2 style="margin:0 0 8px;font-size:1.1rem">第 ${lessonNumber} 課「話す・聞く」腳本整理中</h2>
+        <p style="margin:0 0 14px;color:var(--book-muted)">${audioUrl ? '你可先使用下方播放器聆聽本課課本原聲，或切換至本課閱讀、生字、文法與練習。' : '本課音訊整理中。'}</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <a class="jpy5-primary-btn" href="${lessonUrl(key, 'reading')}">前往本課閱讀 →</a>
+          <a class="jpy5-secondary-btn" href="${lessonUrl('y4-intermediate-1-l05', 'listening')}">查看第 5 課完整聽力範例</a>
+        </div>
+      </article>`;
       return;
     }
     data = loaded;

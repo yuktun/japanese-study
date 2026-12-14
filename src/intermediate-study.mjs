@@ -1484,7 +1484,7 @@ function renderJpy5PilotStudy(host, {
   // =========================================================================
   if (type === 'grammar') {
     const GRAMMAR_WB_KEY = `jp-study-grammar-wb-v1:${key}`;
-    sourceTextEl.textContent = `大家的日本語 ${course}，第 ${lessonNumber} 課學校文法講義（g_2_05.pdf，共 ${records.length} 項句型）。`;
+    sourceTextEl.textContent = `大家的日本語 ${course}，第 ${lessonNumber} 課學校文法講義（g_2_${String(lessonNumber).padStart(2, '0')}.pdf，共 ${records.length} 項句型）。`;
     shortcutsEl.innerHTML = `<a href="${lessonUrl(key, 'exercises')}">開始本課文法測驗 →</a>
       <button type="button" data-open-global-grammar>開啟跨課文法閃卡 →</button>`;
     listen(shortcutsEl.querySelector('[data-open-global-grammar]'), 'click', () => {

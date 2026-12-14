@@ -3,7 +3,7 @@ import { intermediateReadingLessons } from './intermediate-reading-lessons.mjs';
 import { escapeHtml as html } from './study-content.mjs';
 
 export const JPY5_PILOT_KEY = 'y4-intermediate-1-l05';
-export const isJpy5PilotLesson = key => key === JPY5_PILOT_KEY;
+export const isJpy5PilotLesson = key => typeof key === 'string' && /^y4-intermediate-1-l(?:0[5-9]|1[0-2])$/.test(key);
 
 export const TEXT_SIZE_KEY = 'jp-study-intermediate-reader-text-size-v1';
 export const THEME_KEY = 'jp-study-theme';
