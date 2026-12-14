@@ -197,7 +197,16 @@ function initialisePrivateTools(lessons) {
   refresh();
 }
 
-const VERIFIED_COMPLETE_LESSONS = new Set(['y4-intermediate-1-l05']);
+const VERIFIED_COMPLETE_LESSONS = new Set([
+  'y4-intermediate-1-l05',
+  'y4-intermediate-1-l06',
+  'y4-intermediate-1-l07',
+  'y4-intermediate-1-l08',
+  'y4-intermediate-1-l09',
+  'y4-intermediate-1-l10',
+  'y4-intermediate-1-l11',
+  'y4-intermediate-1-l12'
+]);
 
 function tilePill(lesson, type, module, intermediate) {
   const verifiedAll = VERIFIED_COMPLETE_LESSONS.has(lesson.key);
