@@ -6,7 +6,7 @@ import { publicIntermediateReaders } from '../src/intermediate-reading-lessons.m
 const root = resolve(import.meta.dirname, '..');
 const target = ['es2020', 'safari16.4'];
 const options = { target, charset: 'utf8', minify: true, legalComments: 'none' };
-const stylesheets = ['styles.css', 'src/lesson-reader.css', 'src/reading-practice.css', 'src/jpy5-pilot.css'];
+const stylesheets = ['styles.css', 'src/lesson-reader.css', 'src/reading-practice.css', 'src/jpy5-pilot.css', 'src/y13-study.css'];
 const readSource = async path => (await readFile(resolve(root, path), 'utf8')).replaceAll('\r\n', '\n');
 const bundleScript = build({
   ...options,

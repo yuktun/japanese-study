@@ -7,6 +7,7 @@ import { initialiseIntermediateReader, textbookPractice } from './intermediate-r
 import { renderIntermediateListening } from './intermediate-listening.mjs';
 import { renderIntermediateStudy } from './intermediate-study.mjs';
 import { renderUnifiedReading } from './unified-reading.mjs';
+import { isY13Lesson, renderY13Study } from './y13-study.mjs';
 import { getIntermediateReadingLesson, isIntermediateReaderRoute } from './intermediate-reading-lessons.mjs';
 import { renderReadingPractice, validateReadingPractice } from './reading-practice.mjs';
 import { mountParagraphAudio } from './paragraph-audio.mjs';
@@ -251,7 +252,96 @@ function tile(lesson) {
     </div>
     <h3><a href="${lessonUrl(lesson.key, defaultModule)}" data-course-focus="lesson-title">${readingTitle ? `<span lang="ja">${html(readingTitle)}</span>` : `第 ${lesson.lesson} 課`} <span aria-hidden="true">→</span></a></h3>
     <div class="module-links">${lessonModuleEntries(lesson).map(([type, name]) => {
+      if (isY13Lesson(lesson) && ['vocabulary', 'grammar', 'listening', 'exercises'].includes(type)) {
+      lessonHeading.replaceChildren();
+      const index = lessonIndex.get(lesson.key);
+      const records = (type === 'vocabulary' || type === 'grammar')
+        ? items.filter(item => item.type === type && lessonKey(item) === lesson.key)
+        : [];
+      const relatedRefs = type === 'grammar' ? references.filter(item => lessonKey(item) === lesson.key) : [];
       const module = lesson.modules[type];
+      const mountListening = type === 'listening' ? async content => {
+        const token = renderToken;
+        const media = {
+          isCurrent: () => token === renderToken,
+          getAccountId,
+          vocabulary: vocabulary(lesson.key),
+          async load(id, mediaType) {
+            const response = await privateFetch(assetUrl(id), mediaType);
+            const blob = await response.blob();
+            if (!media.isCurrent()) return null;
+            const url = URL.createObjectURL(blob);
+            objectUrls.push(url);
+            return url;
+          }
+        };
+        if (module.online?.shared) {
+          if (media.isCurrent()) content.insertAdjacentHTML('beforeend',
+            `<p><a class="y13-link-btn" href="${lessonUrl(lesson.key, 'reading')}">睇課文及播放本段 →</a></p>`);
+          return;
+        }
+        if (!lesson.reading) {
+          await renderListening(content, module, media);
+          return;
+        }
+        const dialogue = lesson.local.reading?.kind === 'dialogue'
+          && lesson.local.reading.pages.some(page => page.readerId);
+        const original = Boolean(module.audioId || module.online || dialogue);
+        const practicePlaceholder = '<div class="lesson-reading-practice"><p role="status">正在載入本課練習…</p></div>';
+        content.innerHTML = `${original ? '<div class="lesson-original"></div>' : ''}${practicePlaceholder}`;
+        const originalView = content.querySelector('.lesson-original');
+        const practiceView = content.querySelector('.lesson-reading-practice');
+        const loadPractice = async () => {
+          try {
+            let practice = validateReadingPractice(getReading?.(lesson.reading), lesson.key);
+            if (!practice) {
+              const response = await fetch(lesson.reading, { cache: 'no-cache' });
+              if (!response.ok) throw new Error('Missing reading lesson');
+              practice = validateReadingPractice(await response.json(), lesson.key);
+            }
+            if (!practice) throw new Error('Invalid reading lesson');
+            if (!media.isCurrent()) return;
+            practiceController = renderReadingPractice(practiceView, practice, {
+              mode: route.mode,
+              listening: true,
+              vocabulary: media.vocabulary,
+              accountId: getAccountId(),
+              speak: speak && (text => {
+                content.querySelectorAll('audio').forEach(audio => audio.pause());
+                return speak(text);
+              })
+            });
+          } catch {
+            if (media.isCurrent()) practiceView.innerHTML = '<p class="course-note" role="status">暫時未能載入本課練習。</p>';
+          }
+        };
+        await Promise.all([
+          loadPractice(),
+          originalView && (dialogue ? renderReading(originalView, lesson, media, route.itemId)
+            : renderListening(originalView, module, media))
+        ]);
+      } : undefined;
+
+      if (type === 'exercises') ensureBank();
+      studyController = renderY13Study(lessonContent, {
+        lesson,
+        catalog,
+        previousLesson: catalog[index - 1] || null,
+        nextLesson: catalog[index + 1] || null,
+        type,
+        records,
+        references: relatedRefs,
+        itemId: route.itemId,
+        openReview,
+        openTools: () => document.querySelector('#open-tools-btn, [data-open-tools]')?.click() || document.querySelector('#tools-dialog')?.showModal?.(),
+        savePosition: () => saveCoursePosition(),
+        speak,
+        startLessonExercises: () => start({ lessonKey: lesson.key }),
+        mountListening
+      });
+      return studyController.focusTarget;
+    }
+    const module = lesson.modules[type];
       return `<a href="${lessonUrl(lesson.key, type)}"><span>${name}</span>${tilePill(lesson, type, module, intermediate)}</a>`;
     }).join('')}</div>
   </article>`;
@@ -1017,6 +1107,95 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         }
       });
       return unifiedReadingController.focusTarget;
+    }
+    if (isY13Lesson(lesson) && ['vocabulary', 'grammar', 'listening', 'exercises'].includes(type)) {
+      lessonHeading.replaceChildren();
+      const index = lessonIndex.get(lesson.key);
+      const records = (type === 'vocabulary' || type === 'grammar')
+        ? items.filter(item => item.type === type && lessonKey(item) === lesson.key)
+        : [];
+      const relatedRefs = type === 'grammar' ? references.filter(item => lessonKey(item) === lesson.key) : [];
+      const module = lesson.modules[type];
+      const mountListening = type === 'listening' ? async content => {
+        const token = renderToken;
+        const media = {
+          isCurrent: () => token === renderToken,
+          getAccountId,
+          vocabulary: vocabulary(lesson.key),
+          async load(id, mediaType) {
+            const response = await privateFetch(assetUrl(id), mediaType);
+            const blob = await response.blob();
+            if (!media.isCurrent()) return null;
+            const url = URL.createObjectURL(blob);
+            objectUrls.push(url);
+            return url;
+          }
+        };
+        if (module.online?.shared) {
+          if (media.isCurrent()) content.insertAdjacentHTML('beforeend',
+            `<p><a class="y13-link-btn" href="${lessonUrl(lesson.key, 'reading')}">睇課文及播放本段 →</a></p>`);
+          return;
+        }
+        if (!lesson.reading) {
+          await renderListening(content, module, media);
+          return;
+        }
+        const dialogue = lesson.local.reading?.kind === 'dialogue'
+          && lesson.local.reading.pages.some(page => page.readerId);
+        const original = Boolean(module.audioId || module.online || dialogue);
+        const practicePlaceholder = '<div class="lesson-reading-practice"><p role="status">正在載入本課練習…</p></div>';
+        content.innerHTML = `${original ? '<div class="lesson-original"></div>' : ''}${practicePlaceholder}`;
+        const originalView = content.querySelector('.lesson-original');
+        const practiceView = content.querySelector('.lesson-reading-practice');
+        const loadPractice = async () => {
+          try {
+            let practice = validateReadingPractice(getReading?.(lesson.reading), lesson.key);
+            if (!practice) {
+              const response = await fetch(lesson.reading, { cache: 'no-cache' });
+              if (!response.ok) throw new Error('Missing reading lesson');
+              practice = validateReadingPractice(await response.json(), lesson.key);
+            }
+            if (!practice) throw new Error('Invalid reading lesson');
+            if (!media.isCurrent()) return;
+            practiceController = renderReadingPractice(practiceView, practice, {
+              mode: route.mode,
+              listening: true,
+              vocabulary: media.vocabulary,
+              accountId: getAccountId(),
+              speak: speak && (text => {
+                content.querySelectorAll('audio').forEach(audio => audio.pause());
+                return speak(text);
+              })
+            });
+          } catch {
+            if (media.isCurrent()) practiceView.innerHTML = '<p class="course-note" role="status">暫時未能載入本課練習。</p>';
+          }
+        };
+        await Promise.all([
+          loadPractice(),
+          originalView && (dialogue ? renderReading(originalView, lesson, media, route.itemId)
+            : renderListening(originalView, module, media))
+        ]);
+      } : undefined;
+
+      if (type === 'exercises') ensureBank();
+      studyController = renderY13Study(lessonContent, {
+        lesson,
+        catalog,
+        previousLesson: catalog[index - 1] || null,
+        nextLesson: catalog[index + 1] || null,
+        type,
+        records,
+        references: relatedRefs,
+        itemId: route.itemId,
+        openReview,
+        openTools: () => document.querySelector('#open-tools-btn, [data-open-tools]')?.click() || document.querySelector('#tools-dialog')?.showModal?.(),
+        savePosition: () => saveCoursePosition(),
+        speak,
+        startLessonExercises: () => start({ lessonKey: lesson.key }),
+        mountListening
+      });
+      return studyController.focusTarget;
     }
     const module = lesson.modules[type];
     const index = lessonIndex.get(lesson.key);

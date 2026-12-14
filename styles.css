@@ -379,13 +379,13 @@ html[data-theme="dark"] {
 .app-shell:has(#lesson-view.active #intermediate-reader-entry[data-view="reading"]),
 .app-shell:has(#lesson-view.active #intermediate-listening-entry),
 .app-shell:has(#lesson-view.active #intermediate-study-entry),
-.app-shell:has(#lesson-view.active #unified-reading-entry) {
+.app-shell:has(#lesson-view.active #unified-reading-entry:not([data-y13-study="true"])) {
   grid-template-columns: minmax(0, 1fr);
 }
 .app-shell:has(#lesson-view.active #intermediate-reader-entry[data-view="reading"]) > .sidebar,
 .app-shell:has(#lesson-view.active #intermediate-listening-entry) > .sidebar,
 .app-shell:has(#lesson-view.active #intermediate-study-entry) > .sidebar,
-.app-shell:has(#lesson-view.active #unified-reading-entry) > .sidebar {
+.app-shell:has(#lesson-view.active #unified-reading-entry:not([data-y13-study="true"])) > .sidebar {
   display: none !important;
 }
 

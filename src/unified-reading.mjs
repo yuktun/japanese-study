@@ -2,6 +2,7 @@ import { courseUrl, lessonUrl, MODULES } from './course-catalog.mjs';
 import { hiraganaReading } from './lesson-reader.mjs';
 import { renderReadingPractice } from './reading-practice.mjs';
 import { escapeHtml as html } from './study-content.mjs';
+import { bindY13Header, isIntermediateBook, isY13Lesson, lessonNeighbourSubtitle, renderY13Header } from './y13-study.mjs';
 
 const TEXT_SIZE_KEY = 'jp-study-intermediate-reader-text-size-v1';
 const THEME_KEY = 'jp-study-theme';
@@ -263,21 +264,25 @@ export function renderUnifiedReading(host, {
   let segmentTimer = null;
   const peekedBlocks = new Set();
 
+  const useY13Header = isY13Lesson(lesson);
   const pdfUrl = lesson.local?.reading?.assetId ? assetUrl(lesson.local.reading.assetId) : '';
   const guideUrl = lesson.local?.guide?.assetId ? assetUrl(lesson.local.guide.assetId) : '';
   const neighbourLink = (other, label) => other
-    ? `<a href="${lessonUrl(other.key, 'reading')}">${label}<small>第 ${other.schoolYear} 學年 · ${html(other.book)} · 第 ${other.lesson} 課</small></a>`
+    ? `<a href="${lessonUrl(other.key, isIntermediateBook(other) ? 'reading' : 'listening')}">${label}<small>${html(lessonNeighbourSubtitle(other, lesson))}</small></a>`
     : '';
 
   const root = host.ownerDocument.createElement('section');
   root.id = 'unified-reading-entry';
+  if (useY13Header) root.dataset.y13Study = 'true';
   root.dataset.lessonKey = lesson.key;
   root.dataset.view = 'reading';
   root.dataset.readerModeState = mode;
   root.dataset.companionTab = companionTab;
   root.style.setProperty('--intermediate-text-size', `${size}rem`);
 
-  root.innerHTML = `<header class="intermediate-header" data-reader-only>
+  const headerHtml = useY13Header
+    ? renderY13Header(lesson, catalog, isIntermediateBook(lesson) ? 'reading' : 'listening')
+    : `<header class="intermediate-header" data-reader-only>
     <div class="intermediate-navigation">
       <div class="intermediate-nav-left">
         <a class="intermediate-course-link" href="${courseUrl(lesson.schoolYear, lesson.key)}">← 課程</a>
@@ -312,7 +317,9 @@ export function renderUnifiedReading(host, {
     <nav data-intermediate-tabs aria-label="本課學習活動">
       ${Object.entries(MODULES).map(([activity, label]) => `<a href="${lessonUrl(lesson.key, activity)}"${activity === 'reading' ? ' aria-current="page"' : ''}>${label}</a>`).join('')}
     </nav>
-  </header>
+  </header>`;
+
+  root.innerHTML = `${headerHtml}
 
   <div data-reader-only data-intermediate-controls class="intermediate-mobile-bar">
     <div data-reader-segments role="group" aria-label="課文和練習">
@@ -323,6 +330,7 @@ export function renderUnifiedReading(host, {
 
   <div data-reader-only class="intermediate-content intermediate-workspace">
     <div class="intermediate-primary-pane">
+      ${useY13Header && !isIntermediateBook(lesson) ? `<p class="y13-return-bar"><a href="${lessonUrl(lesson.key, 'listening')}">← 返回會話</a></p>` : ''}
       <div class="intermediate-title-block">
         <p class="intermediate-kicker">第 ${lesson.schoolYear} 學年 · ${html(lesson.book)} · 第 ${lesson.lesson} 課</p>
         <h1 class="official-reader-title" lang="ja" tabindex="-1">第 ${lesson.lesson} 課 閱讀</h1>
@@ -420,6 +428,7 @@ export function renderUnifiedReading(host, {
   const dockLoop = find('[data-dock-loop]');
 
   function syncThemeButton() {
+    if (!themeBtn) return;
     const isDark = document.documentElement.dataset.theme === 'dark';
     themeBtn.textContent = isDark ? '切換米白模式' : '切換夜間模式';
   }
@@ -427,8 +436,8 @@ export function renderUnifiedReading(host, {
   function resize(delta) {
     size = Math.min(1.9, Math.max(0.95, Math.round((size + delta) * 100) / 100));
     root.style.setProperty('--intermediate-text-size', `${size}rem`);
-    smallerBtn.disabled = size <= 0.95;
-    largerBtn.disabled = size >= 1.9;
+    if (smallerBtn) smallerBtn.disabled = size <= 0.95;
+    if (largerBtn) largerBtn.disabled = size >= 1.9;
     if (delta) {
       try { localStorage.setItem(TEXT_SIZE_KEY, String(size)); } catch {}
     }
@@ -508,7 +517,7 @@ export function renderUnifiedReading(host, {
   function renderPassage() {
     if (!readingData) return;
     titleEl.innerHTML = renderTokens(readingData.titleTokens, readingData.title, showFurigana);
-    pickerLabel.textContent = `第 ${lesson.lesson} 課 · ${readingData.title}`;
+    if (pickerLabel) pickerLabel.textContent = `第 ${lesson.lesson} 課 · ${readingData.title}`;
     bodyEl.setAttribute('aria-label', readingData.title);
 
     bodyEl.innerHTML = readingData.paragraphs.map(p => {
@@ -554,42 +563,46 @@ export function renderUnifiedReading(host, {
   }
 
   // Events
-  listen(pickerBtn, 'click', () => {
-    const open = pickerBtn.getAttribute('aria-expanded') === 'true';
-    pickerBtn.setAttribute('aria-expanded', String(!open));
-    pickerMenu.hidden = open;
-    displayBtn.setAttribute('aria-expanded', 'false');
-    displaySettings.hidden = true;
-  });
-
-  listen(displayBtn, 'click', () => {
-    const open = displayBtn.getAttribute('aria-expanded') === 'true';
-    displayBtn.setAttribute('aria-expanded', String(!open));
-    displaySettings.hidden = open;
-    pickerBtn.setAttribute('aria-expanded', 'false');
-    pickerMenu.hidden = true;
-  });
-
-  listen(document, 'click', event => {
-    if (!displaySettings.hidden && !displayGroup.contains(event.target)) {
+  if (useY13Header) {
+    bindY13Header(root, { signal: lifecycle.signal, onOpenTools: openTools });
+  } else {
+    listen(pickerBtn, 'click', () => {
+      const open = pickerBtn.getAttribute('aria-expanded') === 'true';
+      pickerBtn.setAttribute('aria-expanded', String(!open));
+      pickerMenu.hidden = open;
       displayBtn.setAttribute('aria-expanded', 'false');
       displaySettings.hidden = true;
-    }
-    if (!pickerMenu.hidden && !pickerGroup.contains(event.target)) {
+    });
+
+    listen(displayBtn, 'click', () => {
+      const open = displayBtn.getAttribute('aria-expanded') === 'true';
+      displayBtn.setAttribute('aria-expanded', String(!open));
+      displaySettings.hidden = open;
       pickerBtn.setAttribute('aria-expanded', 'false');
       pickerMenu.hidden = true;
-    }
-  });
+    });
 
-  listen(smallerBtn, 'click', () => resize(-0.1));
-  listen(largerBtn, 'click', () => resize(0.1));
-  listen(themeBtn, 'click', () => {
-    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem(THEME_KEY, next); } catch {}
-    syncThemeButton();
-  });
-  listen(toolsBtn, 'click', () => openTools?.());
+    listen(document, 'click', event => {
+      if (!displaySettings.hidden && !displayGroup.contains(event.target)) {
+        displayBtn.setAttribute('aria-expanded', 'false');
+        displaySettings.hidden = true;
+      }
+      if (!pickerMenu.hidden && !pickerGroup.contains(event.target)) {
+        pickerBtn.setAttribute('aria-expanded', 'false');
+        pickerMenu.hidden = true;
+      }
+    });
+
+    listen(smallerBtn, 'click', () => resize(-0.1));
+    listen(largerBtn, 'click', () => resize(0.1));
+    listen(themeBtn, 'click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem(THEME_KEY, next); } catch {}
+      syncThemeButton();
+    });
+    listen(toolsBtn, 'click', () => openTools?.());
+  }
 
   listen(furiganaBtn, 'click', () => {
     showFurigana = !showFurigana;
