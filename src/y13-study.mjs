@@ -67,7 +67,7 @@ const Y3_INTERMEDIATE_LISTENING = Object.freeze({
 export const getY3IntermediateListeningMeta = key => Y3_INTERMEDIATE_LISTENING[key] || null;
 
 const Y13_BEGINNER_DIALOGUE_URL = key => {
-  const m = /^y[23]-beginner-[12]-l(2[1-9]|3[0-9]|4[0-9]|50)$/.exec(key || '');
+  const m = /^y[123]-beginner-[12]-l(\d{2})$/.exec(key || '');
   return m ? `https://japanese-study-sync-readers.web.app/lesson-${m[1]}-dialogue.json` : '';
 };
 
