@@ -2,6 +2,7 @@ import { courseUrl, lessonUrl, MODULES, moduleStatus, statusLabel } from './cour
 import { getIntermediateReadingLesson } from './intermediate-reading-lessons.mjs';
 import { bindJpy5Header, readPilotTextSize } from './jpy5-pilot.mjs';
 import { escapeHtml as html, renderStudyValue } from './study-content.mjs';
+import { Y13_DIRECTORY_META } from './y13-directory-meta.mjs';
 
 const Y13_VOCAB_VIEW_KEY = 'jp-study-y13-vocab-view-v1';
 
@@ -771,4 +772,151 @@ export function renderY13Study(host, {
       controller.abort();
     }
   };
+}
+
+const HOME_PICK_KEY_PREFIX = 'jp-study-y13-home-pick-y';
+
+function readPickedLesson(year) {
+  try { return localStorage.getItem(`${HOME_PICK_KEY_PREFIX}${year}`) || ''; } catch { return ''; }
+}
+
+function writePickedLesson(year, key) {
+  try { localStorage.setItem(`${HOME_PICK_KEY_PREFIX}${year}`, key); } catch {}
+}
+
+const MODULE_ICONS = {
+  vocabulary: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v12H4z M7 4h14v12 M8 11h8 M8 15h5"/></svg>',
+  grammar: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5"/></svg>',
+  reading: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h6a3 3 0 0 1 3 3v12a4 4 0 0 0-3-2H3z M21 5h-6a3 3 0 0 0-3 3v12a4 4 0 0 1 3-2h6z"/></svg>',
+  listening: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-3a8 8 0 0 1 16 0v3 M4 12h3v7H5a1 1 0 0 1-1-1z M20 12h-3v7h2a1 1 0 0 0 1-1z"/></svg>',
+  exercises: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 15-1 5 5-1L20 8l-4-4z M13 7l4 4 M13 20h7"/></svg>'
+};
+
+export function renderY13CoursesHome(coursesPanel, { catalog, activeYear, recentEntries = [], byKey }) {
+  const yearLessons = catalog.filter(lesson => lesson.schoolYear === activeYear);
+  const books = [...new Set(yearLessons.map(lesson => lesson.book))];
+  const yearRecent = recentEntries.find(entry => byKey.get(entry.key)?.schoolYear === activeYear);
+  const savedPick = readPickedLesson(activeYear);
+  const initialLesson = yearLessons.find(l => l.key === savedPick)
+    || (yearRecent && byKey.get(yearRecent.key))
+    || yearLessons[0];
+
+  const metaFor = lesson => {
+    const m = Y13_DIRECTORY_META[lesson.key];
+    return {
+      v: lesson.modules?.vocabulary?.count || m?.v || 0,
+      g: lesson.modules?.grammar?.count || m?.g || 0,
+      s: lessonTitleFor(lesson) || m?.s || ''
+    };
+  };
+
+  const defaultModFor = lesson => (isIntermediateBook(lesson) ? 'reading' : 'vocabulary');
+  const modLabel = (lesson, mod) => (!isIntermediateBook(lesson) && mod === 'listening' ? '會話' : (MODULES[mod] || mod));
+
+  const renderPickerContent = lesson => {
+    const meta = metaFor(lesson);
+    const entries = y13ModuleEntries(lesson);
+    const defaultMod = defaultModFor(lesson);
+    return {
+      enterHref: lessonUrl(lesson.key, defaultMod),
+      titleHtml: `<span class="y13-home-book-tag">${html(lesson.book)} · 第 ${lesson.lesson} 課</span>${meta.s ? `<span class="y13-home-sub-ja" lang="ja">${html(meta.s)}</span>` : ''}`,
+      modulesHtml: entries.map(([mod, label]) => `<a class="y13-home-mod-link" href="${lessonUrl(lesson.key, mod)}" data-module="${mod}">
+        ${MODULE_ICONS[mod] || ''}<span>${label}</span><span class="y13-home-mod-arrow" aria-hidden="true">→</span>
+      </a>`).join(''),
+      tabCount: entries.length
+    };
+  };
+
+  const init = renderPickerContent(initialLesson);
+  const latest = recentEntries[0] || null;
+  const latestLesson = latest ? byKey.get(latest.key) : null;
+  const latestTitle = latestLesson ? lessonTitleFor(latestLesson) : '';
+  const crossYear = Boolean(latestLesson && latestLesson.schoolYear !== activeYear);
+
+  coursesPanel.innerHTML = `<div class="y13-home-shell" data-y13-home="true" data-active-year="${activeYear}">
+    <header class="y13-home-header">
+      <div class="y13-home-brand">
+        <p class="y13-home-eyebrow">大家的日本語 · 第 1–4 學年</p>
+        <h1>日本語溫習室</h1>
+      </div>
+      <nav class="course-year-cards y13-year-pills" data-course-nav="years" aria-label="按學年瀏覽">
+        ${[1, 2, 3, 4].map(n => `<a class="course-year-card" data-course-year="${n}" href="${courseUrl(n)}"
+          aria-expanded="${activeYear === n}" aria-controls="course-list"><b>第 ${n} 學年</b><span>${catalog.filter(l => l.schoolYear === n).length} 課</span></a>`).join('')}
+      </nav>
+    </header>
+
+    <section class="y13-home-picker" aria-labelledby="y13-picker-heading">
+      <div class="y13-home-picker-head">
+        <select class="y13-home-select" data-y13-home-select aria-label="選擇課次">
+          ${books.map(book => {
+            const list = yearLessons.filter(l => l.book === book);
+            return `<optgroup label="${html(book)}">${list.map(l => {
+              const m = metaFor(l);
+              const label = `第 ${l.lesson} 課${m.s ? ` · ${m.s}` : ''}`;
+              return `<option value="${html(l.key)}"${l.key === initialLesson.key ? ' selected' : ''}>${html(label)}</option>`;
+            }).join('')}</optgroup>`;
+          }).join('')}
+        </select>
+        <a class="y13-home-enter" data-y13-home-enter href="${init.enterHref}">進入本課 <span aria-hidden="true">→</span></a>
+      </div>
+      <h2 id="y13-picker-heading" class="y13-home-lesson-title" data-y13-home-title>${init.titleHtml}</h2>
+      <nav class="y13-home-modules" data-y13-home-modules data-count="${init.tabCount}" aria-label="本課學習功能">
+        ${init.modulesHtml}
+      </nav>
+    </section>
+
+    ${latestLesson ? `<section class="y13-resume-bar" data-course-nav="recent" aria-label="繼續上次學習">
+      <a class="y13-resume-link" href="${lessonUrl(latest.key, latest.module, latest.itemId)}" data-resume-reader="${html(latest.readerPosition || '')}">
+        <span class="y13-resume-tag">繼續上次${crossYear ? ` · 第 ${latestLesson.schoolYear} 學年` : ''}</span>
+        <strong class="y13-resume-text">${html(latestLesson.book)} 第 ${latestLesson.lesson} 課${latestTitle ? `・${html(latestTitle)}` : ''} · ${modLabel(latestLesson, latest.module)}</strong>
+        <span class="y13-resume-arrow" aria-hidden="true">→</span>
+      </a>
+    </section>` : ''}
+
+    <section id="course-list" class="y13-dir-groups" data-course-nav="directory" tabindex="-1" aria-label="第 ${activeYear} 學年全部課次">
+      ${books.map(book => {
+        const list = yearLessons.filter(l => l.book === book);
+        const first = list[0]?.lesson;
+        const last = list[list.length - 1]?.lesson;
+        const range = first && last ? `第 ${first}–${last} 課` : `${list.length} 課`;
+        return `<section class="y13-dir-group">
+          <div class="y13-dir-group-head">
+            <h3>${html(book)}</h3>
+            <span>${range}</span>
+          </div>
+          <ul class="y13-dir-list">
+            ${list.map(l => {
+              const m = metaFor(l);
+              return `<li>
+                <a class="y13-dir-row" href="${lessonUrl(l.key, defaultModFor(l))}" data-lesson-key="${html(l.key)}">
+                  <span class="y13-dir-num">第 ${l.lesson} 課</span>
+                  <span class="y13-dir-sub" lang="ja">${html(m.s || l.book)}</span>
+                  <span class="y13-dir-counts">${m.v} 詞 · ${m.g} 文法</span>
+                  <span class="y13-dir-arrow" aria-hidden="true">→</span>
+                </a>
+              </li>`;
+            }).join('')}
+          </ul>
+        </section>`;
+      }).join('')}
+    </section>
+  </div>`;
+
+  const select = coursesPanel.querySelector('[data-y13-home-select]');
+  const enterLink = coursesPanel.querySelector('[data-y13-home-enter]');
+  const titleEl = coursesPanel.querySelector('[data-y13-home-title]');
+  const modulesEl = coursesPanel.querySelector('[data-y13-home-modules]');
+
+  select?.addEventListener('change', () => {
+    const picked = byKey.get(select.value);
+    if (!picked) return;
+    writePickedLesson(activeYear, picked.key);
+    const next = renderPickerContent(picked);
+    if (enterLink) enterLink.href = next.enterHref;
+    if (titleEl) titleEl.innerHTML = next.titleHtml;
+    if (modulesEl) {
+      modulesEl.dataset.count = String(next.tabCount);
+      modulesEl.innerHTML = next.modulesHtml;
+    }
+  });
 }

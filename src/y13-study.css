@@ -1138,3 +1138,372 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Year 1–3 Courses Home Directory (Step 2 — JPY5-style Picker + Compact List)
+   Scoped to [data-y13-home="true"]; Year 4 courses home remains untouched.
+   ========================================================================== */
+
+.y13-home-shell {
+  width: min(800px, 100%);
+  margin-inline: auto;
+  color: var(--book-ink);
+  font-family: var(--book-sans);
+}
+
+.y13-home-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.y13-home-eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--book-primary);
+}
+
+.y13-home-header h1 {
+  margin: 0;
+  font-family: var(--book-serif);
+  font-size: clamp(1.55rem, 3vw, 2.05rem);
+  line-height: 1.2;
+  color: var(--book-ink);
+}
+
+.y13-year-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.y13-year-pills .course-year-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--book-line);
+  background: var(--book-surface);
+  color: var(--book-ink);
+  text-decoration: none;
+  font-size: 0.84rem;
+}
+
+.y13-year-pills .course-year-card span {
+  font-size: 0.74rem;
+  color: var(--book-muted);
+}
+
+.y13-year-pills .course-year-card[aria-expanded="true"] {
+  background: var(--book-primary);
+  border-color: var(--book-primary);
+  color: var(--book-on-primary);
+}
+
+.y13-year-pills .course-year-card[aria-expanded="true"] span {
+  color: color-mix(in srgb, var(--book-on-primary) 82%, transparent);
+}
+
+/* JPY5-style Quick Activity Picker */
+.y13-home-picker {
+  padding: 18px 18px 16px;
+  background: var(--book-surface);
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  box-shadow: var(--book-shadow);
+}
+
+.y13-home-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.y13-home-select {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 7px 12px;
+  border: 1px solid var(--book-line);
+  border-radius: 10px;
+  background: var(--book-paper);
+  color: var(--book-ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.y13-home-enter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--book-tint);
+  color: var(--book-primary);
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.y13-home-enter:hover {
+  background: var(--book-primary);
+  color: var(--book-on-primary);
+}
+
+.y13-home-lesson-title {
+  margin: 12px 0 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 4px;
+  line-height: 1.35;
+}
+
+.y13-home-book-tag {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--book-primary);
+}
+
+.y13-home-sub-ja {
+  font-family: var(--book-ja);
+  font-size: clamp(1.15rem, 2.5vw, 1.38rem);
+  font-weight: 600;
+  color: var(--book-ink);
+  overflow-wrap: anywhere;
+}
+
+.y13-home-modules {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.y13-home-modules[data-count="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.y13-home-mod-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 1px solid var(--book-line);
+  border-radius: 11px;
+  background: var(--book-paper);
+  color: var(--book-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.y13-home-mod-link svg {
+  color: var(--book-primary);
+  flex: 0 0 auto;
+}
+
+.y13-home-mod-arrow {
+  display: none;
+  margin-left: auto;
+  color: var(--book-muted);
+}
+
+.y13-home-mod-link:hover {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+  color: var(--book-primary);
+}
+
+/* Standalone Resume Row */
+.y13-resume-bar {
+  margin-top: 12px;
+}
+
+.y13-resume-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--book-line);
+  border-radius: 12px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+  text-decoration: none;
+}
+
+.y13-resume-link:hover {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
+}
+
+.y13-resume-tag {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--book-tint);
+  color: var(--book-primary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.y13-resume-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.y13-resume-arrow {
+  flex: 0 0 auto;
+  color: var(--book-primary);
+  font-weight: 700;
+}
+
+/* Book-Grouped Compact Lesson Directory */
+.y13-dir-groups {
+  display: grid;
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.y13-dir-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-inline: 2px;
+}
+
+.y13-dir-group-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--book-primary);
+}
+
+.y13-dir-group-head span {
+  font-size: 0.8rem;
+  color: var(--book-muted);
+}
+
+.y13-dir-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--book-surface);
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  overflow: hidden;
+}
+
+.y13-dir-list li + li {
+  border-top: 1px solid var(--book-line);
+}
+
+.y13-dir-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  color: var(--book-ink);
+  text-decoration: none;
+}
+
+.y13-dir-row:hover {
+  background: var(--book-tint);
+}
+
+.y13-dir-num {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--book-primary);
+  white-space: nowrap;
+}
+
+.y13-dir-sub {
+  min-width: 0;
+  font-family: var(--book-ja);
+  font-size: 0.92rem;
+  color: var(--book-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.y13-dir-counts {
+  font-size: 0.78rem;
+  color: var(--book-muted);
+  white-space: nowrap;
+}
+
+.y13-dir-arrow {
+  color: var(--book-muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 600px) {
+  .y13-home-picker {
+    padding: 14px;
+  }
+  .y13-home-modules,
+  .y13-home-modules[data-count="5"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .y13-home-mod-link {
+    justify-content: flex-start;
+    padding: 9px 12px;
+  }
+  .y13-home-mod-arrow {
+    display: inline;
+  }
+  .y13-resume-link {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .y13-resume-text {
+    flex-basis: 100%;
+    white-space: normal;
+  }
+  .y13-resume-arrow {
+    display: none;
+  }
+  .y13-dir-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 2px;
+    padding: 10px 12px;
+  }
+  .y13-dir-counts {
+    grid-column: 1 / 3;
+    font-size: 0.74rem;
+  }
+  .y13-dir-arrow {
+    grid-row: 1 / 3;
+    grid-column: 3;
+  }
+}
