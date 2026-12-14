@@ -66,6 +66,28 @@ const Y3_INTERMEDIATE_LISTENING = Object.freeze({
 
 export const getY3IntermediateListeningMeta = key => Y3_INTERMEDIATE_LISTENING[key] || null;
 
+const Y3_BEGINNER2_DIALOGUE_URL = key => {
+  const m = /^y3-beginner-2-l(4[1-9]|50)$/.exec(key || '');
+  return m ? `https://japanese-study-sync-readers.web.app/lesson-${m[1]}-dialogue.json` : '';
+};
+
+function renderDialogueTokens(tokens, showFurigana) {
+  if (!Array.isArray(tokens)) return '';
+  return tokens.map(t => {
+    if (typeof t === 'string') return html(t);
+    if (t && typeof t === 'object' && typeof t.text === 'string') {
+      if (!showFurigana || !t.reading) return html(t.text);
+      return `<ruby>${html(t.text)}<rt>${html(t.reading)}</rt></ruby>`;
+    }
+    return '';
+  }).join('');
+}
+
+function dialoguePlainText(tokens) {
+  if (!Array.isArray(tokens)) return '';
+  return tokens.map(t => (typeof t === 'string' ? t : (t?.text || ''))).join('').replace(/\s+/g, '');
+}
+
 const SPEAKER_ICON_SVG = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
 
 export const isY13Lesson = lesson => Boolean(lesson && lesson.schoolYear >= 1 && lesson.schoolYear <= 3);
@@ -761,24 +783,130 @@ export function renderY13Study(host, {
     }
   } else if (type === 'listening') {
     const hasTextbookAudio = Boolean(module?.audioId || module?.online);
-    const sourceBadge = hasTextbookAudio ? '課本原聲' : '合成朗讀（原創練習）';
-    const sourceDesc = hasTextbookAudio
-      ? '本課提供課本原聲錄音，可配合下方練習重溫。'
-      : '本課暫無課本會話原聲，以下為系統合成朗讀與原創聆聽練習，並非課本原聲會話。';
+    const dialogueUrl = Y3_BEGINNER2_DIALOGUE_URL(lesson.key);
     const showExtendedReading = !isIntermediateBook(lesson) && Boolean(lesson.reading);
 
-    bodyEl.innerHTML = `<div class="y13-source-banner" data-audio-origin="${hasTextbookAudio ? 'textbook' : 'tts'}">
-        <span class="y13-status-pill ${hasTextbookAudio ? 'status-verified' : 'status-online'}">${sourceBadge}</span>
-        <p>${sourceDesc}</p>
-      </div>
-      ${showExtendedReading ? `<div class="y13-extended-card">
-        <div>
-          <strong>延伸閱讀</strong>
-          <p>以本課句型與生字編寫的原創閱讀短文與理解題。</p>
+    if (dialogueUrl) {
+      bodyEl.innerHTML = `<div class="y13-source-banner" data-audio-origin="textbook-text-tts">
+          <span class="y13-status-pill status-verified">課本會話</span>
+          <span class="y13-status-pill status-online">合成朗讀</span>
+          <p>收錄原課本「会話」全文、假名與繁中翻譯；點按每句喇叭以系統語音朗讀。</p>
         </div>
-        <a class="y13-link-btn" href="${lessonUrl(lesson.key, 'reading')}">前往延伸閱讀 →</a>
-      </div>` : ''}
-      <div id="lesson-module-content" class="y13-listening-mount"></div>`;
+        <div class="y13-dialogue-stage" data-y13-dialogue-stage>
+          <p class="y13-notice" role="status">正在載入課本會話…</p>
+        </div>
+        ${showExtendedReading ? `<div class="y13-extended-card">
+          <div>
+            <strong>延伸閱讀</strong>
+            <p>以本課句型與生字編寫的原創閱讀短文與理解題。</p>
+          </div>
+          <a class="y13-link-btn" href="${lessonUrl(lesson.key, 'reading')}">前往延伸閱讀 →</a>
+        </div>` : ''}
+        <details class="y13-source-disclosure">
+          <summary>原創聆聽練習</summary>
+          <div id="lesson-module-content" class="y13-listening-mount" style="margin-top:10px"></div>
+        </details>`;
+
+      const stageEl = bodyEl.querySelector('[data-y13-dialogue-stage]');
+      let showFurigana = true;
+      let showAllZh = false;
+      const peeked = new Set();
+      let dialogueData = null;
+
+      const renderDialogueStage = () => {
+        if (!dialogueData || !stageEl) return;
+        const lines = Array.isArray(dialogueData.lines) ? dialogueData.lines : [];
+        stageEl.innerHTML = `<div class="y13-dialogue-head">
+            <h2 class="y13-dialogue-title" lang="ja">${renderDialogueTokens(dialogueData.titleTokens, showFurigana) || html(dialogueData.title)}</h2>
+            <div class="y13-dialogue-pills">
+              <button type="button" class="y13-toggle-pill" data-dlg-furigana aria-pressed="${showFurigana}">假名</button>
+              <button type="button" class="y13-toggle-pill" data-dlg-zh aria-pressed="${showAllZh}">全文翻譯</button>
+            </div>
+          </div>
+          <div class="y13-dialogue-cards">
+            ${lines.map((ln, idx) => {
+              const showZh = showAllZh || peeked.has(idx);
+              const speakerHtml = (showFurigana && ln.speakerReading)
+                ? `<ruby>${html(ln.speaker)}<rt>${html(ln.speakerReading)}</rt></ruby>`
+                : html(ln.speaker);
+              const plain = dialoguePlainText(ln.tokens);
+              return `<article class="y13-dialogue-card">
+                <div class="y13-dialogue-card-top">
+                  <span class="y13-speaker-pill" lang="ja">${speakerHtml}</span>
+                  <div class="y13-vocab-actions">
+                    ${speak ? `<button type="button" class="y13-icon-btn" data-dlg-speak="${html(plain)}" aria-label="朗讀此句" title="合成朗讀">${SPEAKER_ICON_SVG}</button>` : ''}
+                    ${ln.zh ? `<button type="button" class="y13-mini-btn" data-dlg-peek="${idx}" aria-pressed="${showZh}">譯</button>` : ''}
+                  </div>
+                </div>
+                <p class="y13-dialogue-ja" lang="ja">${renderDialogueTokens(ln.tokens, showFurigana)}</p>
+                ${ln.zh ? `<p class="y13-dialogue-zh"${showZh ? '' : ' hidden'}>${html(ln.zh)}</p>` : ''}
+              </article>`;
+            }).join('')}
+          </div>
+          ${dialogueData.printedPage ? `<p class="y13-dialogue-page-note">來源：大家的日本語 初級 II（第二版）第 ${dialogueData.lesson} 課「会話」・原書第 ${dialogueData.printedPage} 頁</p>` : ''}`;
+      };
+
+      stageEl?.addEventListener('click', event => {
+        if (event.target.closest('[data-dlg-furigana]')) {
+          showFurigana = !showFurigana;
+          renderDialogueStage();
+          return;
+        }
+        if (event.target.closest('[data-dlg-zh]')) {
+          showAllZh = !showAllZh;
+          if (!showAllZh) peeked.clear();
+          renderDialogueStage();
+          return;
+        }
+        const peekBtn = event.target.closest('[data-dlg-peek]');
+        if (peekBtn) {
+          const idx = Number(peekBtn.dataset.dlgPeek);
+          if (peeked.has(idx)) peeked.delete(idx);
+          else peeked.add(idx);
+          renderDialogueStage();
+          return;
+        }
+        const speakBtn = event.target.closest('[data-dlg-speak]');
+        if (speakBtn) {
+          speak?.(speakBtn.dataset.dlgSpeak);
+        }
+      }, { signal });
+
+      fetch(dialogueUrl, { cache: 'no-cache', mode: 'cors', credentials: 'omit', signal })
+        .then(res => (res.ok ? res.json() : null))
+        .then(json => {
+          if (signal.aborted) return;
+          if (!json || !Array.isArray(json.lines)) {
+            stageEl.innerHTML = '<p class="y13-notice">暫未能載入課本會話，請稍後重試。</p>';
+            return;
+          }
+          dialogueData = json;
+          renderDialogueStage();
+        })
+        .catch(() => {
+          if (!signal.aborted && stageEl) {
+            stageEl.innerHTML = '<p class="y13-notice">暫未能載入課本會話（需連線），可先使用下方原創練習。</p>';
+          }
+        });
+    } else {
+      const sourceBadge = hasTextbookAudio ? '課本原聲' : '合成朗讀（原創練習）';
+      const sourceDesc = hasTextbookAudio
+        ? '本課提供課本原聲錄音，可配合下方練習重溫。'
+        : '本課暫無課本會話原聲，以下為系統合成朗讀與原創聆聽練習，並非課本原聲會話。';
+
+      bodyEl.innerHTML = `<div class="y13-source-banner" data-audio-origin="${hasTextbookAudio ? 'textbook' : 'tts'}">
+          <span class="y13-status-pill ${hasTextbookAudio ? 'status-verified' : 'status-online'}">${sourceBadge}</span>
+          <p>${sourceDesc}</p>
+        </div>
+        ${showExtendedReading ? `<div class="y13-extended-card">
+          <div>
+            <strong>延伸閱讀</strong>
+            <p>以本課句型與生字編寫的原創閱讀短文與理解題。</p>
+          </div>
+          <a class="y13-link-btn" href="${lessonUrl(lesson.key, 'reading')}">前往延伸閱讀 →</a>
+        </div>` : ''}
+        <div id="lesson-module-content" class="y13-listening-mount"></div>`;
+    }
 
     bottomEl.innerHTML = `<div class="y13-action-bar">
         <button type="button" class="y13-secondary-btn" data-open-lesson-cards>本課溫習卡</button>

@@ -1533,3 +1533,76 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
   justify-content: center;
   min-height: 40px;
 }
+
+/* Year 3 Beginner II Textbook Dialogue Cards */
+.y13-dialogue-stage {
+  margin-bottom: 16px;
+}
+.y13-dialogue-head {
+  text-align: center;
+  margin-bottom: 14px;
+}
+.y13-dialogue-title {
+  margin: 4px 0 10px;
+  font-family: var(--book-ja);
+  font-size: calc(1.38rem * var(--jpy5-scale));
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--book-ink);
+}
+.y13-dialogue-pills {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.y13-dialogue-cards {
+  display: grid;
+  gap: 10px;
+}
+.y13-dialogue-card {
+  padding: 14px 16px;
+  background: var(--book-surface);
+  border: 1px solid var(--book-line);
+  border-radius: var(--book-radius);
+  box-shadow: var(--book-shadow);
+}
+.y13-dialogue-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.y13-speaker-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: var(--book-tint);
+  color: var(--book-primary);
+  font-family: var(--book-ja);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.y13-dialogue-ja {
+  margin: 0;
+  font-family: var(--book-ja);
+  font-size: calc(1.12rem * var(--jpy5-scale));
+  line-height: 1.9;
+  color: var(--book-ink);
+  overflow-wrap: anywhere;
+}
+.y13-dialogue-zh {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--book-line);
+  font-size: calc(0.9rem * var(--jpy5-scale));
+  line-height: 1.6;
+  color: var(--book-muted);
+}
+.y13-dialogue-page-note {
+  margin: 10px 2px 0;
+  font-size: 0.78rem;
+  color: var(--book-muted);
+}
