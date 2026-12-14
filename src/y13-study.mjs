@@ -66,8 +66,8 @@ const Y3_INTERMEDIATE_LISTENING = Object.freeze({
 
 export const getY3IntermediateListeningMeta = key => Y3_INTERMEDIATE_LISTENING[key] || null;
 
-const Y3_BEGINNER2_DIALOGUE_URL = key => {
-  const m = /^y3-beginner-2-l(4[1-9]|50)$/.exec(key || '');
+const Y13_BEGINNER_DIALOGUE_URL = key => {
+  const m = /^y[23]-beginner-[12]-l(2[1-9]|3[0-9]|4[0-9]|50)$/.exec(key || '');
   return m ? `https://japanese-study-sync-readers.web.app/lesson-${m[1]}-dialogue.json` : '';
 };
 
@@ -783,7 +783,7 @@ export function renderY13Study(host, {
     }
   } else if (type === 'listening') {
     const hasTextbookAudio = Boolean(module?.audioId || module?.online);
-    const dialogueUrl = Y3_BEGINNER2_DIALOGUE_URL(lesson.key);
+    const dialogueUrl = Y13_BEGINNER_DIALOGUE_URL(lesson.key);
     const showExtendedReading = !isIntermediateBook(lesson) && Boolean(lesson.reading);
 
     if (dialogueUrl) {
@@ -843,7 +843,7 @@ export function renderY13Study(host, {
               </article>`;
             }).join('')}
           </div>
-          ${dialogueData.printedPage ? `<p class="y13-dialogue-page-note">來源：大家的日本語 初級 II（第二版）第 ${dialogueData.lesson} 課「会話」・原書第 ${dialogueData.printedPage} 頁</p>` : ''}`;
+          ${dialogueData.printedPage ? `<p class="y13-dialogue-page-note">來源：大家的日本語 ${html(dialogueData.book || lesson.book)}（第二版）第 ${dialogueData.lesson} 課「会話」・原書第 ${dialogueData.printedPage} 頁</p>` : ''}`;
       };
 
       stageEl?.addEventListener('click', event => {
