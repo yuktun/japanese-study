@@ -104,7 +104,7 @@ function partialRange(value, size) {
 }
 
 export async function createLocalServer({
-  root = fileURLToPath(new URL('..', import.meta.url)), privateRoot, port = 8765
+  root = fileURLToPath(new URL('..', import.meta.url)), privateRoot, dialogueRoot, port = 8765
 } = {}) {
   const publicRoot = resolve(root);
   const sourceRoot = privateRoot && resolve(privateRoot);
@@ -142,6 +142,13 @@ export async function createLocalServer({
       let asset = false;
       if (path === '/__local/runtime.json') {
         data = Buffer.from(JSON.stringify({ local: true, syncEnabled: false }));
+        type = TYPES['.json'];
+      } else if (dialogueRoot && path.startsWith('/__local/dialogue/')) {
+        const match = /^\/__local\/dialogue\/(y[123]-beginner-[12]-l(\d{2}))\.json$/.exec(path);
+        if (!match) return deny(404);
+        const file = await safeFile(resolve(dialogueRoot), `lesson-${match[2]}-dialogue.json`);
+        data = await readFile(file);
+        if (JSON.parse(data).key !== match[1]) return deny(404);
         type = TYPES['.json'];
       } else if (path === '/__local/catalog.json') {
         data = Buffer.from(JSON.stringify(projectCatalog(await readManifest())));
@@ -203,7 +210,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   };
   const privateRoot = arg('--private-root') || process.env.JP_STUDY_PRIVATE_ROOT
     || (process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'JapaneseStudy', 'private') : undefined);
-  const server = await createLocalServer({ privateRoot, port: Number(arg('--port') || 8765) });
+  const server = await createLocalServer({ privateRoot, dialogueRoot: arg('--dialogue-root'), port: Number(arg('--port') || 8765) });
   console.log(`Japanese Study local preview: http://127.0.0.1:${server.address().port}/#/courses`);
   console.log('Local preview: account sync disabled; private sources remain outside the repository.');
 }

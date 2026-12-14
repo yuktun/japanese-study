@@ -313,7 +313,7 @@
     "schoolYear": 2,
     "book": "初級 I",
     "lesson": 24,
-    "kana": "母の日",
+    "kana": "ははのひ",
     "meaningZh": "母親節",
     "category": "其他",
     "source": {
@@ -323,6 +323,7 @@
     },
     "sourceText": "母の日 - 母親節",
     "sourceOrder": 18,
-    "section": "其他"
+    "section": "其他",
+    "kanji": "母の日"
   }
 ]

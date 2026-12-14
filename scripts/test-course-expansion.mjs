@@ -33,7 +33,7 @@ for (const lesson of catalog) {
   const { reading, listening } = lesson.modules;
   const year4 = lesson.schoolYear === 4;
   assert.equal(statusLabel(reading), '原創練習');
-  assert.equal(statusLabel(listening), lesson.key === 'y4-intermediate-1-l05' ? '線上可用' : '原創練習');
+  assert.equal(statusLabel(listening), year4 ? '線上可用' : '原創練習');
   assert.equal(lesson.reading, `./data/reading/${lesson.key}.json`);
   const lessonReading = await json(`../${lesson.reading.slice(2)}`);
   assert.ok(validateReadingPractice(lessonReading, lesson.key), lesson.key);
@@ -110,6 +110,10 @@ const bank = buildQuestionBank(catalog, records);
 const items = new Map(records.map(item => [item.id, item]));
 const questions = new Map(bank.map(question => [question.id, question]));
 assert.equal(questions.size, bank.length, 'question IDs are unique');
+const allExamples = node => [
+  ...(node.examples || []), ...(node.subpatterns || []).flatMap(allExamples),
+  ...(node.children || []).flatMap(allExamples)
+];
 for (const question of bank) {
   assert.ok(validQuestion(question));
   assert.equal(question.contentSource, 'ai_derived');
@@ -118,12 +122,38 @@ for (const question of bank) {
   assert.equal(lessonKey(source), question.lessonKey);
   assert.equal(lessonKey(exampleSource), question.lessonKey);
   assert.equal(question.exampleModule, exampleSource.type);
-  assert.ok(exampleSource.examples.some(example => example.ja === question.example.ja && example.zh === question.example.zh),
-    'feedback preserves a translated, sentence-length example from the same lesson');
+  if (question.evidenceType === 'word') {
+    assert.equal(exampleSource.type, 'vocabulary');
+    assert.equal(source, exampleSource);
+    assert.deepEqual(question.example, { ja: source.kanji || source.kana, zh: source.meaningZh });
+  } else {
+    assert.ok(allExamples(exampleSource).some(example =>
+      example.ja === question.example.ja && example.zh === question.example.zh),
+    'feedback preserves the translated school example');
+    if (question.example.ja.includes('×')) assert.match(question.explanationZh, /錯誤示範/);
+  }
+  if (question.id.startsWith('cloze-')) {
+    const answer = question.options.find(o => o.id === question.answerId).text;
+    assert.ok(question.example.ja.includes(question.prompt.split('\n')[0].slice('依教材原句填空。'.length).replace('（　）', answer)));
+  }
 }
+assert.equal(bank.filter(q => q.id.startsWith('cloze-')).length, 17);
+assert.equal(questions.get('original-v1-y1-l01-v007').example.ja, '社員');
+assert.equal(questions.get('original-v1-y1-l02-v037').example.ja, 'あ');
+assert.equal(questions.get('original-v1-y2-l30-v040').example.ja, '雨がまだ降っています。');
+assert.ok(bank.some(q => q.sourceId === 'y3-l50-g001' && q.id.startsWith('nested-')));
+assert.ok(bank.some(q => q.sourceId.startsWith('y2-l29-v')));
 const random = () => 0.5;
 for (const lesson of catalog) {
   const session = startSession(null, bank, { lessonKey: lesson.key, random }).session;
+  if (lesson.book.startsWith('初級')) {
+    const pool = bank.filter(q => q.lessonKey === lesson.key);
+    assert.ok(pool.length >= 30, lesson.key);
+    assert.deepEqual(new Set(session.ids.map(id => questions.get(id).module)), new Set(['grammar', 'vocabulary']));
+    assert.equal(new Set(pool.map(q => q.prompt)).size, pool.length, lesson.key);
+    const again = startSession({ version: 1, session }, bank, { lessonKey: lesson.key, random });
+    assert.ok(again.session.ids.every(id => !session.ids.includes(id)));
+  }
   assert.equal(new Set(session.ids).size, 5);
   assert.ok(session.ids.every(id => questions.get(id).lessonKey === lesson.key));
 }
@@ -168,4 +198,4 @@ reviewCards[cardId].lastReviewed = '2026-12-02T12:34:56Z';
 assert.equal(startSession(state, bank, { wrongOnly: true, reviewCards, random }).session.supplementIds.length, 4,
   'a newly missed flashcard becomes eligible again');
 
-console.log(`Course expansion passed: ${catalog.length} lessons, ${bank.length} questions with school sentence feedback, five per lesson, and independent progress.`);
+console.log(`Course expansion passed: ${catalog.length} lessons, ${bank.length} questions with school vocabulary or sentence feedback, five per lesson, and independent progress.`);

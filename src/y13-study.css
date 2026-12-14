@@ -937,6 +937,13 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
   background: var(--book-surface);
 }
 
+.y13-dialogue-nav + .y13-source-banner {
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
 .y13-source-banner p {
   margin: 0;
   font-size: 0.85rem;
@@ -1177,14 +1184,16 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
 }
 
 .y13-year-pills {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  flex-wrap: wrap;
   margin: 0;
 }
 
 .y13-year-pills .course-year-card {
   display: inline-flex;
+  justify-content: center;
+  white-space: nowrap;
   align-items: center;
   gap: 5px;
   min-height: 36px;
@@ -1230,7 +1239,7 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
 }
 
 .y13-home-select {
-  flex: 1 1 220px;
+  flex: 1 1 0;
   min-width: 0;
   min-height: 42px;
   padding: 7px 12px;
@@ -1267,9 +1276,8 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
   margin: 12px 0 14px;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 10px;
-  row-gap: 4px;
+  flex-direction: column;
+  row-gap: 6px;
   line-height: 1.35;
 }
 
@@ -1451,10 +1459,50 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
   font-family: var(--book-ja);
   font-size: 0.92rem;
   color: var(--book-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
+
+.y13-dir-sub small {
+  display: block;
+  margin-top: 3px;
+  font: 0.8rem/1.5 var(--book-sans);
+  color: var(--book-muted);
+}
+
+@media (max-width: 540px), (min-width: 781px) and (max-width: 860px) {
+  .y13-year-pills {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.y13-dialogue-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 16px;
+  background: var(--book-tint);
+  border: 1px solid var(--book-line);
+  border-radius: 14px;
+}
+
+.y13-dialogue-nav a {
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  color: var(--book-ink);
+  font: 700 clamp(0.8rem, 3.8vw, 0.95rem)/1.4 var(--book-sans);
+  text-decoration: none;
+  border-radius: 10px;
+}
+
+.y13-dialogue-nav a[aria-current] {
+  background: var(--book-primary);
+  color: var(--book-on-primary);
+}
+
+.y13-example-ja { white-space: pre-line; }
 
 .y13-dir-counts {
   font-size: 0.78rem;
@@ -1468,6 +1516,8 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
 }
 
 @media (max-width: 600px) {
+  .y13-home-enter { padding-inline: 9px; }
+  .y13-home-select { padding-inline: 8px; }
   .y13-home-picker {
     padding: 14px;
   }
@@ -1499,7 +1549,7 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
     padding: 10px 12px;
   }
   .y13-dir-counts {
-    grid-column: 1 / 3;
+    grid-column: 2;
     font-size: 0.74rem;
   }
   .y13-dir-arrow {
@@ -1605,4 +1655,14 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
   margin: 10px 2px 0;
   font-size: 0.78rem;
   color: var(--book-muted);
+}
+
+#unified-reading-entry .y13-dialogue-nav {
+  width: min(760px, calc(100% - 28px));
+  margin: 12px auto;
+}
+
+#unified-reading-entry [data-reading-origin] {
+  color: var(--book-primary);
+  font: 700 0.82rem/1.6 var(--book-sans);
 }

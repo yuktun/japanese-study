@@ -71,6 +71,17 @@ const Y13_BEGINNER_DIALOGUE_URL = key => {
   return m ? `https://japanese-study-sync-readers.web.app/lesson-${m[1]}-dialogue.json` : '';
 };
 
+export function dialogueNav(lesson, active) {
+  const sections = [
+    ['dialogue', '課本會話', lessonUrl(lesson.key, 'listening')],
+    ['reading', '延伸閱讀', lessonUrl(lesson.key, 'reading')],
+    ['practice', '原創聆聽', lessonUrl(lesson.key, 'listening', 'practice')]
+  ];
+  return `<nav class="y13-dialogue-nav" aria-label="會話與延伸練習">
+    ${sections.map(([id, title, href]) => `<a href="${href}"${active === id ? ' aria-current="page"' : ''}>${title}</a>`).join('')}
+  </nav>`;
+}
+
 function renderDialogueTokens(tokens, showFurigana) {
   if (!Array.isArray(tokens)) return '';
   return tokens.map(t => {
@@ -95,7 +106,7 @@ export const isIntermediateBook = lesson => Boolean(lesson?.book?.startsWith('�
 
 export function lessonTitleFor(lesson) {
   if (!lesson) return '';
-  return Y3_INTERMEDIATE_TITLES[lesson.key] || getIntermediateReadingLesson(lesson.key)?.title || '';
+  return Y13_DIRECTORY_META[lesson.key]?.title || Y3_INTERMEDIATE_TITLES[lesson.key] || getIntermediateReadingLesson(lesson.key)?.title || '';
 }
 
 export function lessonNeighbourSubtitle(other, current) {
@@ -132,18 +143,33 @@ function normalizeCompact(text) {
   return String(text || '').replace(/[\s\u3000・、。,.()（）「」『』\[\]]/g, '').trim();
 }
 
-export function extractGrammarHeading(pattern) {
+const grammarTitles = {
+  "y1-l15-g001": "Vて形＋います",
+  "y1-l16-g001": "Vて、Vて、それから～",
+  "y2-l28-g001": "Vます形去ます＋ながら",
+  "y2-l30-g001": "他動詞て形＋あります",
+  "y2-l32-g001": "Vた／Vない＋ほうがいいです",
+  "y2-l34-g001": "Vた／Nの＋とおりに",
+  "y2-l36-g001": "V辭書形／Vない＋ように",
+  "y2-l39-g001": "～て／～で（原因）",
+  "y3-l43-g001": "～そうです（看起來／快要）",
+  "y3-l47-g001": "～そうです（聽說）",
+  "y2-l25-g001": "～たら（條件）",
+  "y2-l25-g003": "～ても・～でも（讓步）"
+};
+
+export function extractGrammarHeading(pattern, id) {
   const raw = String(pattern || '').trim();
-  const match = raw.match(/^[｛{][^｝}]+[｝}]\s*[＋+]\s*(.+?)[。．]?$/);
-  if (match && match[1]) {
-    const ending = match[1].trim();
-    if (ending.length >= 1 && ending.length <= 18) {
-      const shortTitle = /^[～〜…・]/.test(ending) ? ending : `～${ending}`;
-      return { shortTitle, formation: raw };
-    }
-  }
-  return { shortTitle: raw, formation: '' };
+  const title = grammarTitles[id];
+  return { shortTitle: title || raw, formation: title && title !== raw ? raw : '' };
 }
+
+function nestedExamples(node) {
+  return [...(node.examples || []), ...(node.children || []).flatMap(nestedExamples)];
+}
+
+const exampleKey = ex => normalizeCompact(typeof ex === 'string' ? ex : ex.ja || ex.text);
+const searchKey = text => String(text || '').normalize('NFKC').replace(/\s+/g, '').toLowerCase();
 
 function deduplicateGrammarExplanations(meaningZh, explanationZh) {
   const m = String(meaningZh || '').trim();
@@ -241,14 +267,18 @@ function renderSubpatternNode(node, { depth = 0, openByDefault = false, hideZh =
   </details>`;
 }
 
-export function renderY13Header(lesson, catalog, activeModule, { title } = {}) {
+export function renderY13Header(lesson, catalog, activeModule, { title, section } = {}) {
   const yearLessons = (catalog || []).filter(entry => entry.schoolYear === lesson.schoolYear);
   const books = [...new Set(yearLessons.map(entry => entry.book))];
   const shortTitle = title || lessonTitleFor(lesson);
   const tabs = y13ModuleEntries(lesson);
-  const targetModuleFor = entry => {
-    if (activeModule === 'reading' && !isIntermediateBook(entry)) return 'listening';
-    return activeModule;
+  const targetUrl = entry => {
+    if (activeModule === 'reading' && !isIntermediateBook(entry)) return lessonUrl(entry.key, 'listening');
+    if (activeModule === 'listening' && !isIntermediateBook(entry)) {
+      if (section === 'reading') return lessonUrl(entry.key, 'reading');
+      if (section === 'practice') return lessonUrl(entry.key, 'listening', 'practice');
+    }
+    return lessonUrl(entry.key, activeModule);
   };
 
   return `<header class="y13-study-header" data-y13-header>
@@ -268,7 +298,7 @@ export function renderY13Header(lesson, catalog, activeModule, { title } = {}) {
             return `<p class="y13-menu-book">${html(book)}</p>
               ${entries.map(entry => {
                 const entryTitle = lessonTitleFor(entry);
-                return `<a href="${lessonUrl(entry.key, targetModuleFor(entry))}"${entry.key === lesson.key ? ' aria-current="page"' : ''}>
+                return `<a href="${targetUrl(entry)}"${entry.key === lesson.key ? ' aria-current="page"' : ''}>
                   <span>第 ${entry.lesson} 課</span>
                   ${entryTitle ? `<span lang="ja">${html(entryTitle)}</span>` : `<span class="y13-menu-book-sub">${html(entry.book)}</span>`}
                 </a>`;
@@ -334,11 +364,11 @@ export function bindY13Header(root, { signal, onOpenTools, onSizeChange } = {}) 
   });
 }
 
-function renderNeighbourNav(lesson, previousLesson, nextLesson, moduleType) {
+function renderNeighbourNav(lesson, previousLesson, nextLesson, moduleType, section) {
   const linkFor = (other, label) => {
     if (!other) return '';
     const targetMod = moduleType === 'reading' && !isIntermediateBook(other) ? 'listening' : moduleType;
-    return `<a class="y13-neighbour-link" href="${lessonUrl(other.key, targetMod)}">
+    return `<a class="y13-neighbour-link" href="${lessonUrl(other.key, targetMod, !isIntermediateBook(other) && section === 'practice' ? section : null)}">
       <span class="y13-neighbour-dir">${label}</span>
       <span class="y13-neighbour-title">${html(lessonNeighbourSubtitle(other, lesson))}</span>
     </a>`;
@@ -380,6 +410,7 @@ export function renderY13Study(host, {
   savePosition,
   speak,
   startLessonExercises,
+  localPreview,
   mountListening
 }) {
   const controller = new AbortController();
@@ -392,7 +423,7 @@ export function renderY13Study(host, {
   root.dataset.lessonKey = lesson.key;
   root.dataset.module = type;
 
-  root.innerHTML = `${renderY13Header(lesson, catalog, type)}
+  root.innerHTML = `${renderY13Header(lesson, catalog, type, { section: itemId })}
     <div class="y13-main">
       <div class="y13-prose" data-y13-body></div>
       <div class="y13-prose y13-bottom-block" data-y13-bottom></div>
@@ -413,14 +444,10 @@ export function renderY13Study(host, {
     let cardFlipped = false;
 
     const renderVocab = () => {
-      const normalizedQuery = query.trim().toLowerCase();
+      const normalizedQuery = searchKey(query);
       const filtered = normalizedQuery
-        ? records.filter(r =>
-            String(r.kanji || '').toLowerCase().includes(normalizedQuery)
-            || String(r.kana || '').toLowerCase().includes(normalizedQuery)
-            || String(r.meaningZh || '').toLowerCase().includes(normalizedQuery)
-            || String(r.category || '').toLowerCase().includes(normalizedQuery)
-          )
+        ? records.filter(r => [r.kanji, r.kana, r.meaningZh, r.category]
+          .some(field => searchKey(field).includes(normalizedQuery)))
         : records;
 
       const segHtml = `<div class="y13-segmented" role="tablist" aria-label="生字檢視方式">
@@ -461,12 +488,16 @@ export function renderY13Study(host, {
             }).join('')}</ul>`
           : '<p class="y13-empty">找不到符合搜尋條件的生字。</p>';
 
-        bodyEl.innerHTML = `${segHtml}
-          <div class="y13-search-bar">
-            <input type="search" data-vocab-search value="${html(query)}" placeholder="搜尋假名、漢字或中文（共 ${records.length} 詞）" aria-label="搜尋本課生字">
-            ${query ? `<button type="button" class="y13-clear-btn" data-vocab-clear aria-label="清除搜尋">清除</button>` : ''}
-          </div>
-          ${rowsHtml}`;
+        if (!bodyEl.querySelector('[data-vocab-search]')) {
+          bodyEl.innerHTML = `${segHtml}
+            <div class="y13-search-bar">
+              <input type="search" data-vocab-search value="${html(query)}" placeholder="搜尋假名、漢字或中文（共 ${records.length} 詞）" aria-label="搜尋本課生字">
+              <button type="button" class="y13-clear-btn" data-vocab-clear aria-label="清除搜尋">清除</button>
+            </div>
+            <div data-vocab-results></div>`;
+        }
+        bodyEl.querySelector('[data-vocab-clear]').hidden = !query;
+        bodyEl.querySelector('[data-vocab-results]').innerHTML = rowsHtml;
       } else {
         const total = records.length;
         const card = records[cardIndex] || null;
@@ -502,19 +533,15 @@ export function renderY13Study(host, {
             </div>
           </div>` : '<p class="y13-empty">本課暫無生字卡片。</p>'}`;
       }
-
-      const searchInput = bodyEl.querySelector('[data-vocab-search]');
-      searchInput?.addEventListener('input', event => {
-        query = event.target.value;
-        const pos = event.target.selectionStart;
-        renderVocab();
-        const nextInput = bodyEl.querySelector('[data-vocab-search]');
-        if (nextInput) {
-          nextInput.focus();
-          if (typeof pos === 'number') nextInput.setSelectionRange(pos, pos);
-        }
-      });
     };
+
+    const filterVocab = event => {
+      if (!event.target.matches('[data-vocab-search]') || event.isComposing) return;
+      query = event.target.value;
+      renderVocab();
+    };
+    bodyEl.addEventListener('input', filterVocab, { signal });
+    bodyEl.addEventListener('compositionend', filterVocab, { signal });
 
     bodyEl.addEventListener('click', event => {
       const tab = event.target.closest('[data-vocab-view]');
@@ -529,6 +556,9 @@ export function renderY13Study(host, {
       }
       if (event.target.closest('[data-vocab-clear]')) {
         query = '';
+        const input = bodyEl.querySelector('[data-vocab-search]');
+        input.value = '';
+        input.focus();
         renderVocab();
         return;
       }
@@ -618,11 +648,13 @@ export function renderY13Study(host, {
         </div>`;
 
         const cardsHtml = records.map((item, idx) => {
-          const { shortTitle, formation } = extractGrammarHeading(item.pattern);
+          const { shortTitle, formation } = extractGrammarHeading(item.pattern, item.id);
           const { lead, detail } = deduplicateGrammarExplanations(item.meaningZh, item.explanationZh);
-          const firstExInfo = findFirstExample(item);
           const hasSubpatterns = Array.isArray(item.subpatterns) && item.subpatterns.length > 0;
-          const remainingExamples = !hasSubpatterns && Array.isArray(item.examples) ? item.examples.slice(1) : [];
+          const inSections = new Set((item.subpatterns || []).flatMap(nestedExamples).map(exampleKey));
+          const main = (item.examples || []).filter(ex => !inSections.has(exampleKey(ex)));
+          const leadExample = hasSubpatterns ? null : main.shift();
+          const remainingExamples = main;
           const hasNestedChildren = hasSubpatterns && item.subpatterns.some(s => Array.isArray(s.children) && s.children.length);
           const extraFields = ['table', 'comparison', 'transformations', 'reference', 'sections', 'content']
             .filter(key => item[key]?.length || (item[key] && typeof item[key] === 'object'));
@@ -635,7 +667,7 @@ export function renderY13Study(host, {
             ${formation ? `<div class="y13-formation" lang="ja">${html(formation)}</div>` : ''}
             ${lead ? `<p class="y13-grammar-explain">${html(lead)}</p>` : ''}
             ${detail ? `<p class="y13-grammar-explain y13-grammar-explain-sub">${html(detail)}</p>` : ''}
-            ${firstExInfo ? `<div class="y13-lead-example">${renderExamplePair(firstExInfo.example, hideZh)}</div>` : ''}
+            ${leadExample ? `<div class="y13-lead-example">${renderExamplePair(leadExample, hideZh)}</div>` : ''}
             ${item.notes ? renderNotesBlock(item.notes) : ''}
             ${hasSubpatterns ? `<div class="y13-subpattern-list">
               ${item.subpatterns.map((sub, sIdx) => renderSubpatternNode(sub, {
@@ -686,7 +718,7 @@ export function renderY13Study(host, {
       } else {
         const total = records.length;
         const card = records[cardIndex] || null;
-        const heading = card ? extractGrammarHeading(card.pattern) : { shortTitle: '', formation: '' };
+        const heading = card ? extractGrammarHeading(card.pattern, card.id) : { shortTitle: '', formation: '' };
         const { lead } = card ? deduplicateGrammarExplanations(card.meaningZh, card.explanationZh) : { lead: '' };
         const firstEx = card ? findFirstExample(card)?.example : null;
 
@@ -786,26 +818,16 @@ export function renderY13Study(host, {
     const dialogueUrl = Y13_BEGINNER_DIALOGUE_URL(lesson.key);
     const showExtendedReading = !isIntermediateBook(lesson) && Boolean(lesson.reading);
 
-    if (dialogueUrl) {
-      bodyEl.innerHTML = `<div class="y13-source-banner" data-audio-origin="textbook-text-tts">
-          <span class="y13-status-pill status-verified">課本會話</span>
-          <span class="y13-status-pill status-online">合成朗讀</span>
-          <p>收錄原課本「会話」全文、假名與繁中翻譯；點按每句喇叭以系統語音朗讀。</p>
+    if (dialogueUrl && itemId === 'practice') {
+      bodyEl.innerHTML = `${dialogueNav(lesson, 'practice')}
+        <div id="lesson-module-content" class="y13-listening-mount" data-audio-origin="tts"></div>`;
+    } else if (dialogueUrl) {
+      bodyEl.innerHTML = `${dialogueNav(lesson, 'dialogue')}<div class="y13-source-banner" data-audio-origin="textbook-text-tts">
+          <p>課本原文 · 點按喇叭使用合成朗讀</p>
         </div>
         <div class="y13-dialogue-stage" data-y13-dialogue-stage>
           <p class="y13-notice" role="status">正在載入課本會話…</p>
-        </div>
-        ${showExtendedReading ? `<div class="y13-extended-card">
-          <div>
-            <strong>延伸閱讀</strong>
-            <p>以本課句型與生字編寫的原創閱讀短文與理解題。</p>
-          </div>
-          <a class="y13-link-btn" href="${lessonUrl(lesson.key, 'reading')}">前往延伸閱讀 →</a>
-        </div>` : ''}
-        <details class="y13-source-disclosure">
-          <summary>原創聆聽練習</summary>
-          <div id="lesson-module-content" class="y13-listening-mount" style="margin-top:10px"></div>
-        </details>`;
+        </div>`;
 
       const stageEl = bodyEl.querySelector('[data-y13-dialogue-stage]');
       let showFurigana = true;
@@ -825,7 +847,7 @@ export function renderY13Study(host, {
           </div>
           <div class="y13-dialogue-cards">
             ${lines.map((ln, idx) => {
-              const showZh = showAllZh || peeked.has(idx);
+              const showZh = showAllZh !== peeked.has(idx);
               const speakerHtml = (showFurigana && ln.speakerReading)
                 ? `<ruby>${html(ln.speaker)}<rt>${html(ln.speakerReading)}</rt></ruby>`
                 : html(ln.speaker);
@@ -854,7 +876,7 @@ export function renderY13Study(host, {
         }
         if (event.target.closest('[data-dlg-zh]')) {
           showAllZh = !showAllZh;
-          if (!showAllZh) peeked.clear();
+          peeked.clear();
           renderDialogueStage();
           return;
         }
@@ -863,7 +885,9 @@ export function renderY13Study(host, {
           const idx = Number(peekBtn.dataset.dlgPeek);
           if (peeked.has(idx)) peeked.delete(idx);
           else peeked.add(idx);
-          renderDialogueStage();
+          const visible = showAllZh !== peeked.has(idx);
+          peekBtn.setAttribute('aria-pressed', String(visible));
+          peekBtn.closest('article').querySelector('.y13-dialogue-zh').hidden = !visible;
           return;
         }
         const speakBtn = event.target.closest('[data-dlg-speak]');
@@ -872,12 +896,19 @@ export function renderY13Study(host, {
         }
       }, { signal });
 
-      fetch(dialogueUrl, { cache: 'no-cache', mode: 'cors', credentials: 'omit', signal })
-        .then(res => (res.ok ? res.json() : null))
+      const loadDialogue = async () => {
+        if (localPreview) {
+          const response = await fetch(`/__local/dialogue/${lesson.key}.json`, { cache: 'no-store', signal });
+          if (response.ok) return response.json();
+        }
+        const response = await fetch(dialogueUrl, { cache: 'no-cache', mode: 'cors', credentials: 'omit', signal });
+        return response.ok ? response.json() : null;
+      };
+      loadDialogue()
         .then(json => {
           if (signal.aborted) return;
-          if (!json || !Array.isArray(json.lines)) {
-            stageEl.innerHTML = '<p class="y13-notice">暫未能載入課本會話，請稍後重試。</p>';
+          if (json?.key !== lesson.key || !Array.isArray(json.lines) || !json.lines.length) {
+            stageEl.innerHTML = '<p class="y13-notice">未能載入課本會話，可先選上方的延伸閱讀或原創聆聽。</p>';
             return;
           }
           dialogueData = json;
@@ -885,7 +916,7 @@ export function renderY13Study(host, {
         })
         .catch(() => {
           if (!signal.aborted && stageEl) {
-            stageEl.innerHTML = '<p class="y13-notice">暫未能載入課本會話（需連線），可先使用下方原創練習。</p>';
+            stageEl.innerHTML = '<p class="y13-notice">暫未能載入課本會話（需連線），可先選上方的延伸閱讀或原創聆聽。</p>';
           }
         });
     } else {
@@ -912,20 +943,21 @@ export function renderY13Study(host, {
         <button type="button" class="y13-secondary-btn" data-open-lesson-cards>本課溫習卡</button>
         ${lesson.modules.exercises?.available ? `<a class="y13-link-btn" href="${lessonUrl(lesson.key, 'exercises')}">用五題重溫這課 →</a>` : ''}
       </div>
-      ${renderNeighbourNav(lesson, previousLesson, nextLesson, 'listening')}`;
+      ${renderNeighbourNav(lesson, previousLesson, nextLesson, 'listening', itemId)}`;
 
     bottomEl.querySelector('[data-open-lesson-cards]')?.addEventListener('click', () => {
       savePosition?.();
       openReview(lesson, 'listening');
     }, { signal });
 
-    if (typeof mountListening === 'function') {
-      void mountListening(bodyEl.querySelector('#lesson-module-content'));
+    const mount = bodyEl.querySelector('#lesson-module-content');
+    if (mount && typeof mountListening === 'function') {
+      void mountListening(mount);
     }
   } else if (type === 'exercises') {
     bodyEl.innerHTML = `<article class="y13-exercise-card">
         <p class="y13-exercise-meta">原創練習 · 可選題目 ${module?.count ?? 0} 題</p>
-        <p class="y13-exercise-desc">作答後可查看繁中解說、教材例句與原課連結。</p>
+        <p class="y13-exercise-desc">作答後可查看繁中解說、詞表或例句，再返回原課重溫。</p>
         <div class="y13-exercise-actions">
           <button type="button" class="y13-primary-btn" id="start-lesson-exercises" ${module?.available ? '' : 'disabled'}>開始本課五題</button>
           ${isIntermediateBook(lesson) && lesson.reading ? `<a class="y13-link-btn" href="${lessonUrl(lesson.key, 'reading')}?mode=questions">做本課閱讀理解 →</a>` : ''}
@@ -987,12 +1019,17 @@ export function renderY13CoursesHome(coursesPanel, { catalog, activeYear, recent
     return {
       v: lesson.modules?.vocabulary?.count || m?.v || 0,
       g: lesson.modules?.grammar?.count || m?.g || 0,
+      hint: m?.title ? m.s : '',
       s: lessonTitleFor(lesson) || m?.s || ''
     };
   };
 
   const defaultModFor = lesson => (isIntermediateBook(lesson) ? 'reading' : 'vocabulary');
-  const modLabel = (lesson, mod) => (!isIntermediateBook(lesson) && mod === 'listening' ? '會話' : (MODULES[mod] || mod));
+  const modLabel = (lesson, mod, item) => {
+    if (!isIntermediateBook(lesson) && mod === 'listening') return item === 'practice' ? '原創聆聽' : '課本會話';
+    if (!isIntermediateBook(lesson) && mod === 'reading') return '延伸閱讀';
+    return MODULES[mod] || mod;
+  };
 
   const renderPickerContent = lesson => {
     const meta = metaFor(lesson);
@@ -1000,7 +1037,8 @@ export function renderY13CoursesHome(coursesPanel, { catalog, activeYear, recent
     const defaultMod = defaultModFor(lesson);
     return {
       enterHref: lessonUrl(lesson.key, defaultMod),
-      titleHtml: `<span class="y13-home-book-tag">${html(lesson.book)} · 第 ${lesson.lesson} 課</span>${meta.s ? `<span class="y13-home-sub-ja" lang="ja">${html(meta.s)}</span>` : ''}`,
+      titleHtml: `<span class="y13-home-sub-ja" lang="ja">${html(meta.s)}</span>
+        ${meta.hint ? `<span class="y13-home-book-tag">${html(meta.hint)}</span>` : ''}`,
       modulesHtml: entries.map(([mod, label]) => `<a class="y13-home-mod-link" href="${lessonUrl(lesson.key, mod)}" data-module="${mod}">
         ${MODULE_ICONS[mod] || ''}<span>${label}</span><span class="y13-home-mod-arrow" aria-hidden="true">→</span>
       </a>`).join(''),
@@ -1032,8 +1070,7 @@ export function renderY13CoursesHome(coursesPanel, { catalog, activeYear, recent
           ${books.map(book => {
             const list = yearLessons.filter(l => l.book === book);
             return `<optgroup label="${html(book)}">${list.map(l => {
-              const m = metaFor(l);
-              const label = `第 ${l.lesson} 課${m.s ? ` · ${m.s}` : ''}`;
+              const label = `${l.book} · 第 ${l.lesson} 課`;
               return `<option value="${html(l.key)}"${l.key === initialLesson.key ? ' selected' : ''}>${html(label)}</option>`;
             }).join('')}</optgroup>`;
           }).join('')}
@@ -1049,7 +1086,7 @@ export function renderY13CoursesHome(coursesPanel, { catalog, activeYear, recent
     ${latestLesson ? `<section class="y13-resume-bar" data-course-nav="recent" aria-label="繼續上次學習">
       <a class="y13-resume-link" href="${lessonUrl(latest.key, latest.module, latest.itemId)}" data-resume-reader="${html(latest.readerPosition || '')}">
         <span class="y13-resume-tag">繼續上次${crossYear ? ` · 第 ${latestLesson.schoolYear} 學年` : ''}</span>
-        <strong class="y13-resume-text">${html(latestLesson.book)} 第 ${latestLesson.lesson} 課${latestTitle ? `・${html(latestTitle)}` : ''} · ${modLabel(latestLesson, latest.module)}</strong>
+        <strong class="y13-resume-text">${html(latestLesson.book)} 第 ${latestLesson.lesson} 課${latestTitle ? `・${html(latestTitle)}` : ''} · ${modLabel(latestLesson, latest.module, latest.itemId)}</strong>
         <span class="y13-resume-arrow" aria-hidden="true">→</span>
       </a>
     </section>` : ''}
@@ -1071,7 +1108,7 @@ export function renderY13CoursesHome(coursesPanel, { catalog, activeYear, recent
               return `<li>
                 <a class="y13-dir-row" href="${lessonUrl(l.key, defaultModFor(l))}" data-lesson-key="${html(l.key)}">
                   <span class="y13-dir-num">第 ${l.lesson} 課</span>
-                  <span class="y13-dir-sub" lang="ja">${html(m.s || l.book)}</span>
+                  <span class="y13-dir-sub" lang="ja">${html(m.s || l.book)}${m.hint ? `<small>${html(m.hint)}</small>` : ''}</span>
                   <span class="y13-dir-counts">${m.v} 詞 · ${m.g} 文法</span>
                   <span class="y13-dir-arrow" aria-hidden="true">→</span>
                 </a>

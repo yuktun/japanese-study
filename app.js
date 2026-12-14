@@ -28,7 +28,7 @@ async function loadCourseBoot(){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),16000);
   try{
-    const bundle=await publicJson('./data/course-boot.json?v=fast-study-1',controller.signal);
+    const bundle=await publicJson('./data/course-boot.json?v=beginner-review-2',controller.signal);
     if(bundle?.version!==1||!Array.isArray(bundle.manifest?.lessons)||!bundle.manifest.lessons.length||!bundle.groups){
       throw new Error('課程資料格式無效');
     }
@@ -329,7 +329,7 @@ function todayCounts(){const saved=readJsonStorage('jp-study-today',{});return s
 function todayCount(saved,key){return Number.isSafeInteger(saved[key])&&saved[key]>=0?saved[key]:0;}
 function incrementToday(){const key=localDateKey(),saved=todayCounts();saved[key]=todayCount(saved,key)+1;writeStorage('jp-study-today',JSON.stringify(saved));updateToday();}
 function updateToday(){$('#today-count').textContent=`${todayCount(todayCounts(),localDateKey())} 張`;}
-function normalizeSearch(value){return String(value??'').normalize('NFKC').toLocaleLowerCase();}
+function normalizeSearch(value){return String(value??'').normalize('NFKC').replace(/\s+/g,'').toLocaleLowerCase();}
 function searchableText(item){return normalizeSearch(studySearchText(item));}
 
 function sortedUnique(values){return [...new Set(values)].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));}
@@ -630,7 +630,13 @@ flashcard.addEventListener('pointercancel',()=>{flashcardSwipe.pointerId=null;})
 flashcard.addEventListener('click',()=>{if(flashcardSwipe.ignoreClick){flashcardSwipe.ignoreClick=false;return;}state.revealed?hideAnswer():revealCard();});
 $('#flashcard').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target===flashcard){event.preventDefault();state.revealed?hideAnswer():revealCard();}});
 $('#card-jump').addEventListener('change',event=>{const target=Math.max(1,Math.min(state.deck.length,Number(event.target.value)||1));state.index=target-1;state.revealed=false;renderCard();});
-$('#search-input').addEventListener('input',event=>{state.library.query=event.target.value;updateLibraryFilterControls();saveLibraryFilters();renderLibrary();});
+function updateLibrarySearch(event){
+  if(event.isComposing||state.library.query===event.target.value)return;
+  state.library.query=event.target.value;
+  updateLibraryFilterControls();saveLibraryFilters();renderLibrary();
+}
+$('#search-input').addEventListener('input',updateLibrarySearch);
+$('#search-input').addEventListener('compositionend',updateLibrarySearch);
 $$('.library-filter').forEach(root=>{
   const trigger=root.querySelector('.filter-trigger'),menu=root.querySelector('.filter-menu'),key=root.dataset.libraryFilter;
   trigger.addEventListener('click',()=>{const opening=menu.hidden;closeFilterMenus(root);menu.hidden=!opening;trigger.setAttribute('aria-expanded',String(opening));if(opening)menu.querySelector('input,button')?.focus();});

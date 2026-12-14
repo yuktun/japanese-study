@@ -41,7 +41,7 @@
     "book": "初級 II",
     "lesson": 32,
     "sourceOrder": 2,
-    "pattern": "｛Ｖ・い形：普通形／な形・Ｎ：普通形（～だ）｝＋でしょう。",
+    "pattern": "｛Ｖ・い形：普通形／な形・Ｎ：普通形（現在肯定去掉だ）｝＋でしょう。",
     "source": {
       "type": "school_pdf",
       "filename": "g_1_32.pdf"
@@ -77,7 +77,7 @@
     "book": "初級 II",
     "lesson": 32,
     "sourceOrder": 3,
-    "pattern": "｛Ｖ・い形：普通形／な形・Ｎ：普通形（～だ）｝＋かもしれません。",
+    "pattern": "｛Ｖ・い形：普通形／な形・Ｎ：普通形（現在肯定去掉だ）｝＋かもしれません。",
     "source": {
       "type": "school_pdf",
       "filename": "g_1_32.pdf"

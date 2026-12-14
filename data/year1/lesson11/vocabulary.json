@@ -40,7 +40,7 @@
     "schoolYear": 1,
     "book": "初級 I",
     "lesson": 11,
-    "kana": "かかります [お金／時間が～]",
+    "kana": "かかります",
     "meaningZh": "花費 (金錢或時間)",
     "category": "動詞",
     "source": {
@@ -50,7 +50,8 @@
     },
     "sourceText": "かかります [お金／時間が～] - 花費 (金錢或時間)",
     "sourceOrder": 3,
-    "section": "動詞"
+    "section": "動詞",
+    "notes": "搭配　お金がかかります／時間がかかります。"
   },
   {
     "id": "y1-l11-v004",

@@ -127,8 +127,8 @@
     "schoolYear": 3,
     "book": "初級 II",
     "lesson": 50,
-    "kana": "伺う",
-    "meaningZh": "聼、詢問、拜訪（「ききます、いきます」的謙遜語）",
+    "kana": "うかがう",
+    "meaningZh": "聽、詢問、拜訪（「ききます、いきます」的謙遜語）",
     "category": "動詞",
     "source": {
       "type": "school_pdf",

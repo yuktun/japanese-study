@@ -14,9 +14,46 @@ function isTranslatedSentence(example) {
     && /\p{Script=Han}/u.test(example?.zh ?? '');
 }
 
+// Each blank is tied to one exact school example, including its translation.
+const blanks = [
+  ['y1-l01-g003', 'わたしは教師じゃありません。', 'じゃありません', 'でした', 'です', 'でしょう', '否定自己的職業時用「じゃありません」。'],
+  ['y1-l15-g002', '教室に入ってもいいです。', 'って', 'った', 'る', 'らない', '許可的句型用て形。「入る」變成「入って」。'],
+  ['y1-l19-g002', 'スキーをしたことがあります。', 'した', 'する', 'して', 'します', '談過往經驗，用動詞た形＋ことがあります。'],
+  ['y2-l25-g001', '雨が降ったら、出かけません。', '降ったら', '降りますら', '降るら', '降ってら', '假設條件用た形＋ら。「降る」變成「降ったら」。'],
+  ['y2-l25-g003', '雨が降っても、釣りに行きます。', '降っても', '降りも', '降るも', '降ったも', '讓步用て形＋も，表示即使下雨仍會去釣魚。'],
+  ['y2-l29-g004', 'どこかで財布を落としてしまいました。', '落として', '落ちて', '落とした', '落とす', '「財布を」接他動詞「落とす」，用て形接しまいました。'],
+  ['y2-l30-g001', 'カレンダーに今月の予定が書いてあります。', '書いて', '書く', '書き', '書いた', '他動詞て形＋あります，表示有意做過的動作留下的狀態。'],
+  ['y2-l32-g001', '毎日運動したほうがいいです。', 'した', 'して', 'します', 'しよう', '正面建議用た形＋ほうがいいです。'],
+  ['y2-l35-g002', 'このひもを引けば、カーテンが閉まります。', '引けば', '引くば', '引きば', '引いてば', '「引く」的條件形是「引けば」。'],
+  ['y2-l39-g001', '地震のニュースを聞いて、びっくりしました。', '聞いて', '聞くて', '聞きて', '聞いたて', '「聞く」的て形是「聞いて」，後句表示自然產生的感受。'],
+  ['y2-l40-g002', '田中さんは今うちにいるかどうか、わかりません。', 'かどうか', 'だかどうか', 'のどうか', 'かどうだ', '沒有疑問詞的間接疑問句，可用普通形＋かどうか。'],
+  ['y3-l43-g001', '今にも雨が降りそうです。', '降り', '降って', '降ると', '降ったと', '從眼前狀況推測快要下雨，用「降ります」去ます再加そうです。'],
+  ['y3-l48-g004', 'ちょっとこのパソコンを使わせていただけませんか。', '使わせて', '使わせた', '使わさせて', '使わせる', '請求准許自己使用，用使役て形「使わせて」接いただけませんか。'],
+  ['y3-l49-g002', '先生はもう帰られました。', '帰られました', '帰りられました', '帰らせました', '帰りされました', '老師是動作的主體，這裡用尊敬語「帰られました」。'],
+  ['y3-l50-g001', '先生にはもうお話ししました。', 'お話ししました', 'ご話ししました', 'お話しになりました', 'お話すしました', '自己向老師說話，用謙譲語「お＋話し＋します」。'],
+  ['y3-l50-g001', '私ができるだけ早くご連絡します。', 'ご連絡します', 'ご連絡になります', '連絡なさいます', 'お連絡します', '自己向對方聯絡，謙譲語用「ご連絡します」。'],
+  ['y3-l50-g002', '私はミラーと申します。', '申します', 'おっしゃいます', '召し上がります', 'いらっしゃいます', '自我介紹用「言います」的謙譲語Ⅱ「申します」。']
+];
+
+const sentenceKey = line => compact(line.ja).replace(/^\d+\)/, '');
+const nestedLines = node => [
+  ...(node.examples || []), ...(node.subpatterns || []).flatMap(nestedLines),
+  ...(node.children || []).flatMap(nestedLines)
+];
+
+function stableCode(text) {
+  let hash = 2166136261;
+  for (const char of text) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
+  return (hash >>> 0).toString(36);
+}
+
 export function validQuestion(question) {
   return Boolean(question?.id && question.lessonKey && question.sourceId
-    && question.exampleSourceId && question.explanationZh && isTranslatedSentence(question.example)
+    && question.exampleSourceId && question.explanationZh
+    && (question.evidenceType === 'word'
+      ? question.module === 'vocabulary' && question.exampleSourceId === question.sourceId
+        && normalize(question.example?.ja) && normalize(question.example?.zh)
+      : isTranslatedSentence(question.example))
     && question.options?.length >= 3
     && new Set(question.options.map(option => normalize(option.text))).size === question.options.length
     && question.options.filter(option => option.id === question.answerId).length === 1);
@@ -36,15 +73,30 @@ export function buildQuestionBank(catalog, items) {
     const records = items.filter(item => lessonKey(item) === lesson.key);
     const vocabulary = records.filter(item => item.type === 'vocabulary' && item.meaningZh && (item.kanji || item.kana));
     const grammar = records.filter(item => item.type === 'grammar');
+    // Keep the original flat order for saved IDs. Only append new nested sentences.
     const examples = records.flatMap(source => (source.examples ?? []).map(example => ({ ...example, source })));
+    const beginner = lesson.book.startsWith('初級');
+    const flatCount = examples.length;
+    const seen = new Set(examples.map(sentenceKey));
+    for (const source of beginner ? grammar : []) {
+      for (const line of nestedLines(source)) {
+        if (!isTranslatedSentence(line) || seen.has(sentenceKey(line)) || line.ja.includes('×')) continue;
+        seen.add(sentenceKey(line));
+        examples.push({ ...line, source });
+      }
+    }
     const sentences = examples.filter(isTranslatedSentence);
+    const lessonStart = bank.length;
 
     function add(source, example, { id, prompt, options, explanationZh }) {
       const question = {
         id, lessonKey: lesson.key, schoolYear: lesson.schoolYear, sourceId: source.id,
         exampleSourceId: example.source.id, exampleModule: example.source.type,
         module: source.type, contentSource: 'ai_derived', prompt, options, answerId: 'o0',
-        explanationZh, example: { ja: example.ja, zh: example.zh }
+        explanationZh: example.ja.includes('×')
+          ? '例句中的 × 是錯誤示範，請對照正確說法。' + explanationZh : explanationZh,
+        evidenceType: example.word ? 'word' : 'sentence',
+        example: { ja: example.ja, zh: example.zh }
       };
       if (!validQuestion(question)) return;
 
@@ -59,15 +111,23 @@ export function buildQuestionBank(catalog, items) {
       const sameMeaning = vocabulary.filter(other => normalize(other.meaningZh) === meaning);
       const sameTerm = vocabulary.filter(other => compact(other.kanji || other.kana) === compact(term));
       if (sameMeaning.length !== 1 || sameTerm.length !== 1) continue;
-      const example = sentences.find(line => line.source === item)
-        || sentences.find(line => compact(line.ja).includes(compact(term)));
-      if (!example) continue;
+      // Keep the intermediate pool at its existing size. This test is only
+      // for legacy ID eligibility, never for selecting the feedback sentence.
+      if (!beginner && !sentences.some(line => line.source === item || compact(line.ja).includes(compact(term)))) continue;
+      const cue = compact(term) === compact(meaning) && item.kana ? item.kana : term;
+      // Never infer a word sense from a substring (社員 ≠ 会社員).
+      const example = sentences.find(line => line.source === item && !line.ja.includes('×'))
+        || (item.id === 'y2-l30-v040' && sentences.find(line =>
+          line.source.id === 'y2-l30-g004' && line.ja === '雨がまだ降っています。'))
+        || { word: true, source: item, ja: term, zh: item.meaningZh };
       add(item, example, {
         id: `original-v1-${item.id}`,
-        prompt: `「${term}」在本課詞彙表中的中文意思是甚麼？`,
-        options: optionsFor(item.meaningZh, vocabulary.map(other => other.meaningZh)),
+        prompt: `「${cue}」在本課詞彙表中的中文意思是甚麼？`,
+        options: optionsFor(item.meaningZh, vocabulary.slice(vocabulary.indexOf(item) + 1)
+          .concat(vocabulary).map(other => other.meaningZh)),
         explanationZh: `本課詞彙表把「${term}」列作「${item.meaningZh}」。`
           + (item.kana && item.kana !== term ? `讀作「${item.kana}」。` : '')
+          + (item.id === 'y2-l30-v040' ? '例句是肯定句，意思是雨還在下。' : '')
       });
     }
 
@@ -77,8 +137,9 @@ export function buildQuestionBank(catalog, items) {
       if (sentences.filter(line => compact(line.ja) === compact(example.ja)).length !== 1
         || sentences.filter(line => compact(line.zh) === compact(example.zh)).length !== 1) continue;
       add(item, example, {
-        id: `original-example-v1-${item.id}-${index}`,
-        prompt: `依本課例句，「${example.ja}」的中文意思是甚麼？`,
+        id: index < flatCount ? `original-example-v1-${item.id}-${index}`
+          : `nested-v1-${item.id}-${stableCode(sentenceKey(example))}`,
+        prompt: `依本課例句${example.ja.includes('×') ? '（× 為錯誤示範，只看正確說法）' : ''}，「${example.ja}」的中文意思是甚麼？`,
         options: optionsFor(example.zh, sentences.map(line => line.zh)),
         explanationZh: item.explanationZh
           || `本課用這句示範「${item.pattern || item.kanji || item.kana}」。${item.meaningZh ?? ''}請對照日文和教材譯文。`
@@ -87,13 +148,39 @@ export function buildQuestionBank(catalog, items) {
 
     for (const item of grammar) {
       if (!item.meaningZh || grammar.filter(other => normalize(other.pattern) === normalize(item.pattern)).length !== 1) continue;
-      const example = sentences.find(line => line.source === item);
+      const example = sentences.find(line => line.source === item && !line.ja.includes('×'))
+        || sentences.find(line => line.source === item);
       if (!example) continue;
       add(item, example, {
         id: `original-v1-${item.id}`,
         prompt: `依本課文法說明，「${item.pattern}」應配對哪個意思或用法？`,
         options: optionsFor(item.meaningZh, grammar.map(other => other.meaningZh)),
         explanationZh: item.explanationZh || `本課將此句型用於「${item.meaningZh}」。請對照下方例句。`
+      });
+    }
+
+    if (!beginner) continue;
+    for (const [sourceId, ja, answer, b, c, d, explanationZh] of blanks) {
+      const line = sentences.find(ex => ex.source.id === sourceId && sentenceKey(ex) === compact(ja));
+      if (!line) continue;
+      add(line.source, line, {
+        id: `cloze-v1-${sourceId}-${stableCode(ja)}`,
+        prompt: `依教材原句填空。${ja.replace(answer, '（　）')}\n${line.zh}`,
+        options: optionsFor(answer, [b, c, d]), explanationZh
+      });
+    }
+
+    const readings = vocabulary.filter(v => /\p{Script=Han}/u.test(v.kanji || '')
+      && /^[\p{Script=Hiragana}ー]+$/u.test(compact(v.kana))
+      && vocabulary.filter(other => compact(other.kanji) === compact(v.kanji)).length === 1);
+    for (const [i, item] of readings.entries()) {
+      if (i >= 5 && bank.length - lessonStart >= 50) break;
+      const kana = compact(item.kana);
+      add(item, { source: item, word: true, ja: item.kanji, zh: item.meaningZh }, {
+        id: `kana-v1-${item.id}`,
+        prompt: `「${item.kanji}」${item.kanji === item.meaningZh ? '' : `（${item.meaningZh}）`}在本課怎樣讀？`,
+        options: optionsFor(kana, readings.slice(i + 1).concat(readings).map(v => compact(v.kana))),
+        explanationZh: `「${item.kanji}」讀作「${kana}」。`
       });
     }
   }
@@ -160,7 +247,25 @@ export function startSession(value, bank, {
     }
   }
   const wrongIds = new Set(wrong.map(question => question.id));
-  const chosen = [...wrong, ...ordered.filter(question => !wrongIds.has(question.id))].slice(0, 5);
+  const previous = new Set(state.session?.ids);
+  const fresh = ordered.filter(q => !wrongIds.has(q.id) && !previous.has(q.id));
+  // In a single-lesson review, include both vocabulary and grammar when possible.
+  const chosen = [...wrong].slice(0, 5);
+  if (selectedLesson && !wrongOnly) {
+    for (const type of ['grammar', 'vocabulary']) {
+      const candidate = fresh.find(question => question.module === type);
+      if (candidate) chosen.push(candidate);
+    }
+  }
+  const used = new Set(chosen.map(q => q.example.ja));
+  for (const candidates of [fresh, ordered]) {
+    for (const question of candidates) {
+      if (chosen.length === 5) break;
+      if (chosen.includes(question) || (candidates === fresh && used.has(question.example.ja))) continue;
+      chosen.push(question);
+      used.add(question.example.ja);
+    }
+  }
   return {
     ...state,
     session: {

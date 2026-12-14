@@ -712,7 +712,7 @@
     "book": "初級 II",
     "lesson": 30,
     "kana": "まだ",
-    "meaningZh": "還沒",
+    "meaningZh": "仍然、還（肯定句）／還沒（否定句）",
     "category": "其他",
     "source": {
       "type": "school_pdf",
@@ -721,7 +721,8 @@
     },
     "sourceText": "まだ 還沒",
     "sourceOrder": 40,
-    "section": "其他"
+    "section": "其他",
+    "notes": "まだ＋肯定形表示狀態持續，例如「雨がまだ降っています。」（雨還在下）。まだ＋否定形表示尚未發生，例如「まだ食べていません。」（還沒吃）。"
   },
   {
     "id": "y2-l30-v041",

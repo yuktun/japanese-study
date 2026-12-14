@@ -1016,7 +1016,7 @@
     "schoolYear": 2,
     "book": "初級 II",
     "lesson": 37,
-    "kana": "１匹もいません",
+    "kana": "いっぴきもいません",
     "meaningZh": "一只（匹）也沒有",
     "category": "読み物",
     "source": {
@@ -1026,7 +1026,8 @@
     },
     "sourceText": "１匹もいません / - / 一只（匹）也沒有",
     "sourceOrder": 57,
-    "section": "読み物"
+    "section": "読み物",
+    "kanji": "１匹もいません"
   },
   {
     "id": "y2-l37-v058",

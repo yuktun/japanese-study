@@ -34,6 +34,12 @@ try{
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/#/review`);
   const primaryNav=page.locator('.primary-nav');
+  const parentView=view=>({conjugation:'library',remedial:'review'}[view]||view);
+  async function openView(view){
+    const parent=parentView(view);
+    await navButton(parent).click();
+    if(parent!==view)await page.locator(`#${parent}-view [data-sub-view="${view}"]`).click();
+  }
   const navButton=view=>primaryNav.locator(`[data-view="${view}"]`);
   await page.waitForFunction(()=>document.querySelector('#year-select').options.length>0);
   const manifest=JSON.parse(await readFile(resolve(root,'data/manifest.json'),'utf8'));
@@ -77,7 +83,7 @@ try{
   assert.equal(await page.locator('.library-card').count(),1,'school references can be filtered independently');
   await page.locator('.library-details').first().evaluate(node=>node.open=true);
   assert.ok(await page.locator('.library-card table').count()>0,'reference tables are rendered');
-  await navButton('conjugation').click();
+  await openView('conjugation');
   await page.waitForSelector('[data-conjugation-form]');
   for(const section of ['basic','plain','quick','keigo']){
     await page.locator(`[data-conjugation-section="${section}"]`).click();
@@ -94,8 +100,8 @@ try{
     await page.setViewportSize({width,height:900});
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     assert.equal(await primaryNav.count(),1,'the app has a single primary navigation element');
-    assert.equal(await page.getByRole('navigation').count(),1,`one navigation landmark at ${width}px`);
-    assert.equal(await primaryNav.locator('button').count(),5);
+    assert.equal(await page.getByRole('navigation',{name:'主要功能'}).count(),1,`one primary navigation landmark at ${width}px`);
+    assert.equal(await primaryNav.locator('button').count(),3);
     const layout=await primaryNav.evaluate(nav=>{
       const bounds=nav.getBoundingClientRect();
       const sidebar=document.querySelector('#sidebar').getBoundingClientRect();
@@ -107,10 +113,10 @@ try{
     });
     assert.deepEqual(layout,{bottom:width<=780,left:width>780},`navigation placement at ${width}px`);
     for(const view of ['courses','remedial','review','library','conjugation']){
-      await navButton(view).click();
+      await openView(view);
       await page.waitForFunction(view=>document.querySelector(`#${view}-view`).classList.contains('active'),view);
       assert.equal(await primaryNav.locator('[aria-current]').count(),1);
-      assert.equal(await navButton(view).getAttribute('aria-current'),'page',`${view} is current at ${width}px`);
+      assert.equal(await navButton(parentView(view)).getAttribute('aria-current'),'page',`${view} is current at ${width}px`);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),`${view} fits viewport ${width}`);
       if(width===390&&process.env.AUDIT_SCREENSHOT_DIR){await mkdir(process.env.AUDIT_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:resolve(process.env.AUDIT_SCREENSHOT_DIR,`${view}-mobile.png`)});}
     }
@@ -192,7 +198,7 @@ try{
   await page.waitForFunction(y=>Math.abs(window.scrollY-y)<2,scrollBeforeNav);
   await navButton('library').click();
   await page.waitForFunction(y=>Math.abs(window.scrollY-y)<2,libraryScroll);
-  await navButton('conjugation').click();
+  await openView('conjugation');
   await page.waitForSelector('[data-conjugation-form]');
   await page.locator('[data-conjugation-form]').last().click();
   await page.waitForFunction(()=>{const parent=document.querySelector('#conjugation-selector').getBoundingClientRect(),active=document.querySelector('#conjugation-selector .active').getBoundingClientRect();return active.left>=parent.left-1&&active.right<=parent.right+1;});
@@ -249,7 +255,7 @@ try{
   await page.reload();
   await page.waitForFunction(()=>document.querySelector('#year-select').options.length>0);
   await page.waitForFunction(()=>document.querySelector('#offline-status').dataset.state==='offline');
-  await navButton('conjugation').click();
+  await openView('conjugation');
   await page.waitForSelector('[data-conjugation-form]');
   assert.equal(await page.locator('[data-conjugation-form]').count(),12,'all conjugation references load offline');
   await page.setViewportSize({width:390,height:844});

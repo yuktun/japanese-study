@@ -164,7 +164,7 @@ export function renderReadingPractice(root, data, options = {}) {
   instance.toggleAttribute('data-practice-embedded', embedded);
   instance.toggleAttribute('data-jpy5-embedded', Boolean(embedded && jpy5Pilot));
   const sourceLabel = official ? '課本原文 · App 譯文及練習'
-    : listening ? 'App 原創閱讀 · 合成朗讀聆聽練習' : 'App 原創閱讀';
+    : listening ? 'App 原創聆聽 · 合成朗讀' : 'App 原創閱讀';
   instance.setAttribute('aria-label', sourceLabel);
   let storage = options.storage;
   if (storage === undefined) {

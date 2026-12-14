@@ -198,46 +198,26 @@ function initialisePrivateTools(lessons) {
   refresh();
 }
 
-const VERIFIED_COMPLETE_LESSONS = new Set([
-  'y4-intermediate-1-l05',
-  'y4-intermediate-1-l06',
-  'y4-intermediate-1-l07',
-  'y4-intermediate-1-l08',
-  'y4-intermediate-1-l09',
-  'y4-intermediate-1-l10',
-  'y4-intermediate-1-l11',
-  'y4-intermediate-1-l12'
-]);
-
-function tilePill(lesson, type, module, intermediate) {
-  const verifiedAll = VERIFIED_COMPLETE_LESSONS.has(lesson.key);
-  if (type === 'vocabulary') {
-    const label = module.count ? `${module.count} 詞` : '生字';
-    return verifiedAll
-      ? `<span class="module-status status-verified">${label} · 已核對</span>`
-      : `<span class="module-status status-unverified">${label} · 未核對</span>`;
+function tilePill(type, module) {
+  if (module.review === 'missing' && ['vocabulary', 'grammar', 'exercises'].includes(type)) return '';
+  let status = moduleStatus(module);
+  let label = statusLabel(module);
+  if (type === 'vocabulary' || type === 'grammar') {
+    if (module.count) label = `${module.count} ${type === 'vocabulary' ? '詞' : '項'} · ${label}`;
+  } else if (status !== 'verified' && type === 'reading' && module.online && !module.assetId && !module.pages?.length) {
+    status = 'online';
+    label = module.online.requiresAccount ? '登入閱讀' : '線上可用';
+  } else if (type === 'listening' && status === 'online') {
+    label = '課本原聲 · 線上可用';
+  } else if (type === 'listening' && module.audioId) {
+    label = `本機錄音 · ${label}`;
+  } else if (type === 'reading' && (module.pages?.length || module.assetId)) {
+    label = `本機課文 · ${label}`;
+  } else if (type === 'exercises' && module.available && status !== 'verified') {
+    status = 'practice';
+    label = '原創練習';
   }
-  if (type === 'grammar') {
-    const label = module.count ? `${module.count} 項` : '文法';
-    return verifiedAll
-      ? `<span class="module-status status-verified">${label} · 已核對</span>`
-      : `<span class="module-status status-unverified">${label} · 未核對</span>`;
-  }
-  if (type === 'reading') {
-    return intermediate ? '<span class="module-status status-verified">原聲課文 · 已核對</span>' : '';
-  }
-  if (type === 'listening') {
-    if (verifiedAll) return '<span class="module-status status-verified">原聲會話 · 已核對</span>';
-    return intermediate
-      ? '<span class="module-status status-practice">整理中</span>'
-      : '<span class="module-status status-unverified">未核對</span>';
-  }
-  if (type === 'exercises') {
-    return verifiedAll
-      ? '<span class="module-status status-verified">互動測驗 · 已核對</span>'
-      : '<span class="module-status status-unverified">未核對</span>';
-  }
-  return '';
+  return `<span class="module-status status-${status}">${html(label)}</span>`;
 }
 
 function tile(lesson) {
@@ -253,7 +233,7 @@ function tile(lesson) {
     <h3><a href="${lessonUrl(lesson.key, defaultModule)}" data-course-focus="lesson-title">${readingTitle ? `<span lang="ja">${html(readingTitle)}</span>` : `第 ${lesson.lesson} 課`} <span aria-hidden="true">→</span></a></h3>
     <div class="module-links">${lessonModuleEntries(lesson).map(([type, name]) => {
       const module = lesson.modules[type];
-      return `<a href="${lessonUrl(lesson.key, type)}"><span>${name}</span>${tilePill(lesson, type, module, intermediate)}</a>`;
+      return `<a href="${lessonUrl(lesson.key, type)}"><span>${name}</span>${tilePill(type, module)}</a>`;
     }).join('')}</div>
   </article>`;
 }
@@ -1014,6 +994,8 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         assetUrl,
         privateFetch,
         fetchPublicReading: async key => {
+          const cached = getReading?.(`./data/reading/${key}.json`);
+          if (cached?.key === key) return cached;
           const response = await fetch(`data/reading/${encodeURIComponent(key)}.json`);
           return response.ok ? response.json() : null;
         },
@@ -1087,7 +1069,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         }
         const dialogue = lesson.local.reading?.kind === 'dialogue'
           && lesson.local.reading.pages.some(page => page.readerId);
-        const original = Boolean(module.audioId || module.online || dialogue);
+        const original = isIntermediateLesson(lesson) && Boolean(module.audioId || module.online || dialogue);
         const practicePlaceholder = '<div class="lesson-reading-practice"><p role="status">正在載入本課練習…</p></div>';
         content.innerHTML = `${original ? '<div class="lesson-original"></div>' : ''}${practicePlaceholder}`;
         const originalView = content.querySelector('.lesson-original');
@@ -1138,6 +1120,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         savePosition: () => saveCoursePosition(),
         speak,
         startLessonExercises: () => start({ lessonKey: lesson.key }),
+        localPreview,
         mountListening
       });
       return studyController.focusTarget;
