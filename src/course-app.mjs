@@ -7,7 +7,7 @@ import { initialiseIntermediateReader, textbookPractice } from './intermediate-r
 import { renderIntermediateListening } from './intermediate-listening.mjs';
 import { renderIntermediateStudy } from './intermediate-study.mjs';
 import { renderUnifiedReading } from './unified-reading.mjs';
-import { isY13Lesson, renderY13CoursesHome, renderY13Study } from './y13-study.mjs';
+import { getY3IntermediateListeningMeta, isY13Lesson, renderY13CoursesHome, renderY13Study } from './y13-study.mjs';
 import { getIntermediateReadingLesson, isIntermediateReaderRoute } from './intermediate-reading-lessons.mjs';
 import { renderReadingPractice, validateReadingPractice } from './reading-practice.mjs';
 import { mountParagraphAudio } from './paragraph-audio.mjs';
@@ -1026,6 +1026,32 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         }
       });
       return unifiedReadingController.focusTarget;
+    }
+    if (isY13Lesson(lesson) && type === 'listening') {
+      const y3ListeningMeta = getY3IntermediateListeningMeta(lesson.key);
+      if (y3ListeningMeta) {
+        lessonHeading.replaceChildren();
+        listeningController = renderIntermediateListening(lessonContent, {
+          lesson,
+          metadata: y3ListeningMeta,
+          module: lesson.modules.listening,
+          useY13Header: true,
+          catalog,
+          assetUrl,
+          privateFetch,
+          openTools: () => document.querySelector('#open-tools-btn, [data-open-tools]')?.click() || document.querySelector('#tools-dialog')?.showModal?.(),
+          applyRate: audio => {
+            try {
+              const saved = Number(localStorage.getItem(NARRATION_RATE_KEY));
+              if (saved >= 0.5 && saved <= 2) audio.playbackRate = saved;
+            } catch {}
+          },
+          getRate: () => {
+            try { return Number(localStorage.getItem(NARRATION_RATE_KEY)) || 1; } catch { return 1; }
+          }
+        });
+        return listeningController.focusTarget;
+      }
     }
     if (isY13Lesson(lesson) && ['vocabulary', 'grammar', 'listening', 'exercises'].includes(type)) {
       lessonHeading.replaceChildren();

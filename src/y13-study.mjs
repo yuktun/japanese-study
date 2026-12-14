@@ -13,6 +13,59 @@ export const Y3_INTERMEDIATE_TITLES = Object.freeze({
   'y3-intermediate-1-l04': '電話嫌い'
 });
 
+const Y3_INTERMEDIATE_LISTENING = Object.freeze({
+  'y3-intermediate-1-l01': {
+    key: 'y3-intermediate-1-l01', year: 3, course: '中級 I', lesson: 1, title: '畳',
+    previousKey: 'y3-beginner-2-l50', nextKey: 'y3-intermediate-1-l02',
+    listening: {
+      title: 'お願いがあるんですが',
+      titleTokens: ['お', { text: '願', reading: 'ねが' }, 'いがあるんですが'],
+      goal: '理由を言って頼む、もう一度頼む、お礼を言う',
+      url: 'https://ttrw.jp/static/sound/sound202406111718092665.mp3',
+      trackLabel: 'MP3 1',
+      publicListening: 'https://japanese-study-sync-readers.web.app/lesson-01-listening.json'
+    }
+  },
+  'y3-intermediate-1-l02': {
+    key: 'y3-intermediate-1-l02', year: 3, course: '中級 I', lesson: 2, title: '外来語',
+    previousKey: 'y3-intermediate-1-l01', nextKey: 'y3-intermediate-1-l03',
+    listening: {
+      title: '何のことですか',
+      titleTokens: [{ text: '何', reading: 'なん' }, 'のことですか'],
+      goal: 'わからないことばの意味を質問する、対処法を確かめる',
+      url: 'https://ttrw.jp/static/sound/sound202406111718098329.mp3',
+      trackLabel: 'MP3 5',
+      publicListening: 'https://japanese-study-sync-readers.web.app/lesson-02-listening.json'
+    }
+  },
+  'y3-intermediate-1-l03': {
+    key: 'y3-intermediate-1-l03', year: 3, course: '中級 I', lesson: 3, title: '時間よ、止まれ！',
+    previousKey: 'y3-intermediate-1-l02', nextKey: 'y3-intermediate-1-l04',
+    listening: {
+      title: '遅れそうなんです',
+      titleTokens: [{ text: '遅', reading: 'おく' }, 'れそうなんです'],
+      goal: '遅れる理由を伝えて謝る、約束の日の変更を頼む',
+      url: 'https://ttrw.jp/static/sound/sound202406111718099240.mp3',
+      trackLabel: 'MP3 10',
+      publicListening: 'https://japanese-study-sync-readers.web.app/lesson-03-listening.json'
+    }
+  },
+  'y3-intermediate-1-l04': {
+    key: 'y3-intermediate-1-l04', year: 3, course: '中級 I', lesson: 4, title: '電話嫌い',
+    previousKey: 'y3-intermediate-1-l03', nextKey: 'y4-intermediate-1-l05',
+    listening: {
+      title: '伝言、お願いできますか',
+      titleTokens: [{ text: '伝言', reading: 'でんごん' }, '、お', { text: '願', reading: 'ねが' }, 'いできますか'],
+      goal: '電話で伝言を頼む・確認する、留守番電話にメッセージを入れる',
+      url: 'https://ttrw.jp/static/sound/sound202406121718175638.mp3',
+      trackLabel: 'MP3 14',
+      publicListening: 'https://japanese-study-sync-readers.web.app/lesson-04-listening.json'
+    }
+  }
+});
+
+export const getY3IntermediateListeningMeta = key => Y3_INTERMEDIATE_LISTENING[key] || null;
+
 const SPEAKER_ICON_SVG = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
 
 export const isY13Lesson = lesson => Boolean(lesson && lesson.schoolYear >= 1 && lesson.schoolYear <= 3);

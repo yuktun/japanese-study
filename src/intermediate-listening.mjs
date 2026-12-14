@@ -3,6 +3,7 @@ import { intermediateReadingLessons } from './intermediate-reading-lessons.mjs';
 import { bindJpy5Header, isJpy5PilotLesson, mountJpy5Directory, readPilotTextSize, renderJpy5Header, REPEAT_ICON_SVG } from './jpy5-pilot.mjs';
 import { hiraganaReading } from './lesson-reader.mjs';
 import { escapeHtml as html } from './study-content.mjs';
+import { renderY13Header } from './y13-study.mjs';
 
 const TEXT_SIZE_KEY = 'jp-study-intermediate-reader-text-size-v1';
 const STAR_KEY_PREFIX = 'jp-study-listening-stars-v1:';
@@ -19,7 +20,13 @@ const SPEAKER_RUBY = {
   '管理人': '<ruby>管理人<rt>かんりにん</rt></ruby>',
   '山田一郎': '<ruby>山田一郎<rt>やまだいちろう</rt></ruby>',
   '山田友子': '<ruby>山田友子<rt>やまだともこ</rt></ruby>',
-  '野村': '<ruby>野村<rt>のむら</rt></ruby>'
+  '野村': '<ruby>野村<rt>のむら</rt></ruby>',
+  '佐野': '<ruby>佐野<rt>さの</rt></ruby>',
+  '山田': '<ruby>山田<rt>やまだ</rt></ruby>',
+  '秘書': '<ruby>秘書<rt>ひしょ</rt></ruby>',
+  '森教授': '<ruby>森教授<rt>もりきょうじゅ</rt></ruby>',
+  '佐藤': '<ruby>佐藤<rt>さとう</rt></ruby>',
+  '留守番電話サービス': '<ruby>留守番電話<rt>るすばんでんわ</rt></ruby>サービス'
 };
 
 function renderSpeakerLabel(name, showFurigana) {
@@ -124,7 +131,7 @@ function neighbourLink(key, label, course) {
 }
 
 export function renderIntermediateListening(host, options) {
-  if (isJpy5PilotLesson(options?.metadata?.key)) {
+  if (isJpy5PilotLesson(options?.metadata?.key) || options?.useY13Header) {
     return renderJpy5PilotListening(host, options);
   }
   const {
@@ -995,7 +1002,9 @@ function renderJpy5PilotListening(host, {
   privateFetch,
   openTools,
   applyRate,
-  getRate
+  getRate,
+  useY13Header = false,
+  catalog = []
 }) {
   const { key, course, lesson: lessonNumber, previousKey, nextKey } = metadata;
   const listeningMeta = metadata.listening;
@@ -1023,9 +1032,10 @@ function renderJpy5PilotListening(host, {
   root.className = 'intermediate-listening-shell jpy5-pilot-shell';
   root.dataset.lessonKey = key;
   root.dataset.view = 'listening';
-  root.dataset.jpy5Pilot = 'true';
+  if (useY13Header) root.dataset.y13Study = 'true';
+  else root.dataset.jpy5Pilot = 'true';
 
-  root.innerHTML = `${renderJpy5Header(metadata, 'listening')}
+  root.innerHTML = `${useY13Header ? renderY13Header(lesson, catalog, 'listening') : renderJpy5Header(metadata, 'listening')}
   <nav class="jpy5-secondary-nav" aria-label="聽力模式">
     <button type="button" data-listen-tab="dialogue" aria-pressed="true">完整會話</button>
     <button type="button" data-listen-tab="activities" aria-pressed="false">課本活動</button>

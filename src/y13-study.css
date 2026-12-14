@@ -1507,3 +1507,29 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
     grid-column: 3;
   }
 }
+
+/* Year 3 Intermediate I Listening: bottom dock clearance & desktop sidebar centering */
+[data-y13-study="true"]:has(.jpy5-audio-dock:not([hidden])) {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 781px) {
+  #intermediate-listening-entry[data-y13-study="true"] .jpy5-audio-dock {
+    left: calc(264px + (100vw - 264px) / 2);
+  }
+}
+#intermediate-listening-entry[data-y13-study="true"] .jpy5-secondary-nav > button {
+  border: 0;
+  background: transparent;
+  min-height: 40px;
+}
+#intermediate-listening-entry[data-y13-study="true"] .jpy5-secondary-nav > button[aria-pressed="true"] {
+  background: var(--book-surface);
+  color: var(--book-primary);
+  box-shadow: 0 1px 4px rgb(32 43 61 / 8%);
+}
+#intermediate-listening-entry[data-y13-study="true"] .jpy5-more-menu > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+}
