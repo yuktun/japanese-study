@@ -319,5 +319,37 @@ export const Y13_DIRECTORY_META = Object.freeze({
     "v": 93,
     "g": 10,
     "s": "電話嫌い"
+  },
+  "y4-intermediate-1-l05": {
+    "v": 71,
+    "g": 9
+  },
+  "y4-intermediate-1-l06": {
+    "v": 84,
+    "g": 7
+  },
+  "y4-intermediate-1-l07": {
+    "v": 76,
+    "g": 8
+  },
+  "y4-intermediate-1-l08": {
+    "v": 75,
+    "g": 7
+  },
+  "y4-intermediate-1-l09": {
+    "v": 99,
+    "g": 6
+  },
+  "y4-intermediate-1-l10": {
+    "v": 76,
+    "g": 9
+  },
+  "y4-intermediate-1-l11": {
+    "v": 113,
+    "g": 9
+  },
+  "y4-intermediate-1-l12": {
+    "v": 78,
+    "g": 9
   }
 });

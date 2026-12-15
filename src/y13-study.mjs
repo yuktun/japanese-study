@@ -1005,12 +1005,17 @@ const MODULE_ICONS = {
   exercises: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 15-1 5 5-1L20 8l-4-4z M13 7l4 4 M13 20h7"/></svg>'
 };
 
-export function renderY13CoursesHome(coursesPanel, { catalog, activeYear, recentEntries = [], byKey }) {
+// All years share the directory. Lesson screens still use their book-specific layouts.
+export function renderCoursesHome(coursesPanel, { catalog, year, lesson: requestedKey, recentEntries = [], byKey }) {
+  const latest = recentEntries.find(entry => byKey.has(entry.key) && Object.hasOwn(MODULES, entry.module));
+  const latestLesson = latest && byKey.get(latest.key);
+  const activeYear = year || latestLesson?.schoolYear || 4;
   const yearLessons = catalog.filter(lesson => lesson.schoolYear === activeYear);
   const books = [...new Set(yearLessons.map(lesson => lesson.book))];
   const yearRecent = recentEntries.find(entry => byKey.get(entry.key)?.schoolYear === activeYear);
   const savedPick = readPickedLesson(activeYear);
-  const initialLesson = yearLessons.find(l => l.key === savedPick)
+  const initialLesson = yearLessons.find(l => l.key === requestedKey)
+    || yearLessons.find(l => l.key === savedPick)
     || (yearRecent && byKey.get(yearRecent.key))
     || yearLessons[0];
 
@@ -1047,8 +1052,6 @@ export function renderY13CoursesHome(coursesPanel, { catalog, activeYear, recent
   };
 
   const init = renderPickerContent(initialLesson);
-  const latest = recentEntries[0] || null;
-  const latestLesson = latest ? byKey.get(latest.key) : null;
   const latestTitle = latestLesson ? lessonTitleFor(latestLesson) : '';
   const crossYear = Boolean(latestLesson && latestLesson.schoolYear !== activeYear);
 
@@ -1064,7 +1067,7 @@ export function renderY13CoursesHome(coursesPanel, { catalog, activeYear, recent
       </nav>
     </header>
 
-    <section class="y13-home-picker" aria-labelledby="y13-picker-heading">
+    <section class="y13-home-picker" data-course-nav="picker" aria-labelledby="y13-picker-heading">
       <div class="y13-home-picker-head">
         <select class="y13-home-select" data-y13-home-select aria-label="選擇課次">
           ${books.map(book => {
@@ -1075,7 +1078,7 @@ export function renderY13CoursesHome(coursesPanel, { catalog, activeYear, recent
             }).join('')}</optgroup>`;
           }).join('')}
         </select>
-        <a class="y13-home-enter" data-y13-home-enter href="${init.enterHref}">進入本課 <span aria-hidden="true">→</span></a>
+        <a class="y13-home-enter" data-course-focus="enter" data-y13-home-enter href="${init.enterHref}">進入本課 <span aria-hidden="true">→</span></a>
       </div>
       <h2 id="y13-picker-heading" class="y13-home-lesson-title" data-y13-home-title>${init.titleHtml}</h2>
       <nav class="y13-home-modules" data-y13-home-modules data-count="${init.tabCount}" aria-label="本課學習功能">

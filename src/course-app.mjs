@@ -7,7 +7,7 @@ import { initialiseIntermediateReader, textbookPractice } from './intermediate-r
 import { renderIntermediateListening } from './intermediate-listening.mjs';
 import { renderIntermediateStudy } from './intermediate-study.mjs';
 import { renderUnifiedReading } from './unified-reading.mjs';
-import { getY3IntermediateListeningMeta, isY13Lesson, renderY13CoursesHome, renderY13Study } from './y13-study.mjs';
+import { getY3IntermediateListeningMeta, isIntermediateBook as isIntermediateLesson, isY13Lesson, renderCoursesHome, renderY13Study, y13ModuleEntries as lessonModuleEntries } from './y13-study.mjs';
 import { getIntermediateReadingLesson, isIntermediateReaderRoute } from './intermediate-reading-lessons.mjs';
 import { renderReadingPractice, validateReadingPractice } from './reading-practice.mjs';
 import { mountParagraphAudio } from './paragraph-audio.mjs';
@@ -21,16 +21,6 @@ const backLink = '<a class="back-link" href="#/courses">← 課程目錄</a>';
 const closeNote = '<p id="remedial-storage-status" role="status"></p>';
 const NARRATION_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const NARRATION_RATE_KEY = 'jp-study-narration-rate-v1';
-const Y3_INTERMEDIATE_TITLES = {
-  'y3-intermediate-1-l01': '畳',
-  'y3-intermediate-1-l02': '外来語',
-  'y3-intermediate-1-l03': '時間よ、止まれ！',
-  'y3-intermediate-1-l04': '電話嫌い'
-};
-const isIntermediateLesson = lesson => Boolean(lesson?.book?.startsWith('中級'));
-const lessonModuleEntries = lesson => isIntermediateLesson(lesson)
-  ? Object.entries(MODULES)
-  : [['vocabulary', '生字'], ['grammar', '文法'], ['listening', '會話'], ['exercises', '練習']];
 const moduleLabelFor = (lesson, type) => (!isIntermediateLesson(lesson) && type === 'listening' ? '會話' : MODULES[type]);
 
 function readRemedial() {
@@ -196,57 +186,6 @@ function initialisePrivateTools(lessons) {
     }
   });
   refresh();
-}
-
-function tilePill(type, module) {
-  if (module.review === 'missing' && ['vocabulary', 'grammar', 'exercises'].includes(type)) return '';
-  let status = moduleStatus(module);
-  let label = statusLabel(module);
-  if (type === 'vocabulary' || type === 'grammar') {
-    if (module.count) label = `${module.count} ${type === 'vocabulary' ? '詞' : '項'} · ${label}`;
-  } else if (status !== 'verified' && type === 'reading' && module.online && !module.assetId && !module.pages?.length) {
-    status = 'online';
-    label = module.online.requiresAccount ? '登入閱讀' : '線上可用';
-  } else if (type === 'listening' && status === 'online') {
-    label = '課本原聲 · 線上可用';
-  } else if (type === 'listening' && module.audioId) {
-    label = `本機錄音 · ${label}`;
-  } else if (type === 'reading' && (module.pages?.length || module.assetId)) {
-    label = `本機課文 · ${label}`;
-  } else if (type === 'exercises' && module.available && status !== 'verified') {
-    status = 'practice';
-    label = '原創練習';
-  }
-  return `<span class="module-status status-${status}">${html(label)}</span>`;
-}
-
-function tile(lesson) {
-  const readingMeta = getIntermediateReadingLesson(lesson.key);
-  const intermediate = isIntermediateLesson(lesson);
-  const readingTitle = readingMeta?.title || Y3_INTERMEDIATE_TITLES[lesson.key];
-  const defaultModule = intermediate ? 'reading' : 'vocabulary';
-  return `<article class="lesson-tile" data-lesson-key="${lesson.key}">
-    <div class="lesson-tile-head">
-      <p>${html(lesson.book)} · 第 ${lesson.lesson} 課</p>
-      ${intermediate ? `<span class="lesson-tile-tag">原聲閱讀</span>` : ''}
-    </div>
-    <h3><a href="${lessonUrl(lesson.key, defaultModule)}" data-course-focus="lesson-title">${readingTitle ? `<span lang="ja">${html(readingTitle)}</span>` : `第 ${lesson.lesson} 課`} <span aria-hidden="true">→</span></a></h3>
-    <div class="module-links">${lessonModuleEntries(lesson).map(([type, name]) => {
-      const module = lesson.modules[type];
-      return `<a href="${lessonUrl(lesson.key, type)}"><span>${name}</span>${tilePill(type, module)}</a>`;
-    }).join('')}</div>
-  </article>`;
-}
-
-function courseList(catalog, year) {
-  if (!year) return '';
-  const lessons = catalog.filter(lesson => lesson.schoolYear === year);
-  const books = [...new Set(lessons.map(lesson => lesson.book))];
-  return `<section class="course-year-section" aria-labelledby="year-lessons-title">
-    <h2 id="year-lessons-title" tabindex="-1">第 ${year} 學年 <small>${lessons.length} 課</small></h2>
-    ${books.map(book => `<h3 class="course-book-heading">${html(book)}</h3>
-    <div class="lesson-directory">${lessons.filter(lesson => lesson.book === book).map(tile).join('')}</div>`).join('')}
-  </section>`;
 }
 
 function materialCard(item) {
@@ -648,58 +587,13 @@ async function renderListening(content, module, media) {
   await renderNarration(content, module, media);
 }
 
-export function paintEarlyCourses(manifest, { year, getAccountId } = {}) {
-  const coursesPanel = document.querySelector('#courses-view');
-  if (!coursesPanel || !Array.isArray(manifest?.lessons)) return;
+export function paintEarlyCourses(manifest, { year, lesson, getAccountId } = {}) {
+  const panel = document.querySelector('#courses-view');
+  if (!panel || !Array.isArray(manifest?.lessons)) return;
   const catalog = buildCatalog(manifest, [], null);
   const byKey = new Map(catalog.map(lesson => [lesson.key, lesson]));
   const recent = recentLessonStore(getAccountId || (() => ''));
-  const recentEntries = recent.read().filter(entry => byKey.has(entry.key) && Object.hasOwn(MODULES, entry.module));
-  const featuredEntry = recentEntries[0] || (byKey.has('y4-intermediate-1-l05')
-    ? { key: 'y4-intermediate-1-l05', module: 'reading', itemId: null, readerPosition: null } : null);
-  const featuredLesson = featuredEntry ? byKey.get(featuredEntry.key) : null;
-  const featuredReading = featuredEntry ? (getIntermediateReadingLesson(featuredEntry.key)?.title || Y3_INTERMEDIATE_TITLES[featuredEntry.key]) : null;
-  const activeYear = year || featuredLesson?.schoolYear || 4;
-  if (activeYear >= 1 && activeYear <= 3) {
-    renderY13CoursesHome(coursesPanel, { catalog, activeYear, recentEntries, byKey });
-    return;
-  }
-  const recentLink = entry => {
-    const target = byKey.get(entry.key);
-    return `<a href="${lessonUrl(entry.key, entry.module, entry.itemId)}" data-resume-reader="${html(entry.readerPosition || '')}">
-      ${html(lessonLabel(target))} · ${moduleLabelFor(target, entry.module)}</a>`;
-  };
-
-  coursesPanel.innerHTML = `<header class="course-heading">
-    <p class="eyebrow">大家的日本語 · 第 1–4 學年</p>
-    <h1>日本語溫習室</h1>
-  </header>
-  ${featuredLesson ? `<section class="course-hero course-resume" data-course-nav="recent" aria-labelledby="course-resume-title">
-    <div class="course-hero-top">
-      <span class="course-hero-pill" id="course-resume-title">${recentEntries.length ? '繼續上次學習' : '學習起點'}</span>
-      <span class="course-hero-meta">${html(lessonLabel(featuredLesson))}</span>
-    </div>
-    <h2 class="course-hero-title" lang="ja">${featuredReading ? `第 ${featuredLesson.lesson} 課 · ${html(featuredReading)}` : `第 ${featuredLesson.lesson} 課 · ${moduleLabelFor(featuredLesson, featuredEntry.module)}`}</h2>
-    <div class="course-hero-actions">
-      <a class="course-primary course-hero-cta" href="${lessonUrl(featuredEntry.key, featuredEntry.module, featuredEntry.itemId)}" data-resume-reader="${html(featuredEntry.readerPosition || '')}">
-        ▶ ${recentEntries.length ? `繼續${moduleLabelFor(featuredLesson, featuredEntry.module)}` : '開始閱讀第 5 課'}
-      </a>
-      <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'vocabulary')}">生字</a>
-      <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'grammar')}">文法</a>
-      <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'listening')}">${isIntermediateLesson(featuredLesson) ? '聆聽' : '會話'}</a>
-    </div>
-    ${recentEntries.length > 1 ? `<details class="course-recent-more"><summary>其他最近課堂</summary><ul>${recentEntries.slice(1).map(entry => `<li>${recentLink(entry)}</li>`).join('')}</ul></details>` : ''}
-  </section>` : ''}
-  <section class="course-browse" aria-label="瀏覽全部課程">
-    <div class="course-browse-head">
-      <h2>全部課程</h2>
-      <nav class="course-year-cards" data-course-nav="years" aria-label="按學年瀏覽">
-        ${[1, 2, 3, 4].map(n => `<a class="course-year-card" data-course-year="${n}" href="${courseUrl(n)}"
-          aria-expanded="${activeYear === n}" aria-controls="course-list"><b>第 ${n} 學年</b><span>${catalog.filter(lesson => lesson.schoolYear === n).length} 課</span></a>`).join('')}
-      </nav>
-    </div>
-    <div id="course-list" data-course-nav="directory" tabindex="-1">${courseList(catalog, activeYear)}</div>
-  </section>`;
+  renderCoursesHome(panel, { catalog, byKey, recentEntries: recent.read(), year, lesson });
 }
 
 export async function initialiseCourseApp({ manifest, items, references, switchView, openReview,
@@ -785,6 +679,8 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       const previous = readNavigation('courses');
       saveNavigation('courses', {
         scroll: window.scrollY,
+        year: Number(coursesPanel.querySelector('[data-active-year]')?.dataset.activeYear),
+        picked: coursesPanel.querySelector('[data-y13-home-select]')?.value,
         link: link?.getAttribute('href') || previous?.link,
         linkSection: link ? link.closest('[data-course-nav]')?.dataset.courseNav : previous?.linkSection,
         linkKind: link ? link.dataset.courseFocus : previous?.linkKind
@@ -834,7 +730,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     if (event.persisted && accountReaderActive()) void navigate();
   });
   window.addEventListener('jp-study-account-changed', () => {
-    if (activeRoute?.view === 'courses') renderCourses(activeRoute.year);
+    if (activeRoute?.view === 'courses') renderCourses(activeRoute);
     if (accountReaderActive() || (!localPreview && !isIntermediateReaderRoute(activeRoute)
         && ['reading', 'listening'].includes(activeRoute?.module))) void navigate();
   });
@@ -859,53 +755,12 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     }
   }
 
-  function renderCourses(year) {
-    const recentEntries = recent.read().filter(entry => byKey.has(entry.key) && Object.hasOwn(MODULES, entry.module));
-    const featuredEntry = recentEntries[0] || (byKey.has('y4-intermediate-1-l05')
-      ? { key: 'y4-intermediate-1-l05', module: 'reading', itemId: null, readerPosition: null } : null);
-    const featuredLesson = featuredEntry ? byKey.get(featuredEntry.key) : null;
-    const featuredReading = featuredEntry ? (getIntermediateReadingLesson(featuredEntry.key)?.title || Y3_INTERMEDIATE_TITLES[featuredEntry.key]) : null;
-    const activeYear = year || featuredLesson?.schoolYear || 4;
-    if (activeYear >= 1 && activeYear <= 3) {
-      renderY13CoursesHome(coursesPanel, { catalog, activeYear, recentEntries, byKey });
-      return;
-    }
-    const recentLink = entry => {
-      const target = byKey.get(entry.key);
-      return `<a href="${lessonUrl(entry.key, entry.module, entry.itemId)}" data-resume-reader="${html(entry.readerPosition || '')}">
-        ${html(lessonLabel(target))} · ${moduleLabelFor(target, entry.module)}</a>`;
-    };
-
-    coursesPanel.innerHTML = `<header class="course-heading">
-      <p class="eyebrow">大家的日本語 · 第 1–4 學年</p>
-      <h1>日本語溫習室</h1>
-    </header>
-    ${featuredLesson ? `<section class="course-hero course-resume" data-course-nav="recent" aria-labelledby="course-resume-title">
-      <div class="course-hero-top">
-        <span class="course-hero-pill" id="course-resume-title">${recentEntries.length ? '繼續上次學習' : '學習起點'}</span>
-        <span class="course-hero-meta">${html(lessonLabel(featuredLesson))}</span>
-      </div>
-      <h2 class="course-hero-title" lang="ja">${featuredReading ? `第 ${featuredLesson.lesson} 課 · ${html(featuredReading)}` : `第 ${featuredLesson.lesson} 課 · ${moduleLabelFor(featuredLesson, featuredEntry.module)}`}</h2>
-      <div class="course-hero-actions">
-        <a class="course-primary course-hero-cta" href="${lessonUrl(featuredEntry.key, featuredEntry.module, featuredEntry.itemId)}" data-resume-reader="${html(featuredEntry.readerPosition || '')}">
-          ▶ ${recentEntries.length ? `繼續${moduleLabelFor(featuredLesson, featuredEntry.module)}` : '開始閱讀第 5 課'}
-        </a>
-        <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'vocabulary')}">生字</a>
-        <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'grammar')}">文法</a>
-        <a class="course-hero-sub" href="${lessonUrl(featuredEntry.key, 'listening')}">${isIntermediateLesson(featuredLesson) ? '聆聽' : '會話'}</a>
-      </div>
-      ${recentEntries.length > 1 ? `<details class="course-recent-more"><summary>其他最近課堂</summary><ul>${recentEntries.slice(1).map(entry => `<li>${recentLink(entry)}</li>`).join('')}</ul></details>` : ''}
-    </section>` : ''}
-    <section class="course-browse" aria-label="瀏覽全部課程">
-      <div class="course-browse-head">
-        <h2>全部課程</h2>
-        <nav class="course-year-cards" data-course-nav="years" aria-label="按學年瀏覽">
-          ${[1, 2, 3, 4].map(n => `<a class="course-year-card" data-course-year="${n}" href="${courseUrl(n)}"
-            aria-expanded="${activeYear === n}" aria-controls="course-list"><b>第 ${n} 學年</b><span>${catalog.filter(lesson => lesson.schoolYear === n).length} 課</span></a>`).join('')}
-        </nav>
-      </div>
-      <div id="course-list" data-course-nav="directory" tabindex="-1">${courseList(catalog, activeYear)}</div>
-    </section>`;
+  function renderCourses(route, position) {
+    renderCoursesHome(coursesPanel, {
+      catalog, byKey, recentEntries: recent.read(),
+      year: route.year || position?.year,
+      lesson: position?.picked || route.lesson
+    });
   }
 
   function start(options = {}) {
@@ -1351,7 +1206,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const view = route.view === 'missing' ? 'lesson' : route.view;
     switchView(view, { route: false, lesson: byKey.get(route.key), preserveScroll: preserveEarlyReader });
     if (view === 'courses') {
-      renderCourses(route.year);
+      renderCourses(route, position);
       if (position) {
         const link = [...coursesPanel.querySelectorAll('a')].find(link => link.getAttribute('href') === position.link
           && link.closest('[data-course-nav]')?.dataset.courseNav === position.linkSection
@@ -1361,10 +1216,11 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         link?.focus({ preventScroll: true });
         window.scrollTo(0, position.scroll);
       } else if (route.lesson) {
-        [...coursesPanel.querySelectorAll('.lesson-tile')].find(tile => tile.dataset.lessonKey === route.lesson)
-          ?.querySelector('h3 a').focus();
+        const row = [...coursesPanel.querySelectorAll('[data-lesson-key]')]
+          .find(link => link.dataset.lessonKey === route.lesson);
+        row?.focus();
       } else if (route.year && previous?.view === 'courses') {
-        coursesPanel.querySelector('#year-lessons-title')?.focus();
+        coursesPanel.querySelector('.course-year-card[aria-expanded="true"]')?.focus({ preventScroll: true });
       }
     }
     if (view === 'library') restoreLibrary(route, position);

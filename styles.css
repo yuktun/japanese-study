@@ -215,13 +215,6 @@ body:has(.study-dialog[open]){overflow:hidden}
 .course-year-card{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;min-height:64px;padding:13px 16px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);text-decoration:none}
 .course-year-card span,.lesson-neighbours small{color:var(--muted);font-size:.8em}
 .course-year-card[aria-expanded="true"]{border-color:var(--purple);background:var(--purple-soft)}
-.course-book-heading{margin:20px 0 10px}
-.course-resume{padding:16px 20px;margin-bottom:16px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
-.course-resume h2{font-size:1.05rem;margin:0 0 8px}
-.course-resume details{margin-top:10px}
-.course-resume summary{cursor:pointer}
-.course-resume ul{padding-inline-start:1.3em}
-.course-resume li+li{margin-top:6px}
 .library-source{display:inline-block;margin-top:14px;font-size:.9rem;font-weight:700}
 .lesson-neighbours{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0}
 .lesson-neighbours a{display:block;flex:1 1 160px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--paper);text-decoration:none}
@@ -229,17 +222,6 @@ body:has(.study-dialog[open]){overflow:hidden}
 @media(max-width:780px){.course-year-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .course-view a{color:var(--purple-strong);text-underline-offset:4px}
 .course-view .course-entry,.course-view .course-entry:visited{color:var(--ink)}
-.course-year-section{margin:36px 0}
-.course-year-section>h2{font-size:1.3rem}
-.course-year-section>h2 small{font-size:.8rem;font-weight:400;color:var(--muted);margin-left:8px}
-.lesson-directory{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.lesson-tile{padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--paper);min-width:0}
-.lesson-tile>p{color:var(--muted);font-size:.8rem;margin:0}
-.lesson-tile h3{margin:10px 0 18px;font-size:1.3rem}
-.lesson-tile h3 a{display:flex;justify-content:space-between;color:var(--ink);text-decoration:none}
-.module-links{display:grid;gap:4px}
-.module-links>a{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line);text-decoration:none;font-size:.9rem}
-.module-links small{color:var(--muted)}
 .module-status{font-size:.69rem;font-weight:600;padding:3px 8px;border-radius:6px;white-space:nowrap;display:inline-block;background:var(--surface-soft);color:var(--muted)}
 .status-verified{background:#d8efe5;color:#18543f}
 .status-unverified{background:#fff1d6;color:#79531b}
@@ -301,8 +283,7 @@ body:has(.study-dialog[open]){overflow:hidden}
 html[data-theme="dark"] .status-verified{background:#163e32;color:#a1e7c8}
 html[data-theme="dark"] .status-unverified{background:#3d301b;color:#f5d599}
 html[data-theme="dark"] .status-online{background:#233656;color:#c8d9fa}
-@media(max-width:1100px){.lesson-directory{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.course-entries,.lesson-directory{grid-template-columns:1fr}
+@media(max-width:600px){.course-entries{grid-template-columns:1fr}
 .course-entries{gap:12px}
 .course-entry{padding:20px}
 .course-summary{gap:22px}
@@ -420,64 +401,7 @@ html[data-theme="dark"] {
   .primary-nav { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 }
 
-/* Redesigned Courses Home: Hero Continue Card + Clean Year Pills */
-.course-hero {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  padding: clamp(20px, 3vw, 28px);
-  margin: 0 0 28px;
-  box-shadow: var(--shadow);
-}
-.course-hero-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.course-hero-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: var(--purple-soft);
-  color: var(--purple-strong);
-  font-size: .78rem;
-  font-weight: 700;
-}
-.course-hero-meta {
-  color: var(--muted);
-  font-size: .82rem;
-}
-.course-hero-title {
-  margin: 12px 0 18px;
-  font-family: "Yu Mincho", "Noto Serif JP", serif;
-  font-size: clamp(1.55rem, 3.2vw, 2.1rem);
-  font-weight: 600;
-  line-height: 1.3;
-}
-.course-hero-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.course-hero-cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 20px;
-  border-radius: 12px;
-  background: var(--purple);
-  color: #fff !important;
-  font-weight: 700;
-  font-size: .9rem;
-  text-decoration: none;
-  border: 0;
-}
-.course-hero-cta:hover { filter: brightness(1.06); }
+/* Intermediate listening link to the reading page */
 .course-hero-sub {
   display: inline-flex;
   align-items: center;
@@ -492,79 +416,3 @@ html[data-theme="dark"] {
   text-decoration: none;
 }
 .course-hero-sub:hover { border-color: var(--purple); color: var(--purple); }
-.course-recent-more {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-  font-size: .84rem;
-}
-.course-recent-more summary {
-  cursor: pointer;
-  color: var(--muted);
-  font-weight: 600;
-}
-.course-recent-more ul {
-  margin: 10px 0 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 6px;
-}
-
-.course-browse-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 18px;
-}
-.course-browse-head h2 {
-  margin: 0;
-  font-size: 1.15rem;
-}
-.course-browse-head .course-year-cards {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin: 0;
-}
-.course-browse-head .course-year-card {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  color: var(--ink);
-  text-decoration: none;
-  font-size: .84rem;
-}
-.course-browse-head .course-year-card span {
-  font-size: .74rem;
-  color: var(--muted);
-}
-.course-browse-head .course-year-card[aria-expanded="true"] {
-  background: var(--purple);
-  border-color: var(--purple);
-  color: #fff;
-}
-.course-browse-head .course-year-card[aria-expanded="true"] span {
-  color: rgba(255, 255, 255, .82);
-}
-
-.lesson-tile-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.lesson-tile-tag {
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--green) 14%, transparent);
-  color: var(--green);
-  font-size: .72rem;
-  font-weight: 700;
-}

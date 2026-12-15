@@ -69,7 +69,7 @@ async function loadData(){
     if(initialRoute.view==='courses'){
       earlyManifest=await publicJson('./data/manifest.json?v=course-reading-2').catch(()=>null);
       if(Array.isArray(earlyManifest?.lessons)){
-        paintEarlyCourses(earlyManifest,{year:initialRoute.year,getAccountId:()=>accountId});
+        paintEarlyCourses(earlyManifest,{year:initialRoute.year,lesson:initialRoute.lesson,getAccountId:()=>accountId});
       }
     }
     const bundle=await bootPromise;

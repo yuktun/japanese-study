@@ -1147,8 +1147,7 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
 }
 
 /* ==========================================================================
-   Year 1–3 Courses Home Directory (Step 2 — JPY5-style Picker + Compact List)
-   Scoped to [data-y13-home="true"]; Year 4 courses home remains untouched.
+   Shared course directory for Years 1–4
    ========================================================================== */
 
 .y13-home-shell {
@@ -1524,6 +1523,9 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
   .y13-home-modules,
   .y13-home-modules[data-count="5"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .y13-home-modules[data-count="5"] [data-module="exercises"] {
+    grid-column: 1 / -1;
   }
   .y13-home-mod-link {
     justify-content: flex-start;

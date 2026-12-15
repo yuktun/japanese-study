@@ -26,22 +26,69 @@ const lesson = async (n, module) => {
 const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
   `overflow ${page.url()} at ${page.viewportSize().width}px`);
 try {
+  // Hold back the full data bundle to verify the initial directory independently.
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const boot = '**/data/course-boot.json*';
+  await page.route(boot, async route => { await gate; await route.continue(); });
+  try {
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await el('[data-active-year="4"]').waitFor();
+    assert.equal(await el('[data-y13-home-select]').inputValue(), keys[54]);
+    assert.equal(await el('.y13-dir-row').count(), 8);
+    assert.match(await el('.y13-dir-counts').first().innerText(), /71 詞 · 9 文法/);
+    assert.equal(await el('.lesson-tile, .course-hero').count(), 0);
+  } finally {
+    release();
+  }
+  await page.unroute(boot);
+  await page.waitForFunction(() => history.scrollRestoration === 'manual');
+  await el('[data-y13-home-select]').selectOption(keys[58]);
+  await el('.y13-home-mod-link[data-module="grammar"]').click();
+  await el(`#intermediate-study-entry[data-lesson-key="${keys[58]}"]`).waitFor();
+  await page.goBack();
+  await el('[data-active-year="4"]').waitFor();
+  assert.equal(await el('[data-y13-home-select]').inputValue(), keys[58]);
+  assert.equal(await el('.y13-resume-link').getAttribute('href'), `#/lesson/${keys[58]}/grammar`);
+  await page.goto(`${base}#/courses?year=4&lesson=${keys[61]}`);
+  await page.waitForFunction(key => document.activeElement.dataset.lessonKey === key, keys[61]);
+  assert.equal(await el('[data-y13-home-select]').inputValue(), keys[61]);
   for (const width of [320, 390, 430, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     for (const year of [1, 2, 3, 4]) {
       await page.goto(`${base}#/courses?year=${year}`);
-      if (year < 4) {
-        const group = el(`[data-active-year="${year}"]`);
-        await group.waitFor();
-        assert.equal(await group.locator('.y13-dir-row').count(), [0, 20, 20, 14][year]);
-        const cols = await group.locator('.y13-year-pills').evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length);
-        assert.equal(cols, width < 540 ? 2 : 4);
-        assert.equal(await group.locator('.y13-dir-sub small').count(), year === 3 ? 10 : 20);
-      } else {
-        await el('.lesson-tile .status-unverified').first().waitFor();
-        assert.equal(await el('.lesson-tile .module-status').count(), 40);
-        assert.equal(await el('.lesson-tile .status-verified').count(), 0);
-        assert.equal(await el('.lesson-tile .module-status').getByText('登入閱讀').count(), 7);
+      const group = el(`[data-active-year="${year}"]`);
+      await group.waitFor();
+      const titles = group.locator('.y13-dir-row');
+      assert.equal(await titles.count(), [0, 20, 20, 14, 8][year]);
+      const cols = await group.locator('.y13-year-pills').evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length);
+      assert.equal(cols, width <= 540 ? 2 : 4);
+      assert.equal(await group.locator('.y13-dir-sub small').count(), [0, 20, 20, 10, 0][year]);
+      assert.equal(await group.locator('.lesson-tile, .module-status, .course-hero').count(), 0);
+      const select = group.locator('[data-y13-home-select]');
+      assert.equal(await select.locator('option').count(), await titles.count());
+      if (year >= 3) {
+        await select.selectOption(year === 3 ? keys[50] : keys[61]);
+        const links = group.locator('[data-module]');
+        assert.deepEqual(await links.evaluateAll(nodes => nodes.map(a => a.dataset.module)),
+          ['vocabulary', 'grammar', 'reading', 'listening', 'exercises']);
+        const picked = await select.inputValue();
+        assert.equal(await group.locator('[data-y13-home-enter]').getAttribute('href'), `#/lesson/${picked}/reading`);
+        const boxes = await links.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
+        if (width <= 600) {
+          assert.equal(boxes[4].left, boxes[0].left);
+          assert.equal(boxes[4].right, boxes[1].right);
+          assert.ok(boxes[4].top > boxes[2].top && boxes[2].top > boxes[0].top);
+        } else assert.ok(boxes.every(box => box.top === boxes[0].top));
+        if (year === 4) {
+          assert.match(await group.locator('[data-y13-home-title]').innerText(), /日本で暮らす/);
+          assert.match(await titles.first().innerText(), /地図/);
+          assert.match(await titles.first().innerText(), /71 詞 · 9 文法/);
+          assert.match(await titles.last().innerText(), /78 詞 · 9 文法/);
+          for (const [i, row] of (await titles.all()).entries()) {
+            assert.equal(await row.getAttribute('href'), `#/lesson/${keys[54 + i]}/reading`);
+          }
+        }
       }
       await fits();
     }
@@ -121,7 +168,7 @@ try {
   await el('.y13-dialogue-nav a').nth(1).click();
   await el('#unified-reading-text').waitFor();
   assert.deepEqual(errors, []);
-  console.log('Beginner browser checks passed: 200 module views, four widths, transitions, search, sources, exercise resume and network failure.');
+  console.log('Browser checks passed: four shared directories, 200 beginner module views, four widths, transitions, search, sources, exercise resume and network failure.');
 } finally {
   await browser.close();
   server.close();
