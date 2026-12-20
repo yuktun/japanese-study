@@ -3,6 +3,7 @@ import { getIntermediateReadingLesson } from './intermediate-reading-lessons.mjs
 import { bindJpy5Header, readPilotTextSize } from './jpy5-pilot.mjs';
 import { escapeHtml as html, renderStudyValue, cardExample } from './study-content.mjs';
 import { Y13_DIRECTORY_META } from './y13-directory-meta.mjs';
+import { updatePracticeGrammar, clearPracticeGrammar } from './practice-grammar.mjs';
 
 const Y13_VOCAB_VIEW_KEY = 'jp-study-y13-vocab-view-v1';
 
@@ -715,6 +716,9 @@ export function renderY13Study(host, {
           : '<div class="lesson-references"></div>';
 
         bodyEl.innerHTML = `${segHtml}${toolbarHtml}<div class="y13-grammar-list">${cardsHtml}</div>${refHtml}`;
+        updatePracticeGrammar(bodyEl, lesson.key, '.y13-grammar-list .y13-example-ja, .y13-grammar-list .y13-grammar-title', {
+          toggleHost: bodyEl.querySelector('.y13-grammar-toolbar'), signal
+        });
       } else {
         const total = records.length;
         const card = records[cardIndex] || null;
@@ -749,6 +753,11 @@ export function renderY13Study(host, {
               <button type="button" class="y13-secondary-btn" data-open-lesson-cards>本課溫習卡</button>
             </div>
           </div>` : '<p class="y13-empty">本課暫無文法記憶卡。</p>'}`;
+        if (cardFlipped && card) {
+          updatePracticeGrammar(bodyEl, lesson.key, '.y13-flashcard-grammar [lang="ja"]', {
+            toggleHost: bodyEl.querySelector('.y13-card-controls'), sourceId: card.id, kind: 'flashcard', signal
+          });
+        } else clearPracticeGrammar(bodyEl);
       }
     };
 
@@ -784,6 +793,7 @@ export function renderY13Study(host, {
         if (cardIndex < records.length - 1) { cardIndex += 1; cardFlipped = false; renderGrammar(); }
         return;
       }
+      if (event.target.closest('[data-grammar-hit]')) return;
       if (event.target.closest('[data-card-flip]') || event.target.closest('[data-grammar-card]')) {
         cardFlipped = !cardFlipped;
         renderGrammar();

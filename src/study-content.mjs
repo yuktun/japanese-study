@@ -21,7 +21,7 @@ export function renderStudyValue(value){
   return `<dl class="study-fields">${Object.entries(value).map(([key,entry])=>`<dt>${escapeHtml(labelFor(key))}</dt><dd>${renderStudyValue(entry)}</dd>`).join('')}</dl>`;
 }
 function tableHtml(headers,rows){
-  return `<div class="study-table-wrap" tabindex="0" aria-label="教材表格"><table>${headers.length?`<thead><tr>${headers.map(header=>`<th scope="col">${escapeHtml(header)}</th>`).join('')}</tr></thead>`:''}<tbody>${rows.map(row=>`<tr>${row.map(cell=>`<td>${renderStudyValue(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="study-table-wrap" tabindex="0" aria-label="教材表格"><table>${headers.length?`<thead><tr>${headers.map(header=>`<th scope="col">${escapeHtml(header)}</th>`).join('')}</tr></thead>`:''}<tbody>${rows.map(row=>`<tr>${row.map((cell,i)=>`<td${headers[i] === '日文' ? ' lang="ja" data-grammar-context="example"' : ''}>${renderStudyValue(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 // Retain the original line. Keep translated cards distinct from school translations.
 export function cardExample(item, example = item?.examples?.[0]) {

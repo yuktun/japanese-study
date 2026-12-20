@@ -2,6 +2,7 @@ import { courseUrl, lessonUrl, MODULES } from './course-catalog.mjs';
 import { intermediateReadingLessons } from './intermediate-reading-lessons.mjs';
 import { bindJpy5Header, CIRCLED_NUMBERS, GEAR_ICON_SVG, isJpy5PilotLesson, mountJpy5Directory, readPilotTextSize, renderJpy5Header } from './jpy5-pilot.mjs';
 import { escapeHtml as html, renderStudyValue, studyDetailsHtml, cardExample } from './study-content.mjs';
+import { updatePracticeGrammar, clearPracticeGrammar } from './practice-grammar.mjs';
 
 const TEXT_SIZE_KEY = 'jp-study-intermediate-reader-text-size-v1';
 const THEME_KEY = 'jp-study-theme';
@@ -699,6 +700,7 @@ export function renderIntermediateStudy(host, options) {
       </section>` : '';
 
       listEl.innerHTML = cardsHtml + refHtml;
+      updatePracticeGrammar(mainSlot, key, '.study-ex-ja, .study-grammar-pattern', { toggleHost: listEl, signal: lifecycle.signal });
     }
 
     listen(hideBtn, 'click', () => {
@@ -787,6 +789,7 @@ export function renderIntermediateStudy(host, options) {
     });
 
     function renderQuiz() {
+      clearPracticeGrammar(stageEl);
       if (!activeQs.length) {
         stageEl.innerHTML = '<p class="study-empty">本課暫時沒有可用練習題。</p>';
         return;
@@ -804,12 +807,15 @@ export function renderIntermediateStudy(host, options) {
             <button type="button" class="${wrongList.length ? 'study-pill-btn' : 'course-primary'}" data-restart-quiz>再來一組新題目</button>
           </div>
           <ol class="study-summary-list">
-            ${results.map((r, i) => `<li class="${r.correct ? 'is-ok' : 'is-err'}">
-              <span>${r.correct ? '✓' : '✗'} 第 ${i + 1} 題：${html(r.q.prompt)}</span>
-              <small>正確答案：${html(r.q.options.find(o => o.id === r.q.answerId)?.text || '')}</small>
+            ${results.map((r, i) => `<li class="${r.correct ? 'is-ok' : 'is-err'}" data-grammar-source-id="${html(r.q.sourceId)}">
+              <span>${r.correct ? '✓' : '✗'} 第 ${i + 1} 題：<span data-grammar-context="question">${html(r.q.prompt)}</span></span>
+              <small>正確答案：<span data-grammar-context="answer">${html(r.q.options.find(o => o.id === r.q.answerId)?.text || '')}</span></small>
+              ${r.q.explanationZh ? `<p data-grammar-context="feedback">${html(r.q.explanationZh)}</p>` : ''}
+              ${r.q.example?.ja ? `<p lang="ja" data-grammar-context="example" data-grammar-source-id="${html(r.q.exampleSourceId)}">${html(r.q.example.ja)}</p><p>${html(r.q.example.zh || '')}</p>` : ''}
             </li>`).join('')}
           </ol>
         </article>`;
+        updatePracticeGrammar(stageEl, key, '[data-grammar-context]', { signal: lifecycle.signal });
         stageEl.querySelector('[data-retry-wrong]')?.addEventListener('click', () => startQuiz(quizMode, wrongList), { signal: lifecycle.signal });
         stageEl.querySelector('[data-restart-quiz]')?.addEventListener('click', () => startQuiz(quizMode), { signal: lifecycle.signal });
         return;
@@ -827,7 +833,7 @@ export function renderIntermediateStudy(host, options) {
           <span>答對 ${results.filter(r => r.correct).length} 題</span>
         </div>
         <div class="study-quiz-bar"><span style="width:${pct}%"></span></div>
-        <h2 class="study-quiz-prompt" lang="ja">${html(q.prompt)}</h2>
+        <h2 class="study-quiz-prompt" lang="ja" data-grammar-context="question">${html(q.prompt)}</h2>
         <div class="study-quiz-options">
           ${q.options.map((opt, idx) => {
             let cls = 'study-quiz-opt';
@@ -835,16 +841,16 @@ export function renderIntermediateStudy(host, options) {
               if (opt.id === q.answerId) cls += ' is-correct';
               else if (opt.id === chosenId) cls += ' is-wrong';
             }
-            return `<button type="button" class="${cls}" data-opt-id="${html(opt.id)}" ${answered ? 'disabled' : ''}>
+            return `<${answered ? 'div' : 'button'} ${answered ? '' : `type="button" data-opt-id="${html(opt.id)}"`} class="${cls}">
               <span class="opt-letter">${String.fromCharCode(65 + idx)}</span>
-              <span>${html(opt.text)}</span>
-            </button>`;
+              <span data-grammar-context="answer">${html(opt.text)}</span>
+            </${answered ? 'div' : 'button'}>`;
           }).join('')}
         </div>
         ${answered ? `<div class="study-quiz-feedback ${isCorrect ? 'is-ok' : 'is-err'}">
-          <strong>${isCorrect ? '✓ 答對了！' : `✗ 正確答案：${html(q.options.find(o => o.id === q.answerId)?.text || '')}`}</strong>
-          ${q.explanationZh ? `<p>${html(q.explanationZh)}</p>` : ''}
-          ${q.example?.ja ? `<blockquote><p lang="ja">${html(q.example.ja)}</p><p>${html(q.example.zh || '')}</p></blockquote>` : ''}
+          <strong>${isCorrect ? '✓ 答對了！' : `✗ 正確答案：<span data-grammar-context="answer">${html(q.options.find(o => o.id === q.answerId)?.text || '')}</span>`}</strong>
+          ${q.explanationZh ? `<p data-grammar-context="feedback">${html(q.explanationZh)}</p>` : ''}
+          ${q.example?.ja ? `<blockquote><p lang="ja" data-grammar-context="example" data-grammar-source-id="${html(q.exampleSourceId)}">${html(q.example.ja)}</p><p>${html(q.example.zh || '')}</p></blockquote>` : ''}
           <div class="study-feedback-foot">
             <a href="${sourceHref}">回看本課${MODULES[q.module] || '教材'}來源 →</a>
             <button type="button" class="course-primary" data-next-q>${qIdx + 1 === activeQs.length ? '查看練習成績 →' : '下一題 →'}</button>
@@ -852,6 +858,7 @@ export function renderIntermediateStudy(host, options) {
         </div>` : ''}
       </article>`;
 
+      if (answered) updatePracticeGrammar(stageEl, key, '[data-grammar-context]', { sourceId: q.sourceId, signal: lifecycle.signal });
       stageEl.querySelectorAll('[data-opt-id]').forEach(btn => {
         btn.addEventListener('click', () => {
           chosenId = btn.dataset.optId;
@@ -1506,12 +1513,12 @@ function renderJpy5PilotStudy(host, {
 
     <div class="jpy5-workbook" data-grammar-pane="cards" hidden>
       <div class="jpy5-flashcard-wrap">
-        <button type="button" class="jpy5-flashcard" data-gcard aria-expanded="false" aria-label="點擊翻面">
+        <div role="button" tabindex="0" class="jpy5-flashcard" data-gcard aria-expanded="false" aria-label="點擊翻面">
           <span class="jpy5-flashcard-kicker" data-gcard-kicker></span>
           <div data-gcard-front></div>
           <div class="jpy5-card-back" data-gcard-back hidden></div>
           <small class="jpy5-card-flip-hint" data-gcard-hint>點擊或按 Space 翻面</small>
-        </button>
+        </div>
       </div>
       <div class="jpy5-card-actions" role="group" aria-label="文法記憶卡操作">
         <button type="button" class="is-primary" data-gact="prev" aria-label="上一張"><span aria-hidden="true">←</span><small>上一張</small></button>
@@ -1598,6 +1605,7 @@ function renderJpy5PilotStudy(host, {
       </article>`).join('') : '';
 
       listEl.innerHTML = cardsHtml + refsHtml;
+      updatePracticeGrammar(listEl, key, '.jpy5-note-pattern, .jpy5-note-ex-ja', { signal: lifecycle.signal });
     }
 
     renderNotes();
@@ -1676,6 +1684,7 @@ function renderJpy5PilotStudy(host, {
     const gSettings = slot.querySelector('#l05-grammar-settings');
 
     function renderGCard() {
+      clearPracticeGrammar(cardsPane);
       const rightCount = records.filter(r => gwb.status[r.id] === 'right').length;
       const wrongCount = records.filter(r => gwb.status[r.id] === 'wrong').length;
       const doneCount = rightCount + wrongCount;
@@ -1688,10 +1697,12 @@ function renderJpy5PilotStudy(host, {
         gFront.innerHTML = '<p style="color:var(--book-muted)">請在「設定」切換回「全部」。</p>';
         gBack.hidden = true;
         gHint.hidden = true;
-        gCardBtn.disabled = true;
+        gCardBtn.setAttribute("aria-disabled", "true");
+        gCardBtn.tabIndex = -1;
         return;
       }
-      gCardBtn.disabled = false;
+      gCardBtn.removeAttribute("aria-disabled");
+      gCardBtn.tabIndex = 0;
       gHint.hidden = false;
       const parsed = parseVerifiedGrammarDetails(item);
       const ex = cardExample(item);
@@ -1716,6 +1727,9 @@ function renderJpy5PilotStudy(host, {
       const starred = gwb.stars.has(item.id);
       gStarBtn.setAttribute('aria-pressed', String(starred));
       gStarIcon.textContent = starred ? '★' : '☆';
+      if (gFlipped) updatePracticeGrammar(cardsPane, key, '[data-gcard-front] [lang="ja"], [data-gcard-back] [lang="ja"]', {
+        toggleHost: cardsPane.querySelector('.jpy5-flashcard-wrap'), kind: 'flashcard', sourceId: item.id, signal: lifecycle.signal
+      });
     }
 
     function rebuildGDeck() {
@@ -1738,7 +1752,14 @@ function renderJpy5PilotStudy(host, {
       renderGCard();
     }
 
-    listen(gCardBtn, 'click', () => {
+    listen(gCardBtn, 'keydown', event => {
+      if (event.target === gCardBtn && event.key === 'Enter') {
+        event.preventDefault();
+        gCardBtn.click();
+      }
+    });
+    listen(gCardBtn, 'click', event => {
+      if (event.target.closest('[data-grammar-hit]')) return;
       if (!gDeck.length) return;
       gFlipped = !gFlipped;
       renderGCard();
@@ -1801,7 +1822,8 @@ function renderJpy5PilotStudy(host, {
     });
 
     listen(root.ownerDocument, 'keydown', event => {
-      if (activeTab !== 'cards' || gSettings.open) return;
+      if (activeTab !== 'cards' || gSettings.open || event.defaultPrevented ||
+          event.target.closest?.('.practice-grammar-tools, [data-grammar-hit], [role="dialog"], dialog')) return;
       const tag = event.target?.tagName;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
       if (event.code === 'Space') {
@@ -1887,6 +1909,7 @@ function renderJpy5PilotStudy(host, {
         score,
         total: attemptResults.length,
         items: attemptResults.map(r => ({
+          questionId: r.q.id,
           prompt: r.q.prompt,
           chosen: r.q.options.find(o => o.id === r.answerId)?.text || '',
           correctText: r.q.options.find(o => o.id === r.q.answerId)?.text || '',
@@ -1942,6 +1965,7 @@ function renderJpy5PilotStudy(host, {
       let recorded = false;
 
       function paint() {
+        clearPracticeGrammar(container);
         if (!questions.length) {
           container.innerHTML = `<div class="jpy5-empty-card"><p>目前篩選條件下沒有符合的題目。</p>${onBackToSetup ? '<button type="button" class="jpy5-secondary-btn" data-back-setup>返回測驗設定</button>' : ''}</div>`;
           container.querySelector('[data-back-setup]')?.addEventListener('click', onBackToSetup, { signal: lifecycle.signal });
@@ -1968,14 +1992,17 @@ function renderJpy5PilotStudy(host, {
               ${results.map((r, i) => {
                 const ansText = r.q.options.find(o => o.id === r.q.answerId)?.text || '';
                 const userText = r.q.options.find(o => o.id === r.answerId)?.text || '';
-                return `<div class="jpy5-feedback-box${r.correct ? '' : ' is-wrong'}" style="margin:0">
-                  <strong>${r.correct ? '答對' : '答錯'} · 第 ${i + 1} 題：</strong><span lang="ja" style="font-family:var(--book-ja)">${html(r.q.prompt)}</span>
-                  ${!r.correct ? `<div style="margin-top:4px;color:var(--book-accent)">你的答案：${html(userText)}</div>` : ''}
-                  <div style="margin-top:2px;color:var(--book-muted)">正確答案：${html(ansText)}</div>
+                return `<div class="jpy5-feedback-box${r.correct ? '' : ' is-wrong'}" style="margin:0" data-grammar-source-id="${html(r.q.sourceId)}">
+                  <strong>${r.correct ? '答對' : '答錯'} · 第 ${i + 1} 題：</strong><span lang="ja" data-grammar-context="question" style="font-family:var(--book-ja)">${html(r.q.prompt)}</span>
+                  ${!r.correct ? `<div style="margin-top:4px;color:var(--book-accent)">你的答案：<span data-grammar-context="answer">${html(userText)}</span></div>` : ''}
+                  <div style="margin-top:2px;color:var(--book-muted)">正確答案：<span data-grammar-context="answer">${html(ansText)}</span></div>
+                  ${r.q.explanationZh ? `<p data-grammar-context="feedback">${html(r.q.explanationZh)}</p>` : ''}
+                  ${r.q.example?.ja ? `<blockquote><p lang="ja" data-grammar-context="example" data-grammar-source-id="${html(r.q.exampleSourceId)}">${html(r.q.example.ja)}</p><p>${html(r.q.example.zh || '')}</p></blockquote>` : ''}
                 </div>`;
               }).join('')}
             </div>
           </article>`;
+          updatePracticeGrammar(container, key, '[data-grammar-context]', { signal: lifecycle.signal });
           container.querySelector('[data-run-wrong]')?.addEventListener('click', () => onRetryWrong(wrongQs), { signal: lifecycle.signal });
           container.querySelector('[data-run-again]')?.addEventListener('click', () => onRestart(), { signal: lifecycle.signal });
           container.querySelector('[data-back-setup]')?.addEventListener('click', () => onBackToSetup?.(), { signal: lifecycle.signal });
@@ -1997,7 +2024,7 @@ function renderJpy5PilotStudy(host, {
             </div>
           </div>
           <div class="jpy5-progress-bar"><span style="width:${pct}%"></span></div>
-          <h2 class="jpy5-question-prompt" lang="ja">${html(q.prompt)}</h2>
+          <h2 class="jpy5-question-prompt" lang="ja" data-grammar-context="question">${html(q.prompt)}</h2>
           <div class="jpy5-choice-grid${q.options.length === 2 ? ' is-binary' : ''}">
             ${q.options.map((opt, oIdx) => {
               let cls = 'jpy5-choice-btn';
@@ -2005,16 +2032,16 @@ function renderJpy5PilotStudy(host, {
                 if (opt.id === q.answerId) cls += ' is-correct';
                 else if (opt.id === chosenId) cls += ' is-wrong';
               }
-              return `<button type="button" class="${cls}" data-opt-id="${html(opt.id)}"${answered ? ' disabled' : ''}>
+              return `<${answered ? 'div' : 'button'} ${answered ? '' : `type="button" data-opt-id="${html(opt.id)}"`} class="${cls}">
                 ${q.options.length === 2 ? '' : `<span class="jpy5-choice-letter">${String.fromCharCode(65 + oIdx)}</span>`}
-                <span>${html(opt.text)}</span>
-              </button>`;
+                <span data-grammar-context="answer">${html(opt.text)}</span>
+              </${answered ? 'div' : 'button'}>`;
             }).join('')}
           </div>
           ${answered ? `<div class="jpy5-feedback-box${isCorrect ? '' : ' is-wrong'}">
-            <strong>${isCorrect ? '答對了' : `正確答案：${html(q.options.find(o => o.id === q.answerId)?.text || '')}`}</strong>
-            ${q.explanationZh ? `<p style="margin:6px 0 0">${html(q.explanationZh)}</p>` : ''}
-            ${q.example?.ja ? `<blockquote><p lang="ja" style="margin:0">${html(q.example.ja)}</p>${q.example.zh ? `<p style="margin:2px 0 0">${html(q.example.zh)}</p>` : ''}</blockquote>` : ''}
+            <strong>${isCorrect ? '答對了' : `正確答案：<span data-grammar-context="answer">${html(q.options.find(o => o.id === q.answerId)?.text || '')}</span>`}</strong>
+            ${q.explanationZh ? `<p data-grammar-context="feedback" style="margin:6px 0 0">${html(q.explanationZh)}</p>` : ''}
+            ${q.example?.ja ? `<blockquote><p lang="ja" data-grammar-context="example" data-grammar-source-id="${html(q.exampleSourceId)}" style="margin:0">${html(q.example.ja)}</p>${q.example.zh ? `<p style="margin:2px 0 0">${html(q.example.zh)}</p>` : ''}</blockquote>` : ''}
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px">
               <a href="${sourceHref}" style="color:var(--book-primary);font-weight:650;font-size:.86rem">回看本課${MODULES[q.module] || '文法'}來源 →</a>
               <button type="button" class="jpy5-primary-btn" data-next-q>${idx + 1 === questions.length ? '查看練習結果' : '下一題'}</button>
@@ -2022,6 +2049,7 @@ function renderJpy5PilotStudy(host, {
           </div>` : ''}
         </article>`;
 
+        if (answered) updatePracticeGrammar(container, key, '[data-grammar-context]', { sourceId: q.sourceId, signal: lifecycle.signal });
         container.querySelectorAll('[data-opt-id]').forEach(btn => {
           btn.addEventListener('click', () => {
             chosenId = btn.dataset.optId;
@@ -2073,6 +2101,7 @@ function renderJpy5PilotStudy(host, {
     let quizScope = 'all'; // 'all' | 'wrong' | grammar item id
 
     function renderFullQuizSetup() {
+      clearPracticeGrammar(fullQuizStage);
       const wrongSet = readWrongIds();
       const wrongCount = grammarQs.filter(q => wrongSet.has(q.id)).length;
       fullQuizStage.innerHTML = `<div class="jpy5-quiz-setup">
@@ -2152,6 +2181,12 @@ function renderJpy5PilotStudy(host, {
 
     // Sub-tab C: 測驗紀錄
     function renderHistory() {
+      clearPracticeGrammar(historyStage);
+      function matchHistoryQuestion(item) {
+        const matches = allAvailableQs.filter(q => (!item.questionId || q.id === item.questionId) &&
+          q.prompt === item.prompt && q.options.find(o => o.id === q.answerId)?.text === item.correctText);
+        return matches.length === 1 ? matches[0] : null;
+      }
       const list = readHistory();
       if (!list.length) {
         historyStage.innerHTML = `<div class="jpy5-empty-card">
@@ -2181,15 +2216,21 @@ function renderJpy5PilotStudy(host, {
             ${Array.isArray(entry.items) && entry.items.length ? `<details>
               <summary>查看題目明細（${entry.items.length} 題）</summary>
               <div style="display:grid;gap:6px;margin-top:8px;font-size:.86rem">
-                ${entry.items.map((it, i) => `<div>
-                  <strong>${it.correct ? '✓' : '✕'} ${i + 1}.</strong> <span lang="ja" style="font-family:var(--book-ja)">${html(it.prompt)}</span>
-                  <div style="color:var(--book-muted)">${it.correct ? `答案：${html(it.correctText)}` : `你的答案：${html(it.chosen)} ｜ 正確：${html(it.correctText)}`}</div>
-                </div>`).join('')}
+                ${entry.items.map((it, i) => {
+                  const q = matchHistoryQuestion(it);
+                  return `<div ${q ? `data-grammar-source-id="${html(q.sourceId)}"` : ''}>
+                    <strong>${it.correct ? '✓' : '✕'} ${i + 1}.</strong> <span lang="ja" ${q ? 'data-grammar-context="question"' : ''} style="font-family:var(--book-ja)">${html(it.prompt)}</span>
+                    <div style="color:var(--book-muted)">${it.correct ? '答案：' : `你的答案：<span ${q ? 'data-grammar-context="answer"' : ''}>${html(it.chosen)}</span> ｜ 正確：`}<span ${q ? 'data-grammar-context="answer"' : ''}>${html(it.correctText)}</span></div>
+                    ${q?.example?.ja ? `<p data-grammar-context="example" data-grammar-source-id="${html(q.exampleSourceId)}" lang="ja">${html(q.example.ja)}</p><p>${html(q.example.zh || '')}</p>` : ''}
+                    ${q?.explanationZh ? `<p data-grammar-context="feedback">${html(q.explanationZh)}</p>` : ''}
+                  </div>`;
+                }).join('')}
               </div>
             </details>` : ''}
           </article>`;
         }).join('')}
       </div>`;
+      updatePracticeGrammar(historyStage, key, '[data-grammar-context]', { signal: lifecycle.signal });
       historyStage.querySelector('[data-clear-history]')?.addEventListener('click', () => {
         try { localStorage.removeItem(HISTORY_KEY); } catch {}
         renderHistory();

@@ -1,4 +1,5 @@
 import { escapeHtml as html } from './study-content.mjs';
+import { updatePracticeGrammar, clearPracticeGrammar } from './practice-grammar.mjs';
 
 const READING_MODES = {
   original: '原文',
@@ -193,7 +194,7 @@ export function renderReadingPractice(root, data, options = {}) {
   </div>`;
   instance.innerHTML = `${embedded ? modeControls : `<header class="rp-header">
     <p class="rp-origin">${sourceLabel}</p>
-    <h3 data-practice-title></h3>
+    <h3 data-practice-title data-grammar-context="title"></h3>
     <p class="rp-guide">${html(data.guide)}</p>
   </header>
   <div class="rp-toolbar">
@@ -264,15 +265,15 @@ export function renderReadingPractice(root, data, options = {}) {
       if (evidenceTask) {
         const correct = answered && index === evidenceTask.question.evidence;
         const incorrect = answered && !correct && session.answers[evidenceTask.id] === evidenceTask.options[index].value;
-        return `<li><button type="button" class="rp-evidence-option" data-practice-answer-option="${index}"${answered ? ' aria-disabled="true"' : ''}${correct ? ' data-correct' : ''}${incorrect ? ' data-incorrect' : ''}>
+        return `<li><${answered ? 'div tabindex="0"' : 'button type="button"'} class="rp-evidence-option" data-practice-answer-option="${index}"${answered ? ' aria-disabled="true"' : ''}${correct ? ' data-correct' : ''}${incorrect ? ' data-incorrect' : ''}>
           <span class="rp-paragraph-label">${label}${correct ? ' · 正確段落' : incorrect ? ' · 你選的段落' : ''}</span>
-          <span lang="ja">${japanese}</span>
-        </button></li>`;
+          <span lang="ja" data-grammar-context="reading">${japanese}</span>
+        </${answered ? 'div' : 'button'}></li>`;
       }
       return `<li${!listening && !official ? ` data-reading-position="practice-p${index + 1}"` : ''}${withPlayback ? ` data-practice-paragraph="${index}"${index === selectedParagraph ? ' data-selected' : ''}` : ''}>
         <span class="rp-paragraph-label">${label}</span>
         ${translation ? `<p lang="zh-Hant">${html(paragraph.zh)}</p>` : ''}
-        ${!translation || options.bilingualTranslation ? `<p lang="ja">${japanese}</p>` : ''}
+        ${!translation || options.bilingualTranslation ? `<p lang="ja" data-grammar-context="reading">${japanese}</p>` : ''}
       </li>`;
     }).join('')}</ol>`;
   }
@@ -328,12 +329,12 @@ export function renderReadingPractice(root, data, options = {}) {
       <div class="rp-panel-heading"><h4 tabindex="-1">單字練習</h4>${embedded ? jumpToSource() : ''}</div>
       ${!word ? '<p class="rp-muted">這課暫時未有單字可供練習。</p>' : `
         <p class="rp-muted" aria-live="polite">第 ${cardIndex + 1} 張，共 ${cards.length} 張</p>
-        <button type="button" class="rp-flashcard" data-practice-action="flip" aria-pressed="${showCard}">
-          <b lang="ja">${html(word.kanji || word.kana)}</b>
+        <${showCard ? 'div role="button" tabindex="0"' : 'button type="button"'} class="rp-flashcard" data-practice-action="flip" aria-pressed="${showCard}">
+          <b lang="ja" data-grammar-context="flashcard">${html(word.kanji || word.kana)}</b>
           ${showCard && word.kanji && word.kana && word.kana !== word.kanji ? `<span lang="ja">${html(word.kana)}</span>` : ''}
           ${showCard ? `<span>${html(word.meaningZh)}</span>` : ''}
           <small>${showCard ? '翻回單字' : '翻卡顯示意思'}</small>
-        </button>
+        </${showCard ? 'div' : 'button'}>
         <div class="rp-actions">
           <button type="button" data-practice-action="card-previous"${cardIndex === 0 ? ' disabled' : ''}>上一張</button>
           <button type="button" data-practice-action="card-next"${cardIndex + 1 === cards.length ? ' disabled' : ''}>下一張</button>
@@ -345,7 +346,7 @@ export function renderReadingPractice(root, data, options = {}) {
     const index = task.question.evidence;
     const paragraph = data.paragraphs[index];
     return `<figure class="rp-evidence"><figcaption>依據 · ${paragraphLabel(index)}</figcaption>
-      ${showTranscript ? `<blockquote><p lang="ja">${ruby(paragraph.tokens, paragraph.ja)}</p>${listening || embedded ? '' : `<p>${html(paragraph.zh)}</p>`}</blockquote>` : ''}
+      ${showTranscript ? `<blockquote><p lang="ja" data-grammar-context="evidence">${ruby(paragraph.tokens, paragraph.ja)}</p>${listening || embedded ? '' : `<p>${html(paragraph.zh)}</p>`}</blockquote>` : ''}
     </figure>`;
   }
 
@@ -363,9 +364,9 @@ export function renderReadingPractice(root, data, options = {}) {
         const task = tasks.get(id);
         const isRight = session.answers[id] === task.correct.value;
         const chosen = task.options.find(option => option.value === session.answers[id]);
-        return `<li><details><summary>${isRight ? '答對' : '答錯'} · ${html(task.question.prompt)}</summary>
-          ${!isRight ? `<p>你的答案 · ${html(chosen?.label)}</p>` : ''}
-          <p>正確答案 · ${html(task.correct.label)}</p>${embedded && task.kind === 'evidence' ? `<p>${html(task.question.choices[task.question.answer])}</p>` : ''}${answerEvidence(task)}</details></li>`;
+        return `<li><details><summary>${isRight ? '答對' : '答錯'} · <span data-grammar-context="question">${html(task.question.prompt)}</span></summary>
+          ${!isRight ? `<p>你的答案 · <span data-grammar-context="answer">${html(chosen?.label)}</span></p>` : ''}
+          <p>正確答案 · <span data-grammar-context="answer">${html(task.correct.label)}</span></p>${embedded && task.kind === 'evidence' ? `<p data-grammar-context="answer">${html(task.question.choices[task.question.answer])}</p>` : ''}${answerEvidence(task)}</details></li>`;
       }).join('')}</ol>
     </section>`;
   }
@@ -390,19 +391,19 @@ export function renderReadingPractice(root, data, options = {}) {
     const question = `<section class="rp-panel rp-question">
       <div class="rp-panel-heading"><h4 tabindex="-1">${modes[mode]}</h4>${embedded ? jumpToSource(answered ? task.question.evidence : null) : ''}</div>
       <p class="rp-muted">第 ${index + 1} 題，共 ${session.steps.length} 題</p>
-      ${paragraphChoice ? `<p class="rp-paragraph-prompt">${html(task.question.prompt)}</p>` : ''}
+      ${paragraphChoice ? `<p class="rp-paragraph-prompt" data-grammar-context="question">${html(task.question.prompt)}</p>` : ''}
       ${instruction ? `<p class="rp-muted">${instruction}</p>` : ''}
       ${paragraphChoice ? '' : `<form data-practice-answer>
-        <fieldset${answered ? ' disabled' : ''}>
-          <legend>${html(task.question.prompt)}</legend>
-          ${task.options.map((option, optionIndex) => `<label class="rp-choice"${answered && option.value === task.correct.value ? ' data-correct' : ''}>
-            <input type="radio" required name="answer" value="${optionIndex}"${answered && session.answers[task.id] === option.value ? ' checked' : ''}>
-            <span>${html(option.label)}</span></label>`).join('')}
+        <fieldset>
+          <legend><span data-grammar-context="question">${html(task.question.prompt)}</span></legend>
+          ${task.options.map((option, optionIndex) => `<${answered ? 'div' : 'label'} class="rp-choice"${answered && option.value === task.correct.value ? ' data-correct' : ''}>
+            <input type="radio" required name="answer" value="${optionIndex}"${answered ? ' disabled' : ''}${answered && session.answers[task.id] === option.value ? ' checked' : ''}>
+            <span data-grammar-context="answer">${html(option.label)}</span></${answered ? 'div' : 'label'}>`).join('')}
         </fieldset>
         ${answered ? '' : `<button type="submit" class="rp-primary">${mode === 'exam' && index + 1 === session.steps.length ? '交卷' : '確定答案'}</button>`}
       </form>`}
-      ${answered ? `<div class="rp-feedback" data-correct="${right}"><h5 tabindex="-1">${right ? '答對了' : '答錯了'} · ${html(task.correct.label)}</h5>
-        ${paragraphChoice ? `<p>${html(task.question.choices[task.question.answer])}</p>` : answerEvidence(task)}
+      ${answered ? `<div class="rp-feedback" data-correct="${right}"><h5 tabindex="-1">${right ? '答對了' : '答錯了'} · <span data-grammar-context="answer">${html(task.correct.label)}</span></h5>
+        ${paragraphChoice ? `<p data-grammar-context="answer">${html(task.question.choices[task.question.answer])}</p>` : answerEvidence(task)}
         <div class="rp-actions"><button type="button" class="rp-primary" data-practice-action="next">${index + 1 === session.steps.length ? '查看結果' : '下一題'}</button>
         ${paragraphChoice ? '<button type="button" data-practice-action="show-evidence">查看正確段落</button>' : ''}</div></div>` : ''}
     </section>`;
@@ -441,6 +442,15 @@ export function renderReadingPractice(root, data, options = {}) {
     if (mode === 'original' || mode === 'translation') workspace.innerHTML = passage();
     else if (mode === 'vocabulary') workspace.innerHTML = embedded ? exerciseLayout(card()) : card();
     else workspace.innerHTML = assessment();
+    const reviewable = mode === 'original' || mode === 'translation'
+      || (mode === 'vocabulary' && showCard)
+      || (!['original', 'translation', 'vocabulary'].includes(mode) && session &&
+        (session.complete || (mode !== 'exam' && Object.hasOwn(session.answers, session.current))));
+    if (reviewable) {
+      updatePracticeGrammar(instance, data.key, '[data-grammar-context]', { toggleHost: workspace, signal: events.signal });
+    } else {
+      clearPracticeGrammar(instance);
+    }
     if (focus) workspace.querySelector(focus)?.focus();
   }
 
@@ -508,7 +518,7 @@ export function renderReadingPractice(root, data, options = {}) {
   }, listenerOptions);
 
   instance.addEventListener('click', event => {
-    const button = event.target.closest('button');
+    const button = event.target.closest('button,[data-practice-action]');
     if (button?.hasAttribute('data-practice-answer-option') && button.getAttribute('aria-disabled') !== 'true') {
       recordAnswer(Number(button.dataset.practiceAnswerOption));
     }
@@ -547,7 +557,10 @@ export function renderReadingPractice(root, data, options = {}) {
       const targetParagraphIndex = action === 'show-evidence' && currentTask
         ? currentTask.question.evidence
         : explicitIdx;
-      onOpenSourcePreview({ targetParagraphIndex, trigger: button });
+      const allowGrammar = (mode === 'vocabulary' && showCard)
+        || (!['original', 'translation', 'vocabulary'].includes(mode) && session &&
+          (session.complete || (mode !== 'exam' && Object.hasOwn(session.answers, session.current))));
+      onOpenSourcePreview({ targetParagraphIndex, trigger: button, allowGrammar: Boolean(allowGrammar) });
       return;
     }
     const jumpTarget = {
@@ -562,6 +575,12 @@ export function renderReadingPractice(root, data, options = {}) {
     }
   }, listenerOptions);
 
+  instance.addEventListener('keydown', event => {
+    if (showCard && event.target.matches('div[data-practice-action="flip"]') && ['Enter',' '].includes(event.key)) {
+      event.preventDefault();
+      event.target.click();
+    }
+  }, listenerOptions);
   instance.addEventListener('submit', event => {
     if (!event.target.matches('[data-practice-answer]')) return;
     event.preventDefault();
@@ -574,6 +593,7 @@ export function renderReadingPractice(root, data, options = {}) {
     stop,
     dispose() {
       stop();
+      clearPracticeGrammar(instance);
       events.abort();
       instance.remove();
     },

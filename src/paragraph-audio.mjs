@@ -222,8 +222,8 @@ export function mountParagraphAudio(root, ranges, source, rate, sentenceRanges =
       }
       if (!sharedAudio) audio.remove();
     },
-    showSentenceControls(show, { keepParagraphs = false } = {}) {
-      stop();
+    showSentenceControls(show, { keepParagraphs = false, preserveParagraphPlayback = false } = {}) {
+      if (!preserveParagraphPlayback || active && !active.label) stop();
       status.textContent = '';
       paragraphButtons.forEach(button => { button.hidden = !keepParagraphs && show && sentenceControls.length > 0; });
       for (const sentence of sentenceControls) {

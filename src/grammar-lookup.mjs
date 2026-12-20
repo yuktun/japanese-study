@@ -1,3 +1,5 @@
+import { mountGrammarNotes } from './grammar-notes.mjs';
+import { grammarReferenceDetails } from './grammar-analysis.mjs';
 import { escapeHtml as html, studyDetailsHtml, studySearchText } from './study-content.mjs';
 import { lessonKey, materialUrl } from './course-catalog.mjs';
 import { grammarTopics } from './grammar-topics.mjs';
@@ -75,6 +77,22 @@ export function searchGrammar(index, query, topic) {
   return result.sort((a,b) => a.score - b.score).map(hit => hit.row);
 }
 
+function supplementDetail(item) {
+  if (item.book !== '中級 I' || item.type === 'reference') return '';
+  const rule = grammarReferenceDetails(item.id);
+  if (!rule || rule.sourceLabel !== 'AI 補充說明') return '';
+  const {meaning:explanation,usage:formation,exampleJa:example,exampleZh:translation,comparison,mistake} = rule;
+  return `<details class="gl-grammar-supplement">
+    <summary>詳細解釋 · AI 補充說明</summary>
+    <p>${html(explanation)}</p>
+    <p><strong>接續／用法</strong>　${html(formation)}</p>
+    <p lang="ja" data-grammar-context="grammar-example">${html(example)}</p>
+    <p>${html(translation)}</p>
+    ${comparison ? `<p><strong>比較</strong>　${html(comparison)}</p>` : ''}
+    ${mistake ? `<p><strong>常見錯誤</strong>　${html(mistake)}</p>` : ''}
+  </details>`;
+}
+
 const lessonLabel = item => `${html(item.book)} · 第 ${item.lesson} 課`;
 function detail(row) {
   const {item, topics} = row;
@@ -82,6 +100,7 @@ function detail(row) {
   const school = studyDetailsHtml(item, { inline: true });
   return `${item.explanationZh && item.explanationZh !== item.meaningZh ? `<p>${html(item.explanationZh)}</p>` : ''}
     ${school}
+    ${supplementDetail(item)}
     <div class="gl-links">
       <a data-gl-link="${item.id}" href="${materialUrl(item)}">到${lessonLabel(item)}查看 →</a>
       ${table ? `<a data-gl-link="form-${item.id}" href="#/conjugation?section=${table[0]}">詞形變化 · ${table[1]} →</a>` : ''}
@@ -105,6 +124,10 @@ export function createGrammarLookup(root, records) {
   const list = root.querySelector('.gl-list');
   const clear = root.querySelector('[data-gl-clear]');
   let index, byId, composing = false, timer;
+  const grammar = mountGrammarNotes(root,null,{
+    toggleHost:root.querySelector('.gl-topics') || root,
+    targets:() => [...list.querySelectorAll('.gl-entry[open] [data-grammar-context]')]
+  });
   const current = () => !root.hidden && location.hash.startsWith('#/library?') && new URLSearchParams(location.hash.split('?')[1]).get('tab') === 'grammar';
   function rebuild() {
     index = grammarIndex(records());
@@ -116,7 +139,18 @@ export function createGrammarLookup(root, records) {
   }
   function fill(entry) {
     const body = entry.querySelector('.gl-body');
-    if (!body.hasChildNodes()) body.innerHTML = detail(byId.get(entry.dataset.point));
+    if (body.hasChildNodes()) return;
+    const row = byId.get(entry.dataset.point);
+    body.innerHTML = detail(row);
+    if (row.item.book === '中級 I') {
+      const examples = new Set((row.item.examples || []).map(example => example.ja));
+      for (const cell of body.querySelectorAll('td,dd,li,p')) {
+        if ((!cell.hasAttribute('data-grammar-context') && !examples.has(cell.textContent)) || cell.querySelector('td,dd,li,p')) continue;
+        cell.dataset.grammarContext = 'grammar-example';
+        cell.dataset.grammarSourceId = row.item.id;
+        cell.dataset.grammarLessonKey = lessonKey(row.item);
+      }
+    }
   }
   function snapshot() {
     return { tab:'grammar', query:input.value, topic:select.value, scroll:scrollY,
@@ -149,6 +183,7 @@ export function createGrammarLookup(root, records) {
     for (const entry of list.querySelectorAll('.gl-entry')) {
       if (open.includes(entry.dataset.point)) { fill(entry); entry.open = true; }
     }
+    grammar.refresh();
   }
   function update() { render(); save(); }
   function restore(pos) {
@@ -177,8 +212,10 @@ export function createGrammarLookup(root, records) {
   });
   list.addEventListener('toggle', event => {
     const el = event.target;
+    if (el.matches('.gl-grammar-supplement')) { grammar.refresh(); return; }
     if (!el.matches('.gl-entry')) return;
     if (el.open) fill(el);
+    grammar.refresh();
     schedule();
   }, true);
   window.addEventListener('scroll', schedule, {passive:true});

@@ -1,3 +1,5 @@
+import { mountGrammarNotes, readerGrammarTargets } from './grammar-notes.mjs';
+import { updatePracticeGrammar, clearPracticeGrammar } from './practice-grammar.mjs';
 import { readerBlocks, parseCourseRoute } from './course-catalog.mjs';
 import { hiraganaReading, renderReaderBlocks, renderReaderStudy, sentenceRanges, validateReaderStudy, verifiedRanges } from './lesson-reader.mjs';
 import { bindJpy5Header, CIRCLED_NUMBERS, createJpy5SourcePreviewModal, isJpy5PilotLesson } from './jpy5-pilot.mjs';
@@ -72,6 +74,7 @@ function enhanceReader(root, metadata, options, early) {
   const translation = find('[data-reader-translation]');
   const furigana = find('[data-reader-furigana]');
   const shadowing = find('[data-reader-sentences]');
+  const grammarBtn = find('[data-reader-grammar]');
   const modeButtons = [...root.querySelectorAll('[data-reader-mode]')];
   const companionTabs = [...root.querySelectorAll('[data-companion-tab]')];
   const bilingualBody = find('[data-intermediate-bilingual]');
@@ -121,12 +124,22 @@ function enhanceReader(root, metadata, options, early) {
   let showSentences = savedPreference(SHADOWING_KEY, 'jp-study-lesson5-shadowing-v1') !== 'off';
   const savedSize = Number(savedPreference(TEXT_SIZE_KEY, 'jp-study-lesson5-text-size-v1'));
   let size = savedSize >= 0.95 && savedSize <= 1.9 ? savedSize : 1.15;
-  const sourcePreview = isPilot ? createJpy5SourcePreviewModal(root, lifecycle.signal) : null;
+  const sourcePreview = isPilot ? createJpy5SourcePreviewModal(root, lifecycle.signal, { updatePracticeGrammar, clearPracticeGrammar }) : null;
   const headerCtrl = isPilot ? bindJpy5Header(root, {
     signal: lifecycle.signal,
     initialSize: size,
     onSizeChange: nextSize => { size = nextSize; }
   }) : null;
+
+  const grammar = mountGrammarNotes(root, metadata.key, {
+    toggle: grammarBtn, signal: lifecycle.signal,
+    targets: () => readerGrammarTargets(root),
+    onChange: enabled => {
+      const active = showSentences && !enabled && !shadowing.disabled;
+      shadowing.setAttribute('aria-pressed', String(active));
+      segmentController?.showSentenceControls(active, { keepParagraphs: true, preserveParagraphPlayback: true });
+    }
+  });
 
   function renderPreviewParagraphsHtml() {
     if (!official?.paragraphs?.length) return '';
@@ -218,10 +231,11 @@ function enhanceReader(root, metadata, options, early) {
         official: true, embedded: true, jpy5Pilot: isPilot, mode: practiceMode,
         vocabulary: options.getVocabulary(metadata.key), accountId,
         furigana: furigana.getAttribute('aria-pressed') === 'true',
-        onOpenSourcePreview: isPilot ? ({ targetParagraphIndex, trigger }) => {
+        onOpenSourcePreview: isPilot ? ({ targetParagraphIndex, trigger, allowGrammar }) => {
           sourcePreview?.open({
             paragraphsHtml: renderPreviewParagraphsHtml(),
             targetParagraphIndex,
+            allowGrammar, lessonKey: metadata.key,
             furigana: furigana.getAttribute('aria-pressed') === 'true',
             trigger
           });
@@ -267,6 +281,7 @@ function enhanceReader(root, metadata, options, early) {
       companionTab = 'practice';
     }
     selectCompanionTab(companionTab);
+    grammar.refresh();
   }
 
   function syncTranslations() {
@@ -421,6 +436,7 @@ function enhanceReader(root, metadata, options, early) {
     for (const button of modeButtons) button.disabled = button.dataset.readerMode === 'practice' && !official;
     translation.disabled = !translations.length;
     furigana.disabled = !annotated;
+    if (grammarBtn) grammarBtn.disabled = false;
     resize(0);
     setTranslation(showTranslation);
     selectMode(linkedPractice ? 'practice' : mode);
@@ -451,8 +467,8 @@ function enhanceReader(root, metadata, options, early) {
       }
     });
     shadowing.disabled = !sentences.length;
-    shadowing.setAttribute('aria-pressed', String(showSentences && Boolean(sentences.length)));
-    segmentController.showSentenceControls(showSentences, { keepParagraphs: true });
+    shadowing.setAttribute('aria-pressed', String(showSentences && !grammar.enabled && Boolean(sentences.length)));
+    segmentController.showSentenceControls(showSentences && !grammar.enabled, { keepParagraphs: true });
   }
 
   function loadArticle() {
@@ -501,6 +517,7 @@ function enhanceReader(root, metadata, options, early) {
   }
 
   function stop() {
+    grammar.close();
     setDisplayOpen(false);
     setPickerOpen(false);
     headerCtrl?.closeMenus();
@@ -530,6 +547,8 @@ function enhanceReader(root, metadata, options, early) {
       official = undefined;
       translations = [];
       rendered = false;
+      grammar.setEnabled(false);
+      if (grammarBtn) grammarBtn.disabled = true;
       body.replaceChildren();
       for (const button of [...modeButtons, furigana, shadowing, translation]) button.disabled = true;
       shadowing.setAttribute('aria-pressed', 'false');
@@ -642,7 +661,10 @@ function enhanceReader(root, metadata, options, early) {
     listen(larger, 'click', () => resize(0.15));
   }
   listen(shadowing, 'click', () => {
-    showSentences = !showSentences;
+    if (grammar.enabled) {
+      showSentences = true;
+      grammar.setEnabled(false);
+    } else showSentences = !showSentences;
     try { localStorage.setItem(SHADOWING_KEY, showSentences ? 'on' : 'off'); } catch {}
     shadowing.setAttribute('aria-pressed', String(showSentences));
     segmentController?.showSentenceControls(showSentences, { keepParagraphs: true });

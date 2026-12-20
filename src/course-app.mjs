@@ -11,6 +11,7 @@ import { getY3IntermediateListeningMeta, isIntermediateBook as isIntermediateLes
 import { getIntermediateReadingLesson, isIntermediateReaderRoute } from './intermediate-reading-lessons.mjs';
 import { renderReadingPractice, validateReadingPractice } from './reading-practice.mjs';
 import { mountParagraphAudio } from './paragraph-audio.mjs';
+import { updatePracticeGrammar, clearPracticeGrammar } from './practice-grammar.mjs';
 
 const PRIVATE_CACHE = 'jp-study-private-v1';
 const META_URL = '/__local/catalog.json';
@@ -1105,9 +1106,9 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     const source = lessonUrl(question.lessonKey, question.module, question.sourceId);
     const example = lessonUrl(question.lessonKey, question.exampleModule, question.exampleSourceId);
     return `<div class="question-feedback" ${answer.correct ? '' : 'data-incorrect'}>
-      <h3 id="question-feedback-title" tabindex="-1">${answer.correct ? '答對了' : '正確答案'} · ${html(question.options.find(option => option.id === question.answerId).text)}</h3>
-      <p>${html(question.explanationZh)}</p>
-      <blockquote class="feedback-example"><p lang="ja">${html(question.example.ja)}</p><p>${html(question.example.zh)}</p></blockquote>
+      <h3 id="question-feedback-title" tabindex="-1">${answer.correct ? '答對了' : '正確答案'} · <span data-grammar-context="answer">${html(question.options.find(option => option.id === question.answerId).text)}</span></h3>
+      <p data-grammar-context="feedback">${html(question.explanationZh)}</p>
+      <blockquote class="feedback-example"><p lang="ja" data-grammar-context="example" data-grammar-source-id="${html(question.exampleSourceId)}">${html(question.example.ja)}</p><p>${html(question.example.zh)}</p></blockquote>
       <div class="feedback-links"><a href="${source}">回看 ${html(lessonLabel(lesson))} · ${MODULES[question.module]} →</a>
       ${example === source ? '' : `<a href="${example}">查看教材例句 →</a>`}</div>
       <button type="button" class="course-primary" id="next-question">${index === 4 ? '查看五題結果' : '下一題'}</button>
@@ -1133,7 +1134,11 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         <p><b>${Object.values(active.answers).filter(answer => answer.correct).length} / 5</b> 答對</p>
         <ol>${active.ids.map(id => {
           const question = questionsById.get(id);
-          return `<li>${active.answers[id].correct ? '答對' : '答錯'} · ${html(question.prompt)}
+          return `<li data-grammar-lesson-key="${question.lessonKey}" data-grammar-source-id="${html(question.sourceId)}">${active.answers[id].correct ? '答對' : '答錯'} · <span data-grammar-context="question">${html(question.prompt)}</span>
+          <p>正確答案 · <span data-grammar-context="answer">${html(question.options.find(option => option.id === question.answerId)?.text)}</span></p>
+          ${isIntermediateLesson(byKey.get(question.lessonKey)) ? `<p data-grammar-context="feedback">${html(question.explanationZh)}</p>
+            <p lang="ja" data-grammar-context="example" data-grammar-source-id="${html(question.exampleSourceId)}">${html(question.example.ja)}</p>
+            <p>${html(question.example.zh)}</p>` : ''}
           <a href="${lessonUrl(question.lessonKey, question.module, question.sourceId)}">${html(lessonLabel(byKey.get(question.lessonKey)))}</a></li>`;
         }).join('')}</ol></article>` : '';
       remedialPanel.innerHTML = `${heading}${results}<div class="remedial-start">
@@ -1143,6 +1148,11 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         <p>原創錯題 ${wrongCount} 題 · 已完成 ${session.completed} 組</p>
         <p class="course-note">錯題優先會參考溫習卡及原創題的答錯紀錄。少於五題時會加入標示為「補充溫習」的題目。</p>
       </div>${closeNote}`;
+      if (active?.finished) updatePracticeGrammar(remedialPanel, null, '[data-grammar-context]', {
+        keyFor: element => element.closest('[data-grammar-lesson-key]')?.dataset.grammarLessonKey,
+        toggleHost: remedialPanel.querySelector('.remedial-result')
+      });
+      else clearPracticeGrammar(remedialPanel);
       remedialPanel.querySelector('#start-quick').addEventListener('click', () => start());
       remedialPanel.querySelector('#start-wrong').addEventListener('click', () => start({ wrongOnly: true }));
     } else {
@@ -1153,15 +1163,23 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       remedialPanel.innerHTML = `${heading}<article class="remedial-card">
         <div class="remedial-meta"><b>第 ${active.index + 1} / 5 題</b><span>${kind}</span></div>
         <p>${html(lessonLabel(lesson))} · ${MODULES[question.module]}</p>
-        <h2 id="question-prompt" tabindex="-1">${html(question.prompt)}</h2>
+        <h2 id="question-prompt" tabindex="-1" data-grammar-context="question">${html(question.prompt)}</h2>
         <div class="question-options" role="group" aria-labelledby="question-prompt">${question.options.map(option => {
           const type = !answer ? '' : option.id === question.answerId ? 'option-correct' : option.id === answer.answerId ? 'option-wrong' : '';
+          if (answer && isIntermediateLesson(lesson)) {
+            return `<div class="question-option-reviewed ${type}"><span data-grammar-context="answer">${html(option.text)}</span>
+              ${type === 'option-correct' ? ' ✓' : ''}</div>`;
+          }
           return `<button type="button" data-answer="${option.id}" ${answer ? 'disabled' : ''} class="${type}">${html(option.text)}
             ${type === 'option-correct' ? ' ✓' : ''}</button>`;
         }).join('')}</div>
         ${answer ? questionFeedback(question, answer, active.index) : ''}
       </article>
       <button type="button" id="new-remedial-session">另開一組跨年五題</button>${closeNote}`;
+      if (answer) updatePracticeGrammar(remedialPanel, question.lessonKey, '[data-grammar-context]', {
+        toggleHost: remedialPanel.querySelector('.remedial-card'), sourceId: question.sourceId
+      });
+      else clearPracticeGrammar(remedialPanel);
       remedialPanel.querySelectorAll('[data-answer]').forEach(button => button.addEventListener('click', () => {
         session = submitAnswer(session, ensureBank(), button.dataset.answer, getReviewProgress().cards);
         save();
@@ -1181,6 +1199,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
   }
 
   async function navigate() {
+    clearPracticeGrammar(remedialPanel);
     const route = parseCourseRoute(location.hash);
     const previous = activeRoute;
     const token = ++renderToken;

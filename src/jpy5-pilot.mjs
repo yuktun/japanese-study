@@ -389,7 +389,7 @@ export function mountJpy5Directory({
   };
 }
 
-export function createJpy5SourcePreviewModal(root, signal) {
+export function createJpy5SourcePreviewModal(root, signal, { updatePracticeGrammar, clearPracticeGrammar } = {}) {
   const doc = root.ownerDocument;
   const dialog = doc.createElement('dialog');
   dialog.className = 'jpy5-reader-preview';
@@ -429,6 +429,7 @@ export function createJpy5SourcePreviewModal(root, signal) {
     if (event.target === dialog) closeModal();
   }, { signal });
   dialog.addEventListener('close', () => {
+    clearPracticeGrammar?.(body);
     const win = doc.defaultView;
     if (win && Math.abs(win.scrollY - savedScrollY) > 2) {
       win.scrollTo({ top: savedScrollY, behavior: 'instant' });
@@ -442,7 +443,7 @@ export function createJpy5SourcePreviewModal(root, signal) {
   return {
     dialog,
     setFurigana,
-    open({ paragraphsHtml, targetParagraphIndex = null, furigana = true, trigger = null } = {}) {
+    open({ paragraphsHtml, targetParagraphIndex = null, furigana = true, trigger = null, allowGrammar = false, lessonKey } = {}) {
       const win = doc.defaultView;
       savedScrollY = win?.scrollY ?? 0;
       returnTrigger = trigger instanceof HTMLElement ? trigger : (doc.activeElement instanceof HTMLElement ? doc.activeElement : null);
@@ -453,6 +454,10 @@ export function createJpy5SourcePreviewModal(root, signal) {
         node.classList.toggle('is-evidence-target', match);
       });
       if (!dialog.open) dialog.showModal?.();
+      if (allowGrammar) updatePracticeGrammar?.(body, lessonKey, '[data-preview-paragraph] p', {
+        toggleHost: dialog.querySelector('.jpy5-preview-actions'), kind: 'reading', signal
+      });
+      else clearPracticeGrammar?.(body);
       const targetNode = targetParagraphIndex !== null
         ? body.querySelector(`[data-preview-paragraph="${targetParagraphIndex}"]`)
         : null;

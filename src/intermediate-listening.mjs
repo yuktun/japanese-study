@@ -1,3 +1,4 @@
+import { mountGrammarNotes } from './grammar-notes.mjs';
 import { courseUrl, lessonUrl, MODULES } from './course-catalog.mjs';
 import { intermediateReadingLessons } from './intermediate-reading-lessons.mjs';
 import { bindJpy5Header, isJpy5PilotLesson, mountJpy5Directory, readPilotTextSize, renderJpy5Header, REPEAT_ICON_SVG } from './jpy5-pilot.mjs';
@@ -152,6 +153,35 @@ export function normaliseListening(payload) {
   };
 }
 
+function dialogueGrammarTargets(title, dialogue, hideAnswers = false) {
+  const targets = [{ element:title, context:{kind:'listening-title',sourceId:'title'} }];
+  for (const label of dialogue.querySelectorAll('.listening-scene-jp,.jpy5-scene-title > [lang="ja"]')) {
+    targets.push({element:label,context:{kind:'listening-scene-title'}});
+  }
+  for (const line of dialogue.querySelectorAll('[data-line-id]')) {
+    const utterance = line.querySelector('.listening-utterance,.jpy5-utterance');
+    if (!utterance || hideAnswers && utterance.querySelector('[data-focus-id]')) continue;
+    targets.push({element:utterance,context:{kind:'listening',sourceId:line.dataset.lineId}});
+  }
+  return targets;
+}
+
+function listeningReviewNotes(key, panel, lifecycle, selector) {
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'grammar-notes-toggle listening-review-grammar';
+  toggle.textContent = '文法註釋';
+  const controller = mountGrammarNotes(panel,key,{toggle,selector,signal:lifecycle.signal});
+  return {
+    refresh() {
+      panel.prepend(toggle);
+      toggle.hidden = !panel.querySelector(selector);
+      if (toggle.hidden) controller.close();
+      controller.refresh();
+    }
+  };
+}
+
 export function renderIntermediateListening(host, options) {
   if (isJpy5PilotLesson(options?.metadata?.key) || options?.useY13Header) {
     return renderJpy5PilotListening(host, options);
@@ -253,6 +283,7 @@ export function renderIntermediateListening(host, options) {
         <button type="button" data-toggle-furigana aria-pressed="true">假名</button>
         <button type="button" data-toggle-translation aria-pressed="false">全文翻譯</button>
         <button type="button" data-toggle-blanks aria-pressed="false">隱藏底線句</button>
+        <button type="button" data-listening-grammar aria-pressed="false">文法註釋</button>
       </div>
 
       <p class="intermediate-reader-status" data-listening-status role="status">正在載入本課會話…</p>
@@ -662,6 +693,14 @@ export function renderIntermediateListening(host, options) {
     }
   });
 
+  const grammar = mountGrammarNotes(root,key,{
+    toggle:find('[data-listening-grammar]'), signal:lifecycle.signal,
+    targets:() => dialogueGrammarTargets(titleEl,dialogueEl,hideBlanks)
+  });
+  const quizGrammar = listeningReviewNotes(key,panelPart2,lifecycle,'[data-grammar-context]');
+  const focusGrammar = listeningReviewNotes(key,panelFocus,lifecycle,'[data-grammar-context]');
+  const bilingualGrammar = listeningReviewNotes(key,panelBilingual,lifecycle,'[data-grammar-context]');
+
   // Mobile mode switcher & companion tabs
   function syncLayoutModes() {
     root.dataset.listeningModeState = mobileMode;
@@ -675,6 +714,10 @@ export function renderIntermediateListening(host, options) {
     panelPart2.hidden = companionTab !== 'part2';
     panelFocus.hidden = companionTab !== 'focus';
     panelBilingual.hidden = companionTab !== 'bilingual';
+    grammar.refresh();
+    quizGrammar.refresh();
+    focusGrammar.refresh();
+    bilingualGrammar.refresh();
   }
 
   root.querySelectorAll('[data-listening-mode]').forEach(btn => {
@@ -709,6 +752,7 @@ export function renderIntermediateListening(host, options) {
     furiganaBtn.setAttribute('aria-pressed', String(showFurigana));
     renderDialogue();
     if (data?.title) titleEl.innerHTML = renderTitleHtml(data.title, data.titleTokens, showFurigana);
+    grammar.refresh();
   });
 
   listen(transBtn, 'click', () => {
@@ -721,6 +765,7 @@ export function renderIntermediateListening(host, options) {
     hideBlanks = !hideBlanks;
     blanksBtn.setAttribute('aria-pressed', String(hideBlanks));
     dialogueEl.classList.toggle('is-hiding-blanks', hideBlanks);
+    grammar.refresh();
   });
 
   // Focus Modal
@@ -804,6 +849,7 @@ export function renderIntermediateListening(host, options) {
         }).join('')}
       </div>
     </section>`).join('');
+    grammar.refresh();
   }
 
   listen(dialogueEl, 'click', event => {
@@ -857,7 +903,7 @@ export function renderIntermediateListening(host, options) {
       ${sec.questions.map(q => {
         const chosen = answers.has(q.id) ? answers.get(q.id) : null;
         return `<article class="listening-quiz-card">
-          <p class="listening-quiz-prompt">${html(q.prompt)}</p>
+          <p class="listening-quiz-prompt"${chosen !== null ? ' data-grammar-context="listening-question"' : ''}>${html(q.prompt)}</p>
           <div class="listening-quiz-options">
             ${q.options.map((opt, idx) => {
               let cls = 'listening-quiz-opt';
@@ -865,15 +911,18 @@ export function renderIntermediateListening(host, options) {
                 if (idx === q.answer) cls += ' is-correct';
                 else if (idx === chosen) cls += ' is-wrong';
               }
-              return `<button type="button" class="${cls}" data-quiz-q="${html(q.id)}" data-quiz-opt="${idx}"${chosen !== null ? ' disabled' : ''}>${html(opt)}</button>`;
+              return chosen !== null
+                ? `<div class="${cls}" data-grammar-context="listening-choice">${html(opt)}</div>`
+                : `<button type="button" class="${cls}" data-quiz-q="${html(q.id)}" data-quiz-opt="${idx}">${html(opt)}</button>`;
             }).join('')}
           </div>
           ${chosen !== null ? `<p class="listening-quiz-explain ${chosen === q.answer ? 'is-ok' : 'is-bad'}">
-            <strong>${chosen === q.answer ? '✓ 答對了！' : '✕ 再看看原對話：'}</strong>${html(q.explain)}
+            <strong>${chosen === q.answer ? '✓ 答對了！' : '✕ 再看看原對話：'}</strong><span data-grammar-context="listening-feedback">${html(q.explain)}</span>
           </p>` : ''}
         </article>`;
       }).join('')}
     </section>`).join('')}`;
+    quizGrammar.refresh();
   }
 
   listen(panelPart2, 'click', event => {
@@ -902,13 +951,14 @@ export function renderIntermediateListening(host, options) {
             <span class="listening-focus-num">${html(item.num)}</span>
             <button type="button" class="listening-star-icon" data-star-id="${html(item.id)}" aria-pressed="${starred}" title="收藏重點句">${starred ? '★' : '☆'}</button>
           </div>
-          <p class="listening-focus-jp" lang="ja">${html(item.jp)}</p>
+          <p class="listening-focus-jp" lang="ja" data-grammar-context="listening-focus">${html(item.jp)}</p>
           <p class="listening-focus-zh">${html(item.zh)}</p>
           <p class="listening-focus-use">${html(item.use)}</p>
           <button type="button" class="listening-focus-more" data-open-focus="${html(item.id)}">查看詳細用法 →</button>
         </article>`;
       }).join('')}
     </div>`;
+    focusGrammar.refresh();
   }
 
   listen(panelFocus, 'click', event => {
@@ -933,10 +983,11 @@ export function renderIntermediateListening(host, options) {
     panelBilingual.innerHTML = data.scenes.map(scene => `<section class="bilingual-block">
       <div class="bilingual-scene-title">[${html(scene.label)}] ${scene.zhLabel ? `· ${html(scene.zhLabel)}` : ''}</div>
       ${scene.lines.map(line => `<div class="bilingual-pair">
-        <p class="bilingual-ja" lang="ja"><strong>${html(line.speaker)}：</strong>${renderTokenList(line.tokens, false)}</p>
+        <p class="bilingual-ja" lang="ja"><strong>${html(line.speaker)}：</strong><span data-grammar-context="listening" data-grammar-source-id="${html(line.id)}">${renderTokenList(line.tokens, false)}</span></p>
         <p class="bilingual-zh">${html(line.zh || '')}</p>
       </div>`).join('')}
     </section>`).join('');
+    bilingualGrammar.refresh();
   }
 
   function renderFallback() {
@@ -1079,6 +1130,7 @@ function renderJpy5PilotListening(host, {
         <button type="button" data-toggle-furigana aria-pressed="true">假名</button>
         <button type="button" data-toggle-translation aria-pressed="false">全文翻譯</button>
         <button type="button" data-toggle-underlines aria-pressed="true">底線句</button>
+        <button type="button" data-listening-grammar aria-pressed="false">文法註釋</button>
       </div>
     </div>
     <p class="intermediate-reader-status" data-listening-status role="status">正在載入本課會話…</p>
@@ -1403,6 +1455,13 @@ function renderJpy5PilotListening(host, {
     syncDock();
   });
 
+  const grammar = mountGrammarNotes(root,key,{
+    toggle:find('[data-listening-grammar]'), signal:lifecycle.signal,
+    targets:() => dialogueGrammarTargets(titleEl,dialogueEl)
+  });
+  const quizGrammar = listeningReviewNotes(key,activitiesEl,lifecycle,'[data-grammar-context]');
+  const focusGrammar = listeningReviewNotes(key,focusEl,lifecycle,'[data-grammar-context]');
+
   // Secondary tab switching
   function selectTab(next) {
     activeTab = ['dialogue', 'activities', 'focus'].includes(next) ? next : 'dialogue';
@@ -1421,6 +1480,9 @@ function renderJpy5PilotListening(host, {
     } else {
       dirCtrl?.closeSheet(false);
     }
+    grammar.refresh();
+    quizGrammar.refresh();
+    focusGrammar.refresh();
   }
 
   root.querySelectorAll('[data-listen-tab]').forEach(btn => {
@@ -1437,6 +1499,7 @@ function renderJpy5PilotListening(host, {
     furiBtn.setAttribute('aria-pressed', String(showFurigana));
     renderDialogue();
     if (data?.title) titleEl.innerHTML = renderTitleHtml(data.title, data.titleTokens, showFurigana);
+    grammar.refresh();
   });
 
   listen(transBtn, 'click', () => {
@@ -1541,6 +1604,7 @@ function renderJpy5PilotListening(host, {
         }).join('')}
       </div>
     </section>`).join('');
+    grammar.refresh();
   }
 
   listen(dialogueEl, 'click', event => {
@@ -1608,7 +1672,7 @@ function renderJpy5PilotListening(host, {
           const chosen = answers.has(q.id) ? answers.get(q.id) : null;
           const isBinary = q.options.length === 2;
           return `<article class="jpy5-question-card">
-            <p class="jpy5-question-prompt">${html(q.prompt)}</p>
+            <p class="jpy5-question-prompt"${chosen !== null ? ' data-grammar-context="listening-question"' : ''}>${html(q.prompt)}</p>
             ${q.promptZh ? `<p>${html(q.promptZh)}</p>` : ''}
             <div class="jpy5-choice-grid${isBinary ? ' is-binary' : ''}">
               ${q.options.map((opt, idx) => {
@@ -1617,14 +1681,16 @@ function renderJpy5PilotListening(host, {
                   if (idx === q.answer) cls += ' is-correct';
                   else if (idx === chosen) cls += ' is-wrong';
                 }
-                return `<button type="button" class="${cls}" data-quiz-q="${html(q.id)}" data-quiz-opt="${idx}"${chosen !== null ? ' disabled' : ''}>
+                const tag = chosen !== null ? 'div' : 'button';
+                const action = chosen !== null ? '' : ` type="button" data-quiz-q="${html(q.id)}" data-quiz-opt="${idx}"`;
+                return `<${tag}${action} class="${cls}">
                   ${isBinary ? '' : `<span class="jpy5-choice-letter">${String.fromCharCode(65 + idx)}</span>`}
-                  <span>${html(opt)}</span>
-                </button>`;
+                  <span${chosen !== null ? ' data-grammar-context="listening-choice"' : ''}>${html(opt)}</span>
+                </${tag}>`;
               }).join('')}
             </div>
             ${chosen !== null ? `<div class="jpy5-feedback-box${chosen === q.answer ? '' : ' is-wrong'}">
-              <strong>${chosen === q.answer ? '答對了' : '再核對原對話'}：</strong>${html(q.explain)}
+              <strong>${chosen === q.answer ? '答對了' : '再核對原對話'}：</strong><span data-grammar-context="listening-feedback">${html(q.explain)}</span>
             </div>` : ''}
           </article>`;
         }).join('')}
@@ -1652,6 +1718,7 @@ function renderJpy5PilotListening(host, {
     }
     const menu = trigger || activitiesPane.querySelector('.jpy5-toc-trigger');
     if (menu) activitiesEl.querySelector('.jpy5-activity-banner').append(menu);
+    quizGrammar.refresh();
   }
 
   listen(activitiesEl, 'click', event => {
@@ -1688,13 +1755,14 @@ function renderJpy5PilotListening(host, {
               <button type="button" class="jpy5-secondary-btn" data-star-id="${html(item.id)}" aria-pressed="${starred}" aria-label="收藏重點句">${starred ? '★ 已收藏' : '☆ 收藏'}</button>
             </div>
           </div>
-          <h2 class="jpy5-note-pattern" lang="ja">${html(item.jp)}</h2>
+          <h2 class="jpy5-note-pattern" lang="ja" data-grammar-context="listening-focus">${html(item.jp)}</h2>
           <p class="jpy5-note-meaning">${html(item.zh)}</p>
           <div class="jpy5-note-formation"><strong>使用情境</strong>${html(item.use)}</div>
           <p style="margin:0;line-height:1.75;font-size:.92rem">${html(item.point)}</p>
         </article>`;
       }).join('')}
     </div>`;
+    focusGrammar.refresh();
   }
 
   listen(focusEl, 'click', event => {
@@ -1733,7 +1801,7 @@ function renderJpy5PilotListening(host, {
     }
     if (!loaded && localPreview && !lifecycle.signal.aborted) {
       try {
-        const response = await fetch(`/__local/dialogue/${key}.json`, { cache: 'no-store', signal: lifecycle.signal });
+        const response = await privateFetch(`/__local/dialogue/${key}.json`, 'application/json', lifecycle.signal);
         if (response.ok) loaded = await response.json();
       } catch { /* A preview without local scripts can still use public listening. */ }
     }

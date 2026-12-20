@@ -16,6 +16,19 @@ All 62 lessons have a guest-accessible **App 原創閱讀** with three original 
 
 Year 4 Intermediate I lessons 5–12 use the same reading layout with textbook recording, display options and app-authored extension reading. Lesson 5 loads its checked text, translations and three comprehension questions from a public JSON file while the rest of the course loads. Lessons 6–12 retain account-only online access to the textbook text and public full-passage recordings from 天天日文. The Windows preview loads the locally available translations, textbook exercises and verified recording segments. Lesson 12 displays both source pages together. The standard offline package includes the public app-authored passages, translations and questions alongside the directory, vocabulary, grammar and practice.
 
+### 中級 I 文法註釋
+
+In Year 3 lessons 1–4 and Year 4 lessons 5–12, switch on **文法註釋** and tap underlined Japanese to see its use in context. Open **詳細解釋** where available for examples, school notes, contrasts and common errors. The source link opens the relevant lesson separately. Turn notes off to restore the previous sentence playback setting. Paragraph audio remains available.
+
+Practice exposes notes after answering, submitting an exam or revealing a card. School wording stays in the existing records. Context explanations and supplementary examples are labelled **AI 補充說明** and still need editorial review.
+
+For maintenance, each file in `data/grammar-notes/` has a hand-edited `focus` section keyed by the exact sentence without ruby. Each entry holds the start and exclusive end in UTF-16, a Traditional Chinese explanation and an optional school grammar ID. Keep these files when rebuilding. The local indexer checks the keys against the private originals and stops if a sentence changed. Review the affected entry alongside the local source before rebuilding. Never copy the source text or private media into the index.
+
+- Run `node scripts/test-grammar-analysis.mjs` for the grammar records, examples and five-question bank.
+- Run `node scripts/test-practice-grammar.mjs` for answer visibility, retry and exam behaviour.
+- With the local private materials and Playwright available, run `node scripts/test-grammar-notes-browser.mjs` for all 12 reading and listening pages. Set `JP_STUDY_PRIVATE_TEST_ROOT` if needed.
+- To check word boundaries against local textbook data, run `python scripts/build-grammar-context.py --check` with fugashi 1.5.2 and unidic-lite 1.0.8. Use `--private-root` for a custom source location. Omit `--check` to regenerate the structural index. This step is independent of the normal web build.
+
 ### Local preview
 
 ```bash

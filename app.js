@@ -10,7 +10,9 @@ import {REVIEW_STORAGE_KEY} from './src/progress-storage.mjs?v=firebase-sync-1';
 import {studyDetailsHtml,studySearchText,cardExample} from './src/study-content.mjs';
 import {lessonKey,materialUrl,parseCourseRoute} from './src/course-catalog.mjs';
 import {createGrammarLookup} from './src/grammar-lookup.mjs';
+import {configureGrammarRecords} from './src/grammar-analysis.mjs';
 import {saveNavigation} from './src/navigation-state.mjs';
+import {updatePracticeGrammar,clearPracticeGrammar} from './src/practice-grammar.mjs';
 
 const localPreview=['127.0.0.1','localhost','[::1]'].includes(location.hostname);
 const state={all:[],references:[],lessons:[],scopeDeck:[],deck:[],index:0,revealed:false,quickSeen:0,seenKeys:new Set(),type:['all','vocabulary','grammar'].includes(readStorage('jp-study-deck-type'))?readStorage('jp-study-deck-type'):'all',direction:readStorage('jp-study-card-direction')==='zh-ja'?'zh-ja':'ja-zh',year:null,lesson:null,orderMode:readStorage('jp-study-card-order-mode')==='random'?'random':'sequential',reviewFilter:'all',reviewProgress:normalizeReviewProgress(readJsonStorage(REVIEW_STORAGE_KEY,{})),view:'courses',library:{query:'',years:[],lessons:[],types:[]}};
@@ -83,6 +85,8 @@ async function loadData(){
       return items.map(item=>({...item,type}));
     })));
     state.all=groups.flat();
+    configureGrammarRecords(state.all);
+    document.dispatchEvent(new Event('grammar-records-ready'));
     if(bundle)state.references=manifest.lessons.flatMap(lesson=>lesson.reference?bundle.groups[lesson.reference]:[]);
     initialiseFilters();resetDeck();
     if(state.view==='library'){renderLibrary();libraryRendered=true;}
@@ -167,6 +171,7 @@ function resetDeck(currentId){
 }
 
 function renderCard(){
+  clearPracticeGrammar($('#flashcard'));
   const total=state.deck.length;
   const counts=reviewCounts(state.scopeDeck,state.reviewProgress);
   renderReviewFilters(counts);
@@ -208,6 +213,10 @@ function renderAnswerActions(total=state.deck.length){
   $('#mark-incorrect-button').addEventListener('click',()=>markCurrentCard('incorrect'));
   $('#mark-correct-button').addEventListener('click',()=>markCurrentCard('correct'));
   $('#bookmark-button').addEventListener('click',toggleCurrentBookmark);
+  if(state.revealed&&item)updatePracticeGrammar($('#flashcard'),lessonKey(item),'.card-back [lang="ja"]',{
+    toggleHost:$('#flashcard').parentElement,sourceId:item.id,kind:'flashcard'
+  });
+  else clearPracticeGrammar($('#flashcard'));
 }
 
 function renderReviewFilters(counts=reviewCounts(state.scopeDeck,state.reviewProgress)){
@@ -494,9 +503,12 @@ function renderLibrary(more=false,position=null){
   const items=archive.filter(item=>(!state.library.years.length||state.library.years.includes(String(item.schoolYear)))&&(!state.library.lessons.length||state.library.lessons.includes(String(item.lesson)))&&(!state.library.types.length||state.library.types.includes(item.type))&&(!query||searchableText(item).includes(query)));
   $('#result-count').textContent=`${items.length} 項內容`;
   const activeCount=['years','lessons','types'].filter(key=>state.library[key].length).length+(query?1:0);$('.result-summary span').textContent=activeCount?`已套用 ${activeCount} 組條件`:`全部 ${archive.length} 項內容`;
-  $('#library-grid').innerHTML=items.length?items.slice(0,libraryLimit).map(item=>{const japanese=japaneseFor(item);return `<article class="library-card" data-item-id="${escapeHtml(item.id)}"><div class="library-card-top"><span class="type-badge">${escapeHtml(labelFor(item))}</span><button class="library-speak" data-library-speak="${escapeHtml(item.id)}" aria-label="播放 ${escapeHtml(japanese)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.5 4.5 0 0 0 16.5 12zm-2.5-8.7v2.06a7 7 0 0 1 0 13.28v2.06a9 9 0 0 0 0-17.4z"/></svg></button><span>${escapeHtml(item.book)} · Year ${item.schoolYear} · Lesson ${String(item.lesson).padStart(2,'0')}</span></div><h2 lang="ja">${escapeHtml(japanese)}</h2>${item.kanji?`<div class="library-reading" lang="ja">${escapeHtml(item.kana)}</div>`:''}${item.meaningZh?`<div class="library-meaning">${escapeHtml(item.meaningZh)}</div>`:''}${item.explanationZh?`<p class="library-explain">${escapeHtml(item.explanationZh)}</p>`:''}${studyDetailsHtml(item)}<a class="library-source" data-library-source="${escapeHtml(item.id)}" href="${materialUrl(item)}">回原課 <span aria-hidden="true">→</span></a></article>`;}).join(''):'<div class="empty-state"><b>搵唔到相符內容</b><br>試吓其他日文、假名、中文關鍵字或者篩選條件。</div>';
+  $('#library-grid').innerHTML=items.length?items.slice(0,libraryLimit).map(item=>{const japanese=japaneseFor(item);return `<article class="library-card" data-item-id="${escapeHtml(item.id)}" data-grammar-source-id="${escapeHtml(item.id)}" data-grammar-lesson-key="${lessonKey(item)}"><div class="library-card-top"><span class="type-badge">${escapeHtml(labelFor(item))}</span><button class="library-speak" data-library-speak="${escapeHtml(item.id)}" aria-label="播放 ${escapeHtml(japanese)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.5 4.5 0 0 0 16.5 12zm-2.5-8.7v2.06a7 7 0 0 1 0 13.28v2.06a9 9 0 0 0 0-17.4z"/></svg></button><span>${escapeHtml(item.book)} · Year ${item.schoolYear} · Lesson ${String(item.lesson).padStart(2,'0')}</span></div><h2 lang="ja">${escapeHtml(japanese)}</h2>${item.kanji?`<div class="library-reading" lang="ja">${escapeHtml(item.kana)}</div>`:''}${item.meaningZh?`<div class="library-meaning">${escapeHtml(item.meaningZh)}</div>`:''}${item.explanationZh?`<p class="library-explain">${escapeHtml(item.explanationZh)}</p>`:''}${studyDetailsHtml(item)}<a class="library-source" data-library-source="${escapeHtml(item.id)}" href="${materialUrl(item)}">回原課 <span aria-hidden="true">→</span></a></article>`;}).join(''):'<div class="empty-state"><b>搵唔到相符內容</b><br>試吓其他日文、假名、中文關鍵字或者篩選條件。</div>';
   applyLibraryDetails(open);
   if(items.length>libraryLimit){$('#library-grid').insertAdjacentHTML('beforeend',`<button type="button" class="library-more" id="library-more">顯示更多（已顯示 ${Math.min(libraryLimit,items.length)} / ${items.length}）</button>`);$('#library-more').addEventListener('click',()=>renderLibrary(true));}
+  updatePracticeGrammar($('#library-grid'),null,'.library-card [lang="ja"]',{
+    keyFor:el=>el.closest('[data-grammar-lesson-key]')?.dataset.grammarLessonKey
+  });
   $$('[data-library-speak]').forEach(button=>button.addEventListener('click',()=>{const item=archive.find(entry=>entry.id===button.dataset.librarySpeak);if(item)speakJapanese(japaneseFor(item));}));
   if(!position)scheduleLibraryPosition();
 }
@@ -645,7 +657,7 @@ $('#reset-review-progress').addEventListener('click',()=>{
 const flashcardSwipe={pointerId:null,startX:0,startY:0,ignoreClick:false};
 const flashcard=$('#flashcard');
 flashcard.addEventListener('pointerdown',event=>{
-  if(event.pointerType!=='touch'||!event.isPrimary||event.target.closest('button,input,select,a'))return;
+  if(event.pointerType!=='touch'||!event.isPrimary||event.target.closest('button,input,select,a,[data-grammar-hit]'))return;
   flashcardSwipe.ignoreClick=false;
   flashcardSwipe.pointerId=event.pointerId;
   flashcardSwipe.startX=event.clientX;
@@ -662,7 +674,7 @@ flashcard.addEventListener('pointerup',event=>{
   else previousQuickCard();
 });
 flashcard.addEventListener('pointercancel',()=>{flashcardSwipe.pointerId=null;});
-flashcard.addEventListener('click',()=>{if(flashcardSwipe.ignoreClick){flashcardSwipe.ignoreClick=false;return;}state.revealed?hideAnswer():revealCard();});
+flashcard.addEventListener('click',event=>{if(event.target.closest('[data-grammar-hit]'))return;if(flashcardSwipe.ignoreClick){flashcardSwipe.ignoreClick=false;return;}state.revealed?hideAnswer():revealCard();});
 $('#flashcard').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target===flashcard){event.preventDefault();state.revealed?hideAnswer():revealCard();}});
 $('#card-jump').addEventListener('change',event=>{const target=Math.max(1,Math.min(state.deck.length,Number(event.target.value)||1));state.index=target-1;state.revealed=false;renderCard();});
 function updateLibrarySearch(event){
@@ -683,7 +695,7 @@ document.addEventListener('click',event=>{if(!event.target.closest('.library-fil
 
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]')){const open=$('.library-filter .filter-menu:not([hidden])');if(open){const root=open.closest('.library-filter');closeFilterMenus();root.querySelector('.filter-trigger').focus();}}});
 document.addEventListener('keydown',event=>{
-  if(state.view!=='review'||event.ctrlKey||event.metaKey||event.altKey||event.repeat||document.querySelector('dialog[open]')||!$('#install-modal').hidden||document.activeElement.isContentEditable||/INPUT|SELECT|TEXTAREA|BUTTON|A/.test(document.activeElement.tagName))return;
+  if(state.view!=='review'||event.defaultPrevented||event.target.closest?.('[data-grammar-hit]')||event.ctrlKey||event.metaKey||event.altKey||event.repeat||document.querySelector('dialog[open]')||!$('#install-modal').hidden||document.activeElement.isContentEditable||/INPUT|SELECT|TEXTAREA|BUTTON|A/.test(document.activeElement.tagName))return;
   if(event.key==='ArrowRight'){event.preventDefault();nextQuickCard();return;}
   if(event.key==='ArrowLeft'){event.preventDefault();previousQuickCard();return;}
   if(event.key.toLowerCase()==='x'){event.preventDefault();markCurrentCard('incorrect');return;}
@@ -719,8 +731,10 @@ function openStudyDetails(item){
   $('#study-dialog-content').innerHTML=`<h3 lang="ja">${escapeHtml(japaneseFor(item))}</h3>${item.kana?`<p lang="ja">${escapeHtml(item.kana)}</p>`:''}${item.meaningZh?`<p>${escapeHtml(item.meaningZh)}</p>`:''}${item.explanationZh?`<p>${escapeHtml(item.explanationZh)}</p>`:''}${studyDetailsHtml(item)}`;
   const details=$('#study-dialog-content .library-details');if(details)details.open=true;
   studyDialog.showModal();studyDialog.scrollTop=0;
+  updatePracticeGrammar($('#study-dialog-content'),lessonKey(item),'[lang="ja"]',{sourceId:item.id});
 }
 $('#close-study').addEventListener('click',()=>studyDialog.close());
+studyDialog.addEventListener('close',()=>clearPracticeGrammar($('#study-dialog-content')));
 function renderActiveFilters(){
   const chips=[];
   if(state.library.query)chips.push({key:'query',value:state.library.query,label:`搜尋：${state.library.query}`});

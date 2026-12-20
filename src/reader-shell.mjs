@@ -64,6 +64,7 @@ export function mountReaderShell(host, metadata, module) {
           <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
           <button type="button" data-reader-translation aria-pressed="false" disabled>全文翻譯</button>
           <button type="button" data-reader-sentences aria-pressed="false" disabled>逐句點讀</button>
+          <button type="button" data-reader-grammar aria-pressed="false" disabled>文法註釋</button>
         </div>
       </div>
       <p class="intermediate-reader-status" data-audio-loading role="status">正在載入課文…</p>
@@ -172,6 +173,7 @@ export function mountReaderShell(host, metadata, module) {
         <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
         <button type="button" data-reader-translation aria-pressed="false" disabled>全文翻譯</button>
         <button type="button" data-reader-sentences aria-pressed="false" disabled>逐句點讀</button>
+          <button type="button" data-reader-grammar aria-pressed="false" disabled>文法註釋</button>
       </div>
       <p class="intermediate-reader-status" data-audio-loading role="status">正在載入課文…</p>
       <button type="button" data-reader-retry hidden>重新載入課文</button>

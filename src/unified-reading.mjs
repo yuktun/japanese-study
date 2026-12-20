@@ -1,3 +1,4 @@
+import { mountGrammarNotes, readerGrammarTargets } from './grammar-notes.mjs';
 import { courseUrl, lessonUrl, MODULES } from './course-catalog.mjs';
 import { hiraganaReading } from './lesson-reader.mjs';
 import { renderReadingPractice } from './reading-practice.mjs';
@@ -340,6 +341,7 @@ export function renderUnifiedReading(host, {
         <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
         <button type="button" data-reader-translation aria-pressed="false" disabled>全文翻譯</button>
         <button type="button" data-reader-sentences aria-pressed="true" disabled>逐句點讀</button>
+        ${isIntermediate ? '<button type="button" data-reader-grammar aria-pressed="false" disabled>文法註釋</button>' : ''}
       </div>
       <p class="intermediate-reader-status" data-audio-loading role="status">正在載入課文…</p>
       <article id="unified-reading-text" class="reader-body" lang="ja" hidden></article>
@@ -412,6 +414,7 @@ export function renderUnifiedReading(host, {
   const furiganaBtn = find('[data-reader-furigana]');
   const translationBtn = find('[data-reader-translation]');
   const sentencesBtn = find('[data-reader-sentences]');
+  const grammarBtn = find('[data-reader-grammar]');
   const statusEl = find('[data-audio-loading]');
   const bodyEl = find('#unified-reading-text');
   const nextCta = find('[data-reader-next-cta]');
@@ -427,6 +430,19 @@ export function renderUnifiedReading(host, {
   const dockFill = find('[data-dock-fill]');
   const dockSpeed = find('[data-dock-speed]');
   const dockLoop = find('[data-dock-loop]');
+
+  const grammar = grammarBtn && mountGrammarNotes(root, lesson.key, {
+    toggle: grammarBtn, signal: lifecycle.signal,
+    targets: () => readerGrammarTargets(root),
+    onChange: enabled => {
+      sentencesBtn.setAttribute('aria-pressed', String(showSentences && !enabled && !sentencesBtn.disabled));
+      if (enabled && activeSegment?.kind === 'sentence') {
+        activeSegment = null;
+        dockAudio?.pause();
+      }
+      renderPassage();
+    }
+  });
 
   function syncThemeButton() {
     if (!themeBtn) return;
@@ -487,6 +503,7 @@ export function renderUnifiedReading(host, {
     }
     if (isPractice && !isSplit) companionTab = 'practice';
     selectCompanionTab(companionTab);
+    grammar?.refresh();
   }
 
   function syncTranslations() {
@@ -505,7 +522,7 @@ export function renderUnifiedReading(host, {
   function renderParagraphBody(p) {
     if (Array.isArray(p.sentences) && p.sentences.length) {
       return p.sentences.map(s => {
-        const clickable = hasRealAudio && showSentences && Number.isFinite(s.start) && Number.isFinite(s.end);
+        const clickable = hasRealAudio && showSentences && !grammar?.enabled && Number.isFinite(s.start) && Number.isFinite(s.end);
         const content = renderTokens(s.tokens, '', showFurigana);
         if (!clickable) return `<span class="reader-sentence" data-sentence-index="${s.index}">${content}</span>`;
         const pressed = activeSegment?.kind === 'sentence' && activeSegment.index === s.index;
@@ -537,6 +554,7 @@ export function renderUnifiedReading(host, {
         ${p.zh ? `<p class="reader-translation" lang="zh-Hant"${showZh ? '' : ' hidden'}>${html(p.zh)}</p>` : ''}
       </div>`;
     }).join('');
+    grammar?.refresh();
   }
 
   function renderBilingual() {
@@ -619,7 +637,10 @@ export function renderUnifiedReading(host, {
   });
 
   listen(sentencesBtn, 'click', () => {
-    showSentences = !showSentences;
+    if (grammar?.enabled) {
+      showSentences = true;
+      grammar.setEnabled(false);
+    } else showSentences = !showSentences;
     sentencesBtn.setAttribute('aria-pressed', String(showSentences));
     if (!showSentences && activeSegment?.kind === 'sentence') {
       activeSegment = null;
@@ -938,6 +959,7 @@ export function renderUnifiedReading(host, {
       renderBilingual();
       rendered = true;
       statusEl.textContent = '';
+      if (grammarBtn) grammarBtn.disabled = false;
       furiganaBtn.disabled = !readingData.paragraphs.some(p => Array.isArray(p.tokens) && p.tokens.length);
       translationBtn.disabled = !readingData.paragraphs.some(p => Boolean(p.zh));
       const hasTimedSentences = hasRealAudio && readingData.paragraphs.some(p => (p.sentences || []).some(s => Number.isFinite(s.start) && Number.isFinite(s.end)));

@@ -143,11 +143,17 @@ export async function createLocalServer({
       if (path === '/__local/runtime.json') {
         data = Buffer.from(JSON.stringify({ local: true, syncEnabled: false }));
         type = TYPES['.json'];
-      } else if (dialogueRoot && path.startsWith('/__local/dialogue/')) {
+      } else if (path.startsWith('/__local/dialogue/')) {
         const match = /^\/__local\/dialogue\/(y(?:[123]-beginner-[12]|[34]-intermediate-1)-l(\d{2}))\.json$/.exec(path);
         if (!match) return deny(404);
         const kind = match[1].includes('intermediate') ? 'listening' : 'dialogue';
-        const file = await safeFile(resolve(dialogueRoot), `lesson-${match[2]}-${kind}.json`);
+        // Some local manifests have no registered dialogue asset. Resolve
+        // only the standard Intermediate I paths and verify the embedded key.
+        const localLesson = /^y(?:3-intermediate-1-l0[1-4]|4-intermediate-1-l(?:0[5-9]|1[0-2]))$/.test(match[1]);
+        if (!dialogueRoot && !(sourceRoot && localLesson)) return deny(404);
+        const file = dialogueRoot
+          ? await safeFile(resolve(dialogueRoot), `lesson-${match[2]}-${kind}.json`)
+          : await safeFile(sourceRoot, `year${match[1][1]}/l${match[2]}/listening-v1.json`);
         data = await readFile(file);
         const payload = JSON.parse(data);
         if ((payload.key ?? payload.lessonKey) !== match[1]) return deny(404);
