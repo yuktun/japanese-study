@@ -8,7 +8,8 @@
     "pattern": "｛Ｖ(辞書形)\n　Ｖ(ない形)ない\n　Ｖ(た形)\n　い形：～い\n　な形：＋な\n　Ｎ：＋の｝\n→ 場合は、～",
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_45.pdf"
+      "filename": "g_1_45.pdf",
+      "page": 1
     },
     "explanationZh": "｢～場合｣是假設某種狀況的表達方式。後續句子是其應對的方法或對策，或是其帶來的結果。",
     "notes": [
@@ -51,7 +52,8 @@
     "pattern": "｛Ｖ・い形：普通形\n　な形・Ｎ：普通形（～だ → な）｝\n→ のに、～",
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_45.pdf"
+      "filename": "g_1_45.pdf",
+      "page": 1
     },
     "explanationZh": "「のに｣用於表示后半部分所敍述的結果與前半部分原本預想的不同時。多用來表示意外或不滿的心情。",
     "examples": [

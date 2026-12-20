@@ -122,7 +122,14 @@ for (const question of bank) {
   assert.equal(lessonKey(source), question.lessonKey);
   assert.equal(lessonKey(exampleSource), question.lessonKey);
   assert.equal(question.exampleModule, exampleSource.type);
-  if (question.evidenceType === 'word') {
+  assert.doesNotMatch(JSON.stringify(question), /原文未提供中文翻譯/);
+  assert.doesNotMatch(question.prompt, /食事ながら|どちらかというば/);
+  if (question.translationSource === 'ai_derived') {
+    const index = exampleSource.examples.findIndex(line => line.ja === question.example.ja);
+    assert.equal(exampleSource.examples[index].zh, '原文未提供中文翻譯。');
+    assert.equal(question.example.zh, exampleSource.supplementary[`例${index+1}譯文`]);
+    assert.match(question.explanationZh, /AI 補充說明/);
+  } else if (question.evidenceType === 'word') {
     assert.equal(exampleSource.type, 'vocabulary');
     assert.equal(source, exampleSource);
     assert.deepEqual(question.example, { ja: source.kanji || source.kana, zh: source.meaningZh });

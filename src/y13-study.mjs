@@ -1,7 +1,7 @@
 import { courseUrl, lessonUrl, MODULES, moduleStatus, statusLabel } from './course-catalog.mjs';
 import { getIntermediateReadingLesson } from './intermediate-reading-lessons.mjs';
 import { bindJpy5Header, readPilotTextSize } from './jpy5-pilot.mjs';
-import { escapeHtml as html, renderStudyValue } from './study-content.mjs';
+import { escapeHtml as html, renderStudyValue, cardExample } from './study-content.mjs';
 import { Y13_DIRECTORY_META } from './y13-directory-meta.mjs';
 
 const Y13_VOCAB_VIEW_KEY = 'jp-study-y13-vocab-view-v1';
@@ -475,7 +475,7 @@ export function renderY13Study(host, {
                       ${item.category ? `<p class="y13-meta-line">分類：${html(item.category)}</p>` : ''}
                       ${item.notes ? renderNotesBlock(item.notes) : ''}
                       ${Array.isArray(item.examples) && item.examples.length ? `<div class="y13-example-list">${item.examples.map(ex => renderExamplePair(ex, false)).join('')}</div>` : ''}
-                      ${item.supplementary ? `<div class="y13-sub-extra">${renderStudyValue(Object.fromEntries(Object.entries(item.supplementary).filter(([k]) => k !== 'contentSource')))}</div>` : ''}
+                      ${item.supplementary ? `<div class="y13-sub-extra"><strong>AI 補充說明</strong>${renderStudyValue(Object.fromEntries(Object.entries(item.supplementary).filter(([k]) => k !== 'contentSource')))}</div>` : ''}
                       ${item.sourceText ? `<p class="y13-source-raw">教材原文：${html(item.sourceText)}</p>` : ''}
                     </div>
                   </details>` : ''}
@@ -685,7 +685,7 @@ export function renderY13Study(host, {
               <div class="y13-sub-body">${extraFields.map(k => `<div class="y13-sub-extra">${renderStudyValue(item[k])}</div>`).join('')}</div>
             </details>` : ''}
             ${item.supplementary ? `<details class="y13-subpattern">
-              <summary><span class="y13-sub-heading">補充說明</span></summary>
+              <summary><span class="y13-sub-heading">AI 補充說明</span></summary>
               <div class="y13-sub-body">${renderStudyValue(Object.fromEntries(Object.entries(item.supplementary).filter(([k]) => k !== 'contentSource')))}</div>
             </details>` : ''}
             <div class="y13-card-foot">
@@ -703,7 +703,7 @@ export function renderY13Study(host, {
 
         const refHtml = references.length
           ? `<section class="y13-references lesson-references">
-              <details class="y13-source-disclosure">
+              <details class="y13-source-disclosure"${references.some(ref => ref.id === itemId) ? ' open' : ''}>
                 <summary>學校補充資料（${references.length}）</summary>
                 <div class="y13-source-body">${references.map(ref => `<article class="y13-ref-item" id="source-${html(ref.id)}" tabindex="-1">
                   <h3>${html(ref.title || ref.category || '補充資料')}</h3>
@@ -720,7 +720,7 @@ export function renderY13Study(host, {
         const card = records[cardIndex] || null;
         const heading = card ? extractGrammarHeading(card.pattern, card.id) : { shortTitle: '', formation: '' };
         const { lead } = card ? deduplicateGrammarExplanations(card.meaningZh, card.explanationZh) : { lead: '' };
-        const firstEx = card ? findFirstExample(card)?.example : null;
+        const firstEx = card ? cardExample(card,findFirstExample(card)?.example) : null;
 
         bodyEl.innerHTML = `${segHtml}
           ${card ? `<div class="y13-card-stage">

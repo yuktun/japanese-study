@@ -10,7 +10,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 1
     },
     "sourceOrder": 1,
     "section": "文法・練習"
@@ -25,7 +26,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 1
     },
     "sourceOrder": 2,
     "section": "文法・練習"
@@ -42,7 +44,8 @@
     "notes": "辞書形：まなぶ／ます形：まなびます；学ぶ／学びます。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 1
     },
     "sourceOrder": 3,
     "section": "文法・練習"
@@ -58,7 +61,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 1
     },
     "sourceOrder": 4,
     "section": "文法・練習"
@@ -74,7 +78,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 1
     },
     "sourceOrder": 5,
     "section": "文法・練習"
@@ -91,7 +96,8 @@
     "notes": "辞書形：しゅうしょくする／ます形：しゅうしょくします；就職する／就職します。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 1
     },
     "sourceOrder": 6,
     "section": "文法・練習"
@@ -107,7 +113,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 1
     },
     "sourceOrder": 7,
     "section": "文法・練習"
@@ -122,7 +129,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 1
     },
     "sourceOrder": 8,
     "section": "文法・練習"
@@ -137,7 +145,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 1
     },
     "sourceOrder": 9,
     "section": "文法・練習"
@@ -153,7 +162,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 1
     },
     "sourceOrder": 10,
     "section": "文法・練習"
@@ -169,7 +179,8 @@
     "notes": "辞書形：とる［ビタミンを～］／ます形：とります［ビタミンを～］。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 1
     },
     "sourceOrder": 11,
     "section": "文法・練習"
@@ -185,7 +196,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 1
     },
     "sourceOrder": 12,
     "section": "文法・練習"
@@ -200,7 +212,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 1
     },
     "sourceOrder": 13,
     "section": "文法・練習",
@@ -218,7 +231,8 @@
     "meaningZh": "練習、修煉",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     }
   },
   {
@@ -231,7 +245,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 15,
     "section": "文法・練習"
@@ -248,7 +263,8 @@
     "notes": "辞書形：ちゃくりくする／ます形：ちゃくりくします；着陸する／着陸します。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 16,
     "section": "文法・練習"
@@ -265,7 +281,8 @@
     "notes": "辞書形：ふる［てを～］／ます形：ふります［てを～］；振る［手を～］／振ります［手を～］。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 17,
     "section": "文法・練習"
@@ -280,7 +297,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 18,
     "section": "文法・練習"
@@ -295,7 +313,8 @@
     "category": "副詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 19,
     "section": "文法・練習"
@@ -310,7 +329,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 20,
     "section": "話す・聞く"
@@ -325,7 +345,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 21,
     "section": "話す・聞く"
@@ -341,7 +362,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 22,
     "section": "話す・聞く"
@@ -357,7 +379,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 23,
     "section": "話す・聞く"
@@ -374,7 +397,8 @@
     "notes": "辞書形：こうしょうする／ます形：こうしょうします；交渉する／交渉します。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 24,
     "section": "話す・聞く"
@@ -390,7 +414,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 25,
     "section": "話す・聞く"
@@ -406,7 +431,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 26,
     "section": "話す・聞く"
@@ -421,7 +447,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 27,
     "section": "話す・聞く"
@@ -438,7 +465,8 @@
     "notes": "辞書形：とりいれる／ます形：とりいれます；取り入れる／取り入れます。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 28,
     "section": "話す・聞く"
@@ -453,7 +481,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 29,
     "section": "話す・聞く"
@@ -468,7 +497,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 30,
     "section": "話す・聞く"
@@ -484,7 +514,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 31,
     "section": "話す・聞く"
@@ -500,7 +531,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 32,
     "section": "話す・聞く"
@@ -516,7 +548,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 33,
     "section": "話す・聞く"
@@ -533,7 +566,8 @@
     "notes": "辞書形：だす［ひようを～］／ます形：だします［ひようを～］；出す［費用を～］／出します［費用を～］。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 2
     },
     "sourceOrder": 34,
     "section": "話す・聞く"
@@ -550,7 +584,8 @@
     "meaningZh": "那麼",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     }
   },
   {
@@ -564,7 +599,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 36,
     "section": "話す・聞く"
@@ -580,7 +616,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 37,
     "section": "話す・聞く"
@@ -596,7 +633,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 38,
     "section": "話す・聞く"
@@ -612,7 +650,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 39,
     "section": "話す・聞く"
@@ -628,7 +667,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 40,
     "section": "話す・聞く"
@@ -644,7 +684,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 41,
     "section": "話す・聞く"
@@ -661,7 +702,8 @@
     "notes": "辞書形：えんきする／ます形：えんきします；延期する／延期します。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 42,
     "section": "話す・聞く"
@@ -678,7 +720,8 @@
     "notes": "辞書形：かいかえる／ます形：かいかえます；買い換える／買い換えます。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 43,
     "section": "話す・聞く"
@@ -694,7 +737,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 44,
     "section": "話す・聞く"
@@ -710,7 +754,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 45,
     "section": "話す・聞く"
@@ -726,7 +771,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 46,
     "section": "話す・聞く"
@@ -742,7 +788,8 @@
     "notes": "辞書形：つかむ／ます形：つかみます。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 47,
     "section": "話す・聞く"
@@ -758,7 +805,8 @@
     "notes": "例：実は夏休みのことなんですが、･･･\n中譯：其實是關於暑假的事情，……",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 48,
     "section": "話す・聞く"
@@ -774,7 +822,8 @@
     "notes": "例：もし全額が無理なら、半額でも出していただけないでしょうか。\n中譯：如果不能付全額的話，能不能請你先付半額呢?",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 49,
     "section": "話す・聞く"
@@ -789,7 +838,8 @@
     "category": "な形容詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 50,
     "section": "読む・書く"
@@ -806,7 +856,8 @@
     "notes": "辞書形：そうぞうする／ます形：そうぞうします；想像する／想像します。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 3
     },
     "sourceOrder": 51,
     "section": "読む・書く"
@@ -822,7 +873,8 @@
     "notes": "辞書形：イメージする／ます形：イメージします。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 52,
     "section": "読む・書く"
@@ -838,7 +890,8 @@
     "category": "な形容詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 53,
     "section": "読む・書く"
@@ -854,7 +907,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 54,
     "section": "読む・書く"
@@ -871,7 +925,8 @@
     "notes": "辞書形：ちかづく／ます形：ちかづきます；近づく／近づきます。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 55,
     "section": "読む・書く"
@@ -886,7 +941,8 @@
     "category": "其他",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 56,
     "section": "読む・書く"
@@ -903,7 +959,8 @@
     "notes": "辞書形：さす／ます形：さします；指す／指します。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 57,
     "section": "読む・書く"
@@ -919,7 +976,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 58,
     "section": "読む・書く"
@@ -935,7 +993,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 59,
     "section": "読む・書く"
@@ -951,7 +1010,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 60,
     "section": "読む・書く"
@@ -966,7 +1026,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 61,
     "section": "読む・書く"
@@ -981,7 +1042,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 62,
     "section": "読む・書く"
@@ -997,7 +1059,8 @@
     "category": "い形容詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 63,
     "section": "読む・書く"
@@ -1013,7 +1076,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 64,
     "section": "読む・書く"
@@ -1028,7 +1092,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 65,
     "section": "読む・書く"
@@ -1045,7 +1110,8 @@
     "notes": "辞書形：みえる［アホに～］／ます形：みえます［アホに～］；見える［アホに～］／見えます［アホに～］。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 66,
     "section": "読む・書く"
@@ -1060,7 +1126,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 67,
     "section": "読む・書く"
@@ -1076,7 +1143,8 @@
     "category": "其他",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 68,
     "section": "読む・書く"
@@ -1093,7 +1161,8 @@
     "notes": "辞書形：とじる／ます形：とじます；閉じる／閉じます。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 4
     },
     "sourceOrder": 69,
     "section": "読む・書く"
@@ -1110,7 +1179,8 @@
     "meaningZh": "訓練",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     }
   },
   {
@@ -1123,7 +1193,8 @@
     "category": "接続詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 71,
     "section": "読む・書く"
@@ -1139,7 +1210,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 72,
     "section": "読む・書く"
@@ -1156,7 +1228,8 @@
     "notes": "辞書形：むきあう／ます形：むきあいます；向き合う／向き合います。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 73,
     "section": "読む・書く"
@@ -1171,7 +1244,8 @@
     "category": "接続詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 74,
     "section": "読む・書く"
@@ -1187,7 +1261,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 75,
     "section": "読む・書く"
@@ -1202,7 +1277,8 @@
     "category": "接続詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 76,
     "section": "読む・書く"
@@ -1219,7 +1295,8 @@
     "notes": "辞書形：かいけつする／ます形：かいけつします；解決する／解決します。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 77,
     "section": "読む・書く"
@@ -1234,7 +1311,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 78,
     "section": "読む・書く"
@@ -1251,7 +1329,8 @@
     "notes": "辞書形：たてる［プランを～］／ます形：たてます［プランを～］；立てる［プランを～］／立てます［プランを～］。",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 79,
     "section": "読む・書く"
@@ -1267,7 +1346,8 @@
     "category": "名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 80,
     "section": "読む・書く"
@@ -1282,7 +1362,8 @@
     "category": "固有名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 81,
     "section": "固有名詞"
@@ -1297,7 +1378,8 @@
     "category": "固有名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 82,
     "section": "固有名詞"
@@ -1313,7 +1395,8 @@
     "category": "固有名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 83,
     "section": "固有名詞"
@@ -1329,7 +1412,8 @@
     "category": "固有名詞",
     "source": {
       "type": "school_pdf",
-      "filename": "japanese_vocab_lv2_ch6.pdf.pdf"
+      "filename": "japanese_vocab_lv2_ch6.pdf.pdf",
+      "page": 5
     },
     "sourceOrder": 84,
     "section": "固有名詞"

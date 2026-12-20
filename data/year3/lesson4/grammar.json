@@ -28,7 +28,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_04.pdf"
+      "filename": "g_2_04.pdf",
+      "page": 1
     },
     "notes": [
       "「とのことです」的形式偏向書面語。",
@@ -63,7 +64,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_04.pdf"
+      "filename": "g_2_04.pdf",
+      "page": 1
     }
   },
   {
@@ -119,7 +121,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_04.pdf"
+      "filename": "g_2_04.pdf",
+      "page": 2
     }
   },
   {
@@ -147,7 +150,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_04.pdf"
+      "filename": "g_2_04.pdf",
+      "page": 2
     },
     "notes": [
       "使役被動的基本句型是「N1はN2にVさせられる」。N2有時不出現；無論N2是否出現，N1都並非出於自己的主觀意志，而是按照別人的指示行事。"
@@ -182,7 +186,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_04.pdf"
+      "filename": "g_2_04.pdf",
+      "page": 3
     }
   },
   {
@@ -214,7 +219,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_04.pdf"
+      "filename": "g_2_04.pdf",
+      "page": 3
     }
   },
   {
@@ -250,7 +256,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_04.pdf"
+      "filename": "g_2_04.pdf",
+      "page": 4
     }
   },
   {
@@ -294,7 +301,12 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_04.pdf"
+      "filename": "g_2_04.pdf",
+      "page": 5
+    },
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "例6譯文": "很少人知道這一帶以前是海。"
     }
   },
   {
@@ -318,7 +330,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_04.pdf"
+      "filename": "g_2_04.pdf",
+      "page": 5
     }
   },
   {
@@ -342,7 +355,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_04.pdf"
+      "filename": "g_2_04.pdf",
+      "page": 6
     }
   }
 ]

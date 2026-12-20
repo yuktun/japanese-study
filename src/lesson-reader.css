@@ -76,7 +76,7 @@
   outline-offset: 2px;
 }
 
-.main:has(#intermediate-reader-entry[data-view="reading"], #intermediate-listening-entry, #intermediate-study-entry, #unified-reading-entry) > .topbar {
+.main:has(#lesson-view.active :is(#intermediate-reader-entry[data-view="reading"], #intermediate-listening-entry, #intermediate-study-entry, #unified-reading-entry)) > .topbar {
   display: none;
 }
 

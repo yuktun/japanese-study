@@ -38,7 +38,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_06.pdf"
+      "filename": "g_2_06.pdf",
+      "page": 1
     }
   },
   {
@@ -105,7 +106,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_06.pdf"
+      "filename": "g_2_06.pdf",
+      "page": 1
     }
   },
   {
@@ -133,7 +135,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_06.pdf"
+      "filename": "g_2_06.pdf",
+      "page": 3
     }
   },
   {
@@ -175,7 +178,13 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_06.pdf"
+      "filename": "g_2_06.pdf",
+      "page": 3
+    },
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "例1譯文": "最近很忙，沒有時間看電視劇、電影之類。",
+      "例2譯文": "為了健康，可以試試打網球、游泳之類的運動。"
     }
   },
   {
@@ -199,7 +208,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_06.pdf"
+      "filename": "g_2_06.pdf",
+      "page": 4
     }
   },
   {
@@ -223,7 +233,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_06.pdf"
+      "filename": "g_2_06.pdf",
+      "page": 4
     }
   },
   {
@@ -246,7 +257,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_06.pdf"
+      "filename": "g_2_06.pdf",
+      "page": 4
     }
   }
 ]

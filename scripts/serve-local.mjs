@@ -144,11 +144,13 @@ export async function createLocalServer({
         data = Buffer.from(JSON.stringify({ local: true, syncEnabled: false }));
         type = TYPES['.json'];
       } else if (dialogueRoot && path.startsWith('/__local/dialogue/')) {
-        const match = /^\/__local\/dialogue\/(y[123]-beginner-[12]-l(\d{2}))\.json$/.exec(path);
+        const match = /^\/__local\/dialogue\/(y(?:[123]-beginner-[12]|[34]-intermediate-1)-l(\d{2}))\.json$/.exec(path);
         if (!match) return deny(404);
-        const file = await safeFile(resolve(dialogueRoot), `lesson-${match[2]}-dialogue.json`);
+        const kind = match[1].includes('intermediate') ? 'listening' : 'dialogue';
+        const file = await safeFile(resolve(dialogueRoot), `lesson-${match[2]}-${kind}.json`);
         data = await readFile(file);
-        if (JSON.parse(data).key !== match[1]) return deny(404);
+        const payload = JSON.parse(data);
+        if ((payload.key ?? payload.lessonKey) !== match[1]) return deny(404);
         type = TYPES['.json'];
       } else if (path === '/__local/catalog.json') {
         data = Buffer.from(JSON.stringify(projectCatalog(await readManifest())));

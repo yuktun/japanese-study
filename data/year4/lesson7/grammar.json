@@ -7,7 +7,8 @@
     "section": "文法・練習",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_07.pdf"
+      "filename": "g_2_07.pdf",
+      "page": 1
     },
     "sourceOrder": 1,
     "pattern": "～なくてはならない／いけない・～なくてもかまわない／～なくちゃ・～なきゃ［いけない］",
@@ -44,7 +45,8 @@
     "section": "文法・練習",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_07.pdf"
+      "filename": "g_2_07.pdf",
+      "page": 2
     },
     "sourceOrder": 2,
     "pattern": "…だけだ・［ただ］…だけでいい",
@@ -75,7 +77,12 @@
       "形成1：N＋だけ。",
       "形成2：V／いA普通形；なA普通形的「だ」→「な」＋だけだ／だけでいい。",
       "参考（初級I第11課）：名詞＋だけ的限定用法。"
-    ]
+    ],
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "例1譯文": "外籍員工只有一人。",
+      "例2譯文": "只有星期日放假。"
+    }
   },
   {
     "id": "y4-l7-g006",
@@ -85,7 +92,8 @@
     "section": "文法・練習",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_07.pdf"
+      "filename": "g_2_07.pdf",
+      "page": 2
     },
     "sourceOrder": 3,
     "pattern": "…かな（終助詞）",
@@ -117,7 +125,8 @@
     "section": "文法・練習",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_07.pdf"
+      "filename": "g_2_07.pdf",
+      "page": 3
     },
     "sourceOrder": 4,
     "pattern": "～なんか…／…なんて…",
@@ -162,7 +171,8 @@
     "section": "文法・練習",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_07.pdf"
+      "filename": "g_2_07.pdf",
+      "page": 4
     },
     "sourceOrder": 5,
     "pattern": "～（さ）せる（感情動詞的使役）",
@@ -190,7 +200,8 @@
     "section": "文法・練習",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_07.pdf"
+      "filename": "g_2_07.pdf",
+      "page": 4
     },
     "sourceOrder": 6,
     "pattern": "～（さ）せられる・～される（感情動詞的使役被動）",
@@ -220,7 +231,8 @@
     "section": "文法・練習",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_07.pdf"
+      "filename": "g_2_07.pdf",
+      "page": 4
     },
     "sourceOrder": 7,
     "pattern": "…なら、…",
@@ -250,7 +262,11 @@
     "notes": [
       "形成：V／いA普通形＋なら；なA詞幹＋なら；N＋なら。",
       "参考（初級II第35課）：なら的相關用法。"
-    ]
+    ],
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "例1譯文": "我想買電腦。……說到電腦，パワー電気的就不錯。"
+    }
   },
   {
     "id": "y4-l7-g008",
@@ -260,7 +276,8 @@
     "section": "読む・書く",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_07.pdf"
+      "filename": "g_2_07.pdf",
+      "page": 5
     },
     "sourceOrder": 8,
     "pattern": "～てくれ",

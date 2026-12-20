@@ -1,7 +1,7 @@
 import { courseUrl, lessonUrl, MODULES } from './course-catalog.mjs';
 import { intermediateReadingLessons } from './intermediate-reading-lessons.mjs';
 import { bindJpy5Header, CIRCLED_NUMBERS, GEAR_ICON_SVG, isJpy5PilotLesson, mountJpy5Directory, readPilotTextSize, renderJpy5Header } from './jpy5-pilot.mjs';
-import { escapeHtml as html, studyDetailsHtml } from './study-content.mjs';
+import { escapeHtml as html, renderStudyValue, studyDetailsHtml, cardExample } from './study-content.mjs';
 
 const TEXT_SIZE_KEY = 'jp-study-intermediate-reader-text-size-v1';
 const THEME_KEY = 'jp-study-theme';
@@ -921,7 +921,7 @@ function parseVerifiedGrammarDetails(item) {
     if (n.includes('初級I第21課')) {
       comparisons.push({ text: n, href: lessonUrl('y2-beginner-1-l21', 'grammar'), linkLabel: '初級 I 第 21 課' });
     } else if (n.includes('初級II第32課')) {
-      comparisons.push({ text: n, href: lessonUrl('y3-beginner-2-l32', 'grammar'), linkLabel: '初級 II 第 32 課' });
+      comparisons.push({ text: n, href: lessonUrl('y2-beginner-2-l32', 'grammar'), linkLabel: '初級 II 第 32 課' });
     }
   }
   if (item.id === 'y4-l5-g002') {
@@ -1578,6 +1578,8 @@ function renderJpy5PilotStudy(host, {
               ${ex.zh ? `<p class="jpy5-note-ex-zh"${hideExampleZh ? ' hidden' : ''}>${html(ex.zh)}</p>` : ''}
             </div>`).join('')}
           </div>` : ''}
+          ${item.table ? `<div class="jpy5-note-extra"><strong>接續表</strong>${renderStudyValue(item.table)}</div>` : ''}
+          ${item.supplementary ? `<div class="jpy5-note-extra"><strong>AI 補充說明</strong>${renderStudyValue(Object.fromEntries(Object.entries(item.supplementary).filter(([key]) => key !== 'contentSource')))}</div>` : ''}
           ${parsed.notes.length ? `<div class="jpy5-note-extra">
             <ul>${parsed.notes.map(n => `<li>${html(n)}</li>`).join('')}</ul>
           </div>` : ''}
@@ -1613,6 +1615,9 @@ function renderJpy5PilotStudy(host, {
         lang: 'ja'
       }))
     });
+
+    const directoryButton = notesPane.querySelector('.jpy5-toc-trigger');
+    if (directoryButton) hideBtn.before(directoryButton);
 
     listen(hideBtn, 'click', () => {
       hideExampleZh = !hideExampleZh;
@@ -1689,7 +1694,7 @@ function renderJpy5PilotStudy(host, {
       gCardBtn.disabled = false;
       gHint.hidden = false;
       const parsed = parseVerifiedGrammarDetails(item);
-      const ex = Array.isArray(item.examples) && item.examples[0] ? item.examples[0] : null;
+      const ex = cardExample(item);
       const st = gwb.status[item.id];
       const stLabel = st === 'right' ? ' · ✓ 已答對' : st === 'wrong' ? ' · ✕ 待重溫' : '';
       gKicker.textContent = `${gIdx + 1} / ${gDeck.length} · ${item.section || '文法・練習'}${stLabel}`;

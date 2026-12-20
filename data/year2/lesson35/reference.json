@@ -8,7 +8,8 @@
     "type": "reference",
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_35.pdf"
+      "filename": "g_1_35.pdf",
+      "page": 1
     },
     "sections": [
       {

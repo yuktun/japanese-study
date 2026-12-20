@@ -40,7 +40,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_10.pdf"
+      "filename": "g_2_10.pdf",
+      "page": 1
     },
     "section": "文法・練習",
     "meaningZh": "「はずだ」表示說話人根據計算、知識以及邏輯等有強烈的確信。"
@@ -86,7 +87,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_10.pdf"
+      "filename": "g_2_10.pdf",
+      "page": 1
     },
     "section": "文法・練習",
     "meaningZh": "「はずがない／はずはない」是「はずだ」的否定的形式，表示不可能、沒那個可能性的意思。有依據的強烈否定。"
@@ -122,7 +124,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_10.pdf"
+      "filename": "g_2_10.pdf",
+      "page": 2
     },
     "section": "文法・練習",
     "meaningZh": "「はずだった」是「はずだ」過去的形態，表示本來應該是那樣子，但是往往跟事先預料的結果不同時使用。"
@@ -178,10 +181,15 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_10.pdf"
+      "filename": "g_2_10.pdf",
+      "page": 2
     },
     "section": "文法・練習",
-    "meaningZh": "(1)「ことがある／こともある」表示有時候會有X發生或會有X狀態出現的意思。(2)兩者使用時基本上意思一樣。"
+    "meaningZh": "(1)「ことがある／こともある」表示有時候會有X發生或會有X狀態出現的意思。(2)兩者使用時基本上意思一樣。",
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "explanationZh": "表內的「－ない」是詞尾提示，否定時保留「ない」。朝ご飯を食べないこともあります。我有時也會不吃早餐。「食べたことがあります」則表示曾經吃過。"
+    }
   },
   {
     "id": "y4-l10-g003",
@@ -208,7 +216,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_10.pdf"
+      "filename": "g_2_10.pdf",
+      "page": 3
     },
     "section": "文法・練習",
     "meaningZh": "表示做了某個動作之後，得到…的結果。主要用於書面語，但在電視以及廣播的新聞節目裡也經常使用。"
@@ -243,7 +252,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_10.pdf"
+      "filename": "g_2_10.pdf",
+      "page": 3
     },
     "section": "文法・練習",
     "meaningZh": "「V（ます形）＋出す」表示V這個動作開始的意思。不能用於建議或請求等。"
@@ -277,7 +287,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_10.pdf"
+      "filename": "g_2_10.pdf",
+      "page": 4
     },
     "section": "文法・練習",
     "meaningZh": "「V（ます形）＋始める・終わる・続ける」表示V開始、結束和持續。"
@@ -319,7 +330,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_10.pdf"
+      "filename": "g_2_10.pdf",
+      "page": 4
     },
     "section": "文法・練習",
     "meaningZh": "(1)「V（ます形）忘れる」表示忘了做V這件事情。(2)「V（ます形）合う」表示數人或物互相做V這件事情。(3)「V（ます形）換える」的用法如下。"
@@ -349,7 +361,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_10.pdf"
+      "filename": "g_2_10.pdf",
+      "page": 4
     },
     "section": "読む・書く",
     "meaningZh": "「ということになる」表示綜合、歸納幾個信息，得出會有（…）這樣的結論。"

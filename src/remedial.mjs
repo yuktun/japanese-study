@@ -8,7 +8,18 @@ const entries = value => value && typeof value === 'object' && !Array.isArray(va
   ? Object.entries(value) : [];
 const validId = value => typeof value === 'string' && /^[a-z0-9-]+$/i.test(value);
 
+// Keep school wording and original array positions intact for saved question IDs.
+function quizExample(source, example, index) {
+  const extra = source.supplementary;
+  const translation = extra?.contentSource === 'ai_derived' && extra[`例${index+1}譯文`];
+  if (translation && example.zh === '原文未提供中文翻譯。') {
+    return {...example, zh: translation, translated: true, source};
+  }
+  return {...example, source};
+}
+
 function isTranslatedSentence(example) {
+  if (example?.zh === '原文未提供中文翻譯。') return false;
   return /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(example?.ja ?? '')
     && /[。?!]$/.test(normalize(example.ja))
     && /\p{Script=Han}/u.test(example?.zh ?? '');
@@ -74,7 +85,7 @@ export function buildQuestionBank(catalog, items) {
     const vocabulary = records.filter(item => item.type === 'vocabulary' && item.meaningZh && (item.kanji || item.kana));
     const grammar = records.filter(item => item.type === 'grammar');
     // Keep the original flat order for saved IDs. Only append new nested sentences.
-    const examples = records.flatMap(source => (source.examples ?? []).map(example => ({ ...example, source })));
+    const examples = records.flatMap(source => (source.examples ?? []).map((example, i) => quizExample(source, example, i)));
     const beginner = lesson.book.startsWith('初級');
     const flatCount = examples.length;
     const seen = new Set(examples.map(sentenceKey));
@@ -89,6 +100,12 @@ export function buildQuestionBank(catalog, items) {
     const lessonStart = bank.length;
 
     function add(source, example, { id, prompt, options, explanationZh }) {
+      // The printed heading and example 4 disagree with the standard forms in the body.
+      if (source.id === 'y4-l12-g008') {
+        prompt = prompt.replaceAll('どちらかというば', 'どちらかといえば').replace('食事ながら','食事をしながら');
+        explanationZh = 'AI 補充說明 · ' + source.supplementary.explanationZh;
+      }
+      if (example.translated) explanationZh = 'AI 補充說明 · 例句譯文由 AI 補上。' + explanationZh;
       const question = {
         id, lessonKey: lesson.key, schoolYear: lesson.schoolYear, sourceId: source.id,
         exampleSourceId: example.source.id, exampleModule: example.source.type,
@@ -96,7 +113,8 @@ export function buildQuestionBank(catalog, items) {
         explanationZh: example.ja.includes('×')
           ? '例句中的 × 是錯誤示範，請對照正確說法。' + explanationZh : explanationZh,
         evidenceType: example.word ? 'word' : 'sentence',
-        example: { ja: example.ja, zh: example.zh }
+        example: { ja: example.ja, zh: example.zh },
+        ...(example.translated ? { translationSource: 'ai_derived' } : {})
       };
       if (!validQuestion(question)) return;
 

@@ -7,8 +7,9 @@ import {initialiseInstallApp} from './src/install-app.mjs?v=install-app-1';
 import {createProgressSync} from './src/progress-sync.mjs?v=year4-text';
 import {REVIEW_STORAGE_KEY} from './src/progress-storage.mjs?v=firebase-sync-1';
 
-import {studyDetailsHtml,studySearchText} from './src/study-content.mjs';
+import {studyDetailsHtml,studySearchText,cardExample} from './src/study-content.mjs';
 import {lessonKey,materialUrl,parseCourseRoute} from './src/course-catalog.mjs';
+import {createGrammarLookup} from './src/grammar-lookup.mjs';
 import {saveNavigation} from './src/navigation-state.mjs';
 
 const localPreview=['127.0.0.1','localhost','[::1]'].includes(location.hostname);
@@ -28,7 +29,7 @@ async function loadCourseBoot(){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),16000);
   try{
-    const bundle=await publicJson('./data/course-boot.json?v=beginner-review-2',controller.signal);
+    const bundle=await publicJson('./data/course-boot.json?v=grammar-lookup-1',controller.signal);
     if(bundle?.version!==1||!Array.isArray(bundle.manifest?.lessons)||!bundle.manifest.lessons.length||!bundle.groups){
       throw new Error('課程資料格式無效');
     }
@@ -281,7 +282,7 @@ function answerBackHtml(item,japanese,reverse){
   const reading=item.type==='vocabulary'&&item.kanji?`<p class="answer-reading" lang="ja">${escapeHtml(item.kana)}</p>`:'';
   const explanation=item.explanationZh||item.notes||'';
   const summary=item.supplementary?.contentSource==='ai_derived'?item.supplementary.meaningZh:'';
-  const firstExample=item.examples?.[0];
+  const firstExample=cardExample(item);
   const category=item.type==='grammar'?'文法':item.category||'生字';
   const answerLabel=reverse?'日文答案':'中文意思';
   const schoolMeaning=item.meaningZh||'（學校教材未提供中文意思）';
@@ -309,7 +310,11 @@ function speakJapanese(text){
   utterance.onstart=()=>configureJapanesePlaybackAudioSession();
   const voice=window.speechSynthesis.getVoices().find(item=>item.lang.toLowerCase().startsWith('ja'));
   if(voice)utterance.voice=voice;
-  window.speechSynthesis.speak(utterance);
+  utterance.onerror=event=>{
+    if(!['canceled','interrupted'].includes(event.error))showToast('未能朗讀，請檢查裝置有冇安裝日文語音。');
+  };
+  try{window.speechSynthesis.speak(utterance);}
+  catch{showToast('未能啟動日文語音，請檢查裝置設定。');return false;}
   return true;
 }
 function updateCardFaces(){for(const face of $$('.card-face')){const hidden=face.classList.contains('card-front')?state.revealed:!state.revealed;face.inert=hidden;face.setAttribute('aria-hidden',String(hidden));}}
@@ -395,6 +400,11 @@ function updateLibraryFilterControls(){
 }
 function closeFilterMenus(except=null){$$('.library-filter').forEach(root=>{if(root===except)return;root.querySelector('.filter-menu').hidden=true;root.querySelector('.filter-trigger').setAttribute('aria-expanded','false');});}
 function clearLibraryFilter(key){state.library[key]=[];$(`[data-library-filter="${key}"]`).querySelectorAll('input').forEach(input=>input.checked=false);if(key==='years')refreshLibraryLessonFilter();updateLibraryFilterControls();saveLibraryFilters();renderLibrary();}
+const lookup = createGrammarLookup($('#grammar-lookup'), () => {
+  const order = new Map(state.lessons.map((lesson,i) => [lessonKey(lesson), i]));
+  return [...state.all.filter(item => item.type === 'grammar'), ...state.references]
+    .sort((a,b) => order.get(lessonKey(a)) - order.get(lessonKey(b)));
+});
 let libraryLimit=60;
 let libraryHistoryTimer;
 function libraryOpenDetails(){
@@ -414,12 +424,13 @@ function applyLibraryDetails(open){
 }
 function saveLibraryPosition(focusedItem){
   if(state.view!=='library'||parseCourseRoute(location.hash).view!=='library')return;
+  if(!$('#grammar-lookup').hidden) return lookup.save();
   saveNavigation('library',{
     filters:state.library,limit:libraryLimit,open:libraryOpenDetails(),scroll:window.scrollY,focusedItem
   });
 }
 function scheduleLibraryPosition(){
-  if(state.view!=='library')return;
+  if(state.view!=='library'||!$('#grammar-lookup').hidden)return;
   clearTimeout(libraryHistoryTimer);
   const url=location.href;
   libraryHistoryTimer=setTimeout(()=>{
@@ -435,7 +446,23 @@ $('#library-grid').addEventListener('click',event=>{
 $('#library-grid').addEventListener('toggle',scheduleLibraryPosition,true);
 window.addEventListener('scroll',scheduleLibraryPosition,{passive:true});
 function restoreLibraryNavigation(route,position){
-  if(position){
+  const grammar = route.tab === 'grammar';
+  const wasGrammar = !$('#grammar-lookup').hidden;
+  $('#library-materials').hidden = grammar;
+  $('#grammar-lookup').hidden = !grammar;
+  $('#library-view').setAttribute('aria-labelledby',grammar ? 'grammar-title' : 'library-title');
+  $$('#library-view [data-sub-view]').forEach(button => {
+    const active = button.dataset.subView === (grammar ? 'grammar' : 'library');
+    button.classList.toggle('active', active);
+    if(active) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  });
+  if(grammar){
+    $('.crumb b').textContent='文法速查';
+    return lookup.restore(position);
+  }
+  if(wasGrammar && !position) requestAnimationFrame(()=>window.scrollTo(0,0));
+  if(position?.filters){
     state.library=position.filters;
     $('#search-input').value=state.library.query;
     refreshLibraryLessonFilter();
@@ -507,7 +534,12 @@ async function switchView(view,{route=true,lesson,preserveScroll=false}={}){
   });
   updateViewHeading(view==='review'?selectedLessonMeta():lesson);
   if(view==='library'&&!libraryRendered&&state.all.length){renderLibrary();libraryRendered=true;}
-  if(view==='conjugation')await loadConjugation();
+  if(view==='conjugation'){
+    const section = parseCourseRoute(location.hash).section;
+    if(section) conjugationState.section = section;
+    await loadConjugation();
+    if(section) renderConjugation();
+  }
   if(!preserveScroll){
     if(!Object.hasOwn(viewScroll,view))window.scrollTo(0,0);
     else if(previous!==view&&state.view===view)requestAnimationFrame(()=>{if(state.view===view){window.scrollTo(0,viewScroll[view]);if(view==='conjugation')revealSelectedForm();}});
@@ -578,7 +610,10 @@ function applyTheme(theme){document.documentElement.dataset.theme=theme;writeSto
 $$('.nav-item').forEach(item=>item.addEventListener('click',()=>switchView(item.dataset.view)));
 document.addEventListener('click',event=>{
   const sub=event.target.closest?.('[data-sub-view]');
-  if(sub)switchView(sub.dataset.subView);
+  if(sub?.dataset.subView==='grammar'){
+    saveLibraryPosition();
+    location.hash='/library?tab=grammar';
+  }else if(sub)switchView(sub.dataset.subView);
 });
 const toolsDialog=$('#tools-dialog');
 document.addEventListener('click',event=>{

@@ -10,18 +10,18 @@
   <meta name="apple-mobile-web-app-title" content="日語溫習">
   <title>日本語 Review Room</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="modulepreload" href="./assets/app.bundle.js?v=shared-home-1">
+  <link rel="modulepreload" href="./assets/app.bundle.js?v=grammar-lookup-1">
   <link rel="apple-touch-icon" href="./assets/japanese-study-icon.png">
   <link rel="icon" type="image/png" sizes="1254x1254" href="./assets/japanese-study-icon.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23e11d48'/%3E%3Ccircle cx='47' cy='17' r='8' fill='%23fff1f4'/%3E%3Ctext x='13' y='47' font-size='37' fill='white'%3E日%3C/text%3E%3C/svg%3E">
   <script>try{const saved=localStorage.getItem('jp-study-theme');document.documentElement.dataset.theme=saved||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{document.documentElement.dataset.theme='light'}</script>
   <script>(()=>{if(location.hostname!=='sasukimm.github.io'||document.getElementById('goatcounter-script'))return;const script=document.createElement('script');script.id='goatcounter-script';script.dataset.goatcounter='https://sasukimm.goatcounter.com/count';script.async=true;script.src='https://gc.zgo.at/count.js';script.onerror=()=>script.remove();document.head.append(script);})();</script>
-  <link rel="stylesheet" href="./assets/reader-start.css?v=shared-home-1">
-  <link rel="stylesheet" href="./assets/app.bundle.css?v=shared-home-1" id="app-stylesheet" media="print"
+  <link rel="stylesheet" href="./assets/reader-start.css?v=grammar-lookup-1">
+  <link rel="stylesheet" href="./assets/app.bundle.css?v=grammar-lookup-1" id="app-stylesheet" media="print"
     onload="this.media='all';delete document.documentElement.dataset.intermediateFirstPaint">
-  <script src="./assets/reader-start.js?v=shared-home-1"></script>
+  <script src="./assets/reader-start.js?v=grammar-lookup-1"></script>
   <script>if (!window.intermediateReaderStartup) document.getElementById('app-stylesheet').media = 'all';</script>
-  <noscript><link rel="stylesheet" href="./assets/app.bundle.css?v=shared-home-1"></noscript>
+  <noscript><link rel="stylesheet" href="./assets/app.bundle.css?v=grammar-lookup-1"></noscript>
 </head>
 <body>
   <div class="app-shell">
@@ -144,10 +144,32 @@
       </section>
 
       <section id="library-view" class="view" aria-labelledby="library-title">
-        <div class="pillar-switcher" role="navigation" aria-label="查閱功能切換">
+        <div class="pillar-switcher lookup-tabs" role="navigation" aria-label="查閱功能切換">
           <button type="button" class="active" data-sub-view="library" aria-current="page">教材資料庫</button>
+          <button type="button" data-sub-view="grammar">文法速查</button>
           <button type="button" data-sub-view="conjugation">詞形變化</button>
         </div>
+        <section id="grammar-lookup" hidden aria-labelledby="grammar-title">
+          <div class="library-heading"><div><p class="eyebrow">初級 I · 初級 II · 中級 I</p>
+            <h1 id="grammar-title">文法速查</h1>
+            <p>輸入句型、假名或中文意思，亦可按主題找例句。</p>
+          </div></div>
+          <div class="gl-controls">
+            <input type="search" placeholder="例如 そうです、聽說、てあります" aria-label="搜尋文法" autocomplete="off">
+            <select aria-label="文法主題"><option value="">所有主題</option></select>
+            <button type="button" data-gl-clear hidden>清除</button>
+          </div>
+          <div class="gl-topics" aria-label="常用主題">
+            <button type="button" data-gl-topic="易混淆文法">易混淆文法</button>
+            <button type="button" data-gl-topic="常見錯誤">常見錯誤</button>
+            <button type="button" data-gl-topic="例外">例外</button>
+            <button type="button" data-gl-topic="助詞">助詞</button>
+            <button type="button" data-gl-topic="敬語用法">敬語用法</button>
+          </div>
+          <div class="gl-total" role="status"></div>
+          <div class="gl-list"></div>
+        </section>
+        <div id="library-materials">
         <div class="library-heading"><div><p class="eyebrow">教材資料庫</p><h1 id="library-title">以前學過，隨時搵得返。</h1><p>用日文、假名或中文搜尋。</p></div></div>
         <div class="library-toolbar">
           <label class="search-box"><span>⌕</span><input id="search-input" type="search" placeholder="例如：醫生、会社員、N1 は…" aria-label="搜尋教材"></label>
@@ -170,10 +192,12 @@
         <div id="active-library-filters" class="active-filter-chips" aria-label="已選條件"></div>
         <div class="result-summary"><b id="result-count">17 項內容</b><span>Year 1 · Lesson 1</span></div>
         <div class="library-grid" id="library-grid" aria-live="polite"></div>
+        </div>
       </section>
       <section id="conjugation-view" class="view" aria-labelledby="conjugation-title">
-        <div class="pillar-switcher" role="navigation" aria-label="查閱功能切換">
+        <div class="pillar-switcher lookup-tabs" role="navigation" aria-label="查閱功能切換">
           <button type="button" data-sub-view="library">教材資料庫</button>
+          <button type="button" data-sub-view="grammar">文法速查</button>
           <button type="button" class="active" data-sub-view="conjugation" aria-current="page">詞形變化</button>
         </div>
         <div class="library-heading"><div><p class="eyebrow">詞形參考</p><h1 id="conjugation-title">詞形，逐個拆清楚。</h1><p>大家的日本語 · 按原本學習課次整理。</p></div></div>
@@ -319,7 +343,7 @@
         document.querySelector('#courses-view [role="status"]').textContent = '正在載入新版 App…';
         await activateCompatibleWorker();
       }
-      await import('./assets/app.bundle.js?v=shared-home-1');
+      await import('./assets/app.bundle.js?v=grammar-lookup-1');
     } catch (error) {
       console.error(error);
       const status = document.querySelector('#courses-view [role="status"]');

@@ -797,6 +797,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     if (intermediateLesson && type === 'listening') {
       lessonHeading.replaceChildren();
       listeningController = renderIntermediateListening(lessonContent, {
+        localPreview,
         lesson,
         metadata: intermediateLesson,
         module: lesson.modules.listening,
@@ -869,6 +870,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
       if (y3ListeningMeta) {
         lessonHeading.replaceChildren();
         listeningController = renderIntermediateListening(lessonContent, {
+          localPreview,
           lesson,
           metadata: y3ListeningMeta,
           module: lesson.modules.listening,

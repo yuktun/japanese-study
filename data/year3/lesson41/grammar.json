@@ -57,7 +57,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_41授受.pdf"
+      "filename": "g_1_41授受.pdf",
+      "page": 1
     },
     "subpatterns": [
       {
@@ -174,7 +175,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_41授受.pdf"
+      "filename": "g_1_41授受.pdf",
+      "page": 2
     },
     "subpatterns": [
       {
@@ -270,7 +272,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_41授受.pdf"
+      "filename": "g_1_41授受.pdf",
+      "page": 4
     },
     "sourceText": "3．Ｖ(て形)くださいませんか。 \r\n意思：能請你（幫我）…嗎？\r\n解説：這是比｢Ｖ(て形)ください｣更有禮貌地表達委託或請求的表達方式。不過比第二\r\n26 課學過的｢Ｖ(て形)いただけませんか｣禮貌程度稍低一些。\r\n例：1) ここは禁\r\nきん\r\n煙\r\nえん\r\nなので、たばこはあちらで吸\r\nす\r\nってくださいませんか。\r\n（這裡是禁煙的，能請你到那邊去吸嗎？）\r\n 2) コピー機\r\nき\r\nの使\r\nつか\r\nい方\r\nかた\r\nを教\r\nおし\r\nえてくださいませんか。（能教我一下複印機的用法嗎？）\r\n 3) ミラーさんに会\r\nかい\r\n議\r\nぎ\r\nは 3時\r\nじ\r\nからだと伝\r\nつた\r\nえてくださいませんか。\r\n（你能幫我轉告米勒會議從 3 點開始嗎？）",
     "notes": [
@@ -297,7 +300,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_41授受.pdf"
+      "filename": "g_1_41授受.pdf",
+      "page": 4
     },
     "sourceText": "4．Ｎ に Ｖ。 \r\n解説：助詞｢に｣是表示將某東西“作為～的證明”“作爲～的紀念”的意思。\r\n例：1) 北\r\nほっ\r\n海\r\nかい\r\n道\r\nどう\r\n旅\r\nりょ\r\n行\r\nこう\r\nのお土産\r\nみやげ\r\nに何\r\nなに\r\nを買\r\nか\r\nったらいいでしょうか。\r\n（作爲去北海道旅行的紀念品，該買什麽好呢？）\r\n 2) 部\r\nぶ\r\n長\r\nちょう\r\nが結\r\nけっ\r\n婚\r\nこん\r\nのお祝\r\nいわ\r\nいにこの花\r\nか\r\n瓶\r\nびん\r\nをくださいました。\r\n（作爲結婚禮物，部長給我們送了這個花瓶。）"
   }

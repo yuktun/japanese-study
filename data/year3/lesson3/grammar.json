@@ -27,7 +27,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_03.pdf"
+      "filename": "g_2_03.pdf",
+      "page": 1
     }
   },
   {
@@ -59,7 +60,12 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_03.pdf"
+      "filename": "g_2_03.pdf",
+      "page": 1
+    },
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "explanationZh": "自己作決定用「ことにする」。毎朝歩くことにしました。我決定每天早上步行。公司安排則可說「転勤することになりました」（公司決定調我到別處工作）。"
     }
   },
   {
@@ -98,7 +104,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_03.pdf"
+      "filename": "g_2_03.pdf",
+      "page": 2
     }
   },
   {
@@ -142,7 +149,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_03.pdf"
+      "filename": "g_2_03.pdf",
+      "page": 2
     }
   },
   {
@@ -213,7 +221,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_03.pdf"
+      "filename": "g_2_03.pdf",
+      "page": 3
     }
   },
   {
@@ -244,7 +253,12 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_03.pdf"
+      "filename": "g_2_03.pdf",
+      "page": 5
+    },
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "例1譯文": "那麼，下星期一開會後見面好嗎？"
     }
   }
 ]

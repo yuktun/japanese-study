@@ -23,12 +23,29 @@ export function renderStudyValue(value){
 function tableHtml(headers,rows){
   return `<div class="study-table-wrap" tabindex="0" aria-label="教材表格"><table>${headers.length?`<thead><tr>${headers.map(header=>`<th scope="col">${escapeHtml(header)}</th>`).join('')}</tr></thead>`:''}<tbody>${rows.map(row=>`<tr>${row.map(cell=>`<td>${renderStudyValue(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
-export function studyDetailsHtml(item){
+// Retain the original line. Keep translated cards distinct from school translations.
+export function cardExample(item, example = item?.examples?.[0]) {
+  if (example?.zh !== '原文未提供中文翻譯。' || item.supplementary?.contentSource !== 'ai_derived') return example;
+  const position = item.examples.indexOf(example) + 1;
+  const translation = item.supplementary[`例${position}譯文`];
+  return translation ? {...example, zh:'AI 補充說明 · ' + translation} : example;
+}
+
+function uniqueSchoolExamples(item) {
+  if (!item.subpatterns?.length || !item.examples?.length) return item;
+  const collect = node => [...(node.examples || []), ...(node.children || []).flatMap(collect)];
+  const nested = new Set(item.subpatterns.flatMap(collect).map(ex => JSON.stringify(ex)));
+  return {...item, examples:item.examples.filter(ex => !nested.has(JSON.stringify(ex)))};
+}
+
+export function studyDetailsHtml(record, {inline = false} = {}){
+  const item = uniqueSchoolExamples(record);
   const fields=['notes','examples','table','subpatterns','comparison','transformations','reference','sections','content'];
   const content=fields.filter(key=>item[key]?.length||item[key]&&typeof item[key]==='object').map(key=>`<section><h3>${escapeHtml(labelFor(key))}</h3>${renderStudyValue(item[key])}</section>`).join('');
   const source=item.source?.filename?`<p class="source-note">來源：${escapeHtml(item.source.filename)}${item.source.page?` · 第 ${escapeHtml(item.source.page)} 頁`:''}</p>`:'';
   const original=item.sourceText?`<details class="study-original"><summary>學校教材原文</summary><p>${escapeHtml(item.sourceText)}</p></details>`:'';
   const supplementary=item.supplementary?`<section><h3>AI 補充說明</h3>${renderStudyValue(Object.fromEntries(Object.entries(item.supplementary).filter(([key])=>key!=='contentSource')))}</section>`:'';
+  if (inline) return content + original + supplementary + source;
   return content||original||supplementary?`<details class="library-details"><summary>查看完整內容</summary>${content}${original}${supplementary}${source}</details>`:source;
 }
 export function studySearchText(item){

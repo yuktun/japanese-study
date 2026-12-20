@@ -1833,6 +1833,44 @@ html[data-theme="dark"] .jpy5-audio-dock {
   font: 550 clamp(1.55rem, 3.2vw, 2.25rem)/1.42 var(--book-ja);
 }
 
+@media (max-width: 680px) {
+  .jpy5-dir-layout[data-grammar-pane="notes"],
+  .jpy5-dir-layout[data-listen-pane="activities"] {
+    padding-inline: 12px;
+  }
+  .jpy5-grammar-tools {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    background: var(--book-page, var(--paper));
+    padding-block: 4px;
+  }
+  .jpy5-activity-score { flex-wrap: wrap; }
+  #intermediate-listening-entry .jpy5-activity-banner .jpy5-toc-trigger {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--book-line);
+    background: var(--book-tint);
+    color: var(--book-primary);
+    font-weight: 700;
+  }
+  #intermediate-listening-entry .jpy5-activity-banner .jpy5-toc-trigger,
+  [data-jpy5-pilot="true"] .jpy5-grammar-tools .jpy5-toc-trigger {
+    position: static;
+    width: auto;
+    min-height: 40px;
+    height: auto;
+    padding: 7px 14px;
+    border-radius: 999px;
+    box-shadow: none;
+  }
+  .jpy5-note-card { scroll-margin-top: 64px; }
+  .jpy5-note-pattern { font-size: 1.32rem; }
+}
+
 .jpy5-note-meaning {
   margin: 0 0 12px;
   color: var(--book-ink);

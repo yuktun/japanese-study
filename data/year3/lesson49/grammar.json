@@ -8,7 +8,8 @@
     "pattern": "敬語",
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_49.pdf"
+      "filename": "g_1_49.pdf",
+      "page": 1
     },
     "explanationZh": "｢敬語｣是説話者對聽話者或話題中的人表示敬意的表達方式。是否使用｢敬語｣，要根據對象及場面來決定。一般用於(1)對上司、長輩、不認識或不太親近的人説話時；(2)提及上司或長輩時；(3)在正式場合談話時。｢敬語｣可以分好幾種。本書要學習的有｢尊敬語｣(第49課)和｢謙譲語｣(第50課)。",
     "sourceText": "1．敬語\r\n解説：｢敬語｣是説話者對聽話者或話題中的人表示敬意的表達方式。是否使用｢敬語｣，要\r\n根據對象及場面來決定。一般用於(1)對上司、長輩、不認識或不太親近的人説話\r\n時；(2)提及上司或長輩時；(3)在正式場合談話時。\r\n ｢敬語｣可以分好幾種。本書要學習的有｢尊敬語｣(第 49 課)和｢謙譲語｣(第 50 課)。"
@@ -22,7 +23,8 @@
     "pattern": "尊敬語",
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_49.pdf"
+      "filename": "g_1_49.pdf",
+      "page": 1
     },
     "explanationZh": "｢尊敬語｣用於對動作的主體表示敬意。",
     "examples": [],
@@ -181,7 +183,8 @@
     "pattern": "｢敬語｣與文體",
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_49.pdf"
+      "filename": "g_1_49.pdf",
+      "page": 3
     },
     "explanationZh": "｢敬語｣不一定是｢丁寧形｣，也有用｢普通形｣的時候。若果説話者只是想對話題中的人表示敬意而不需要對聽話者也表示敬意的話(例如聽話者是自己的朋友)，｢敬語｣就可以用在｢普通形｣的句子裡。",
     "examples": [
@@ -205,7 +208,8 @@
     "pattern": "～まして",
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_49.pdf"
+      "filename": "g_1_49.pdf",
+      "page": 4
     },
     "explanationZh": "想禮貌地談話時，可以將｢Ｖ(て形)｣改為｢Ｖ(ます形)まして｣。",
     "examples": [
@@ -229,7 +233,8 @@
     "pattern": "～ますので、～。",
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_49.pdf"
+      "filename": "g_1_49.pdf",
+      "page": 4
     },
     "explanationZh": "想把｢普通形＋ので｣變得更為禮貌時，可以用｢丁寧形＋ので｣。",
     "examples": [

@@ -493,22 +493,6 @@
     "section": "其他"
   },
   {
-    "id": "y3-l44-v043",
-    "schoolYear": 3,
-    "book": "初級 II",
-    "lesson": 44,
-    "kana": "～みたいにしてください。",
-    "meaningZh": "請做成像～的樣子。",
-    "category": "其他",
-    "source": {
-      "type": "school_pdf",
-      "filename": "japanese_vocab_lv1_ch44.pdf.pdf",
-      "page": 3
-    },
-    "sourceOrder": 31,
-    "section": "其他"
-  },
-  {
     "id": "y3-l44-v029",
     "schoolYear": 3,
     "book": "初級 II",
@@ -522,6 +506,22 @@
       "page": 2
     },
     "sourceOrder": 30,
+    "section": "其他"
+  },
+  {
+    "id": "y3-l44-v043",
+    "schoolYear": 3,
+    "book": "初級 II",
+    "lesson": 44,
+    "kana": "～みたいにしてください。",
+    "meaningZh": "請做成像～的樣子。",
+    "category": "其他",
+    "source": {
+      "type": "school_pdf",
+      "filename": "japanese_vocab_lv1_ch44.pdf.pdf",
+      "page": 3
+    },
+    "sourceOrder": 31,
     "section": "其他"
   },
   {

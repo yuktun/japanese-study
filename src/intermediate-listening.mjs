@@ -130,6 +130,28 @@ function neighbourLink(key, label, course) {
   return `<a href="${lessonUrl(key, 'listening')}">${label}<small>第 ${year} 學年 · ${html(course)} · 第 ${Number(num)} 課</small></a>`;
 }
 
+// Intermediate I lessons 1–4 use the earlier published reader format.
+// Translate field names once, preserving the line, quiz and bookmark keys.
+export function normaliseListening(payload) {
+  if (!Array.isArray(payload.comprehension) || payload.part2) return payload;
+  const sections = new Map();
+  for (const q of payload.comprehension) {
+    if (!sections.has(q.section)) sections.set(q.section, { id:q.section, questions:[] });
+    sections.get(q.section).questions.push({ ...q, options:q.choices, explain:q.explanationZh });
+  }
+  return {
+    ...payload,
+    duration: payload.audio?.duration,
+    trackLabel: payload.audio?.trackLabel,
+    scenes: payload.scenes.map(scene => ({...scene, label:scene.setting, zhLabel:scene.settingZh})),
+    focusExpressions: (payload.focusExpressions || []).map((item, i) => ({
+      ...item, num:String(i+1), jp:item.phrase, kana:'',
+      use:item.label.replace(/^[①-⑨]\s*/, ''), point:item.note
+    })),
+    part2: { intro: [payload.goal, payload.goalZh].filter(Boolean).join(' · '), sections:[...sections.values()] }
+  };
+}
+
 export function renderIntermediateListening(host, options) {
   if (isJpy5PilotLesson(options?.metadata?.key) || options?.useY13Header) {
     return renderJpy5PilotListening(host, options);
@@ -962,7 +984,7 @@ export function renderIntermediateListening(host, options) {
       renderFallback();
       return;
     }
-    data = loaded;
+    data = normaliseListening(loaded);
     statusEl.hidden = true;
     pillsEl.hidden = false;
     dialogueEl.hidden = false;
@@ -1003,6 +1025,7 @@ function renderJpy5PilotListening(host, {
   openTools,
   applyRate,
   getRate,
+  localPreview = false,
   useY13Header = false,
   catalog = []
 }) {
@@ -1471,9 +1494,10 @@ function renderJpy5PilotListening(host, {
   });
 
   function findLineForFocus(focusId) {
+    const lineId = data?.focusExpressions?.find(item => item.id === focusId)?.lineId;
     for (const sc of data?.scenes || []) {
       for (const ln of sc.lines || []) {
-        if (findLineFocusId(ln.tokens) === focusId) return ln;
+        if (ln.id === lineId || findLineFocusId(ln.tokens) === focusId) return ln;
       }
     }
     return null;
@@ -1561,6 +1585,7 @@ function renderJpy5PilotListening(host, {
   });
 
   function renderActivities() {
+    const trigger = activitiesPane.querySelector('.jpy5-toc-trigger');
     const sections = data?.part2?.sections || [];
     if (!sections.length) {
       activitiesEl.innerHTML = '<div class="jpy5-empty-card"><p>本課暫未加入課本活動。</p></div>';
@@ -1584,6 +1609,7 @@ function renderJpy5PilotListening(host, {
           const isBinary = q.options.length === 2;
           return `<article class="jpy5-question-card">
             <p class="jpy5-question-prompt">${html(q.prompt)}</p>
+            ${q.promptZh ? `<p>${html(q.promptZh)}</p>` : ''}
             <div class="jpy5-choice-grid${isBinary ? ' is-binary' : ''}">
               ${q.options.map((opt, idx) => {
                 let cls = 'jpy5-choice-btn';
@@ -1624,6 +1650,8 @@ function renderJpy5PilotListening(host, {
     } else {
       dirCtrl.updateActive();
     }
+    const menu = trigger || activitiesPane.querySelector('.jpy5-toc-trigger');
+    if (menu) activitiesEl.querySelector('.jpy5-activity-banner').append(menu);
   }
 
   listen(activitiesEl, 'click', event => {
@@ -1703,6 +1731,12 @@ function renderJpy5PilotListening(host, {
         loaded = null;
       }
     }
+    if (!loaded && localPreview && !lifecycle.signal.aborted) {
+      try {
+        const response = await fetch(`/__local/dialogue/${key}.json`, { cache: 'no-store', signal: lifecycle.signal });
+        if (response.ok) loaded = await response.json();
+      } catch { /* A preview without local scripts can still use public listening. */ }
+    }
     if ((!loaded || loaded.version !== 1) && cloudUrl && !lifecycle.signal.aborted) {
       try {
         const res = await fetch(cloudUrl, { cache: 'no-cache', mode: 'cors', credentials: 'omit', signal: lifecycle.signal });
@@ -1729,7 +1763,7 @@ function renderJpy5PilotListening(host, {
       </article>`;
       return;
     }
-    data = loaded;
+    data = normaliseListening(loaded);
     statusEl.hidden = true;
     pillsEl.hidden = false;
     dialogueEl.hidden = false;

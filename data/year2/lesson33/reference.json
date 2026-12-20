@@ -106,7 +106,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_33.pdf"
+      "filename": "g_1_33.pdf",
+      "page": 1
     }
   }
 ]

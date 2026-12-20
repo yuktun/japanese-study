@@ -8,7 +8,8 @@
     "pattern": "～てくる・～ていく（漸變）",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_11.pdf"
+      "filename": "g_2_11.pdf",
+      "page": 1
     },
     "section": "文法・練習",
     "meaningZh": "「～てくる」表示從過去到現在的逐漸變化；「～ていく」表示從現在到將來的逐漸變化。",
@@ -35,7 +36,8 @@
     "pattern": "～たら［どう］？",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_11.pdf"
+      "filename": "g_2_11.pdf",
+      "page": 1
     },
     "section": "文法・練習",
     "meaningZh": "本句型用於說話人贊成「すること（做這件事）」向對方提議時，並率直地提出可供選擇的做法。「～たらいかがですか」是比「～たらどう？」更有禮貌的說法。「～たらどう？／～たら？」用於對下級、晚輩、家裡人或朋友等關係密切的人。",
@@ -62,7 +64,8 @@
     "pattern": "…より…ほうが…（表示比較）",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_11.pdf"
+      "filename": "g_2_11.pdf",
+      "page": 1
     },
     "section": "文法・練習",
     "meaningZh": "「YよりXほうが…」主要用於回答「XとYとではどちらが…ですか」這樣的問句。不是回答問句時也可以使用，此時有強調「也許你認為『YはXより…』，但實際上並非如此」的含意。",
@@ -106,7 +109,8 @@
     "pattern": "～らしい（Nらしい）",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_11.pdf"
+      "filename": "g_2_11.pdf",
+      "page": 2
     },
     "section": "文法・練習",
     "meaningZh": "「N1らしいN2」表示N2具有N1本來該有的特徵、特色；在這裡N＋らしい組成複合形容詞。「Nらしい」也可以作謂語。",
@@ -145,7 +149,8 @@
     "pattern": "…らしい（傳聞・推量）",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_11.pdf"
+      "filename": "g_2_11.pdf",
+      "page": 3
     },
     "section": "文法・練習",
     "meaningZh": "「…らしい」前面的內容可以表示聽來或讀來的訊息（傳聞）；也可以表示根據看到或聽到的消息，當事人推測大概會那樣。",
@@ -190,7 +195,8 @@
     "pattern": "～として",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_11.pdf"
+      "filename": "g_2_11.pdf",
+      "page": 3
     },
     "section": "文法・練習",
     "meaningZh": "「～として」表示以「～」的資格、角度、觀點來做某事或被人認識。",
@@ -217,7 +223,8 @@
     "pattern": "～ず［に］…・～ず、…",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_11.pdf"
+      "filename": "g_2_11.pdf",
+      "page": 3
     },
     "section": "文法・練習",
     "meaningZh": "「～ず［に］…」表示附帶情況以及手段等，意思與「～ないで」相同，但偏向書面語。「～ず、…」可表示原因、理由，意思與「～なくて、…」相同，也可用於把X（ない）和Y兩者並列。",
@@ -261,7 +268,8 @@
     "pattern": "～ている（經驗・經歷）",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_11.pdf"
+      "filename": "g_2_11.pdf",
+      "page": 4
     },
     "section": "文法・練習",
     "meaningZh": "「～ている」在此表示歷史性事實、經驗和經歷等，句中多用「回」「長い間」等表示次數和時間的副詞。這種「～ている」也可表示曾經有過的某種行為，而該經歷對現在的主體仍有影響或關聯。",
@@ -310,7 +318,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_11.pdf"
+      "filename": "g_2_11.pdf",
+      "page": 5
     }
   }
 ]

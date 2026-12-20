@@ -8,7 +8,8 @@
     "pattern": "…もの／もんだから",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_12.pdf"
+      "filename": "g_2_12.pdf",
+      "page": 1
     },
     "section": "文法・練習",
     "meaningZh": "「…もの／もんだから」表示原因、理由。「XものだからY」有時用於不希望發生的情況Y發生時，作為為自己辯解、尋找理由時使用。「…ものだから」和「から」「ので」不同，不適合表示客觀的原因和理由。",
@@ -49,7 +50,8 @@
     "pattern": "～（ら）れる（間接被動）",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_12.pdf"
+      "filename": "g_2_12.pdf",
+      "page": 1
     },
     "section": "文法・練習",
     "meaningZh": "日語的被動句除了他動詞的一般被動外，自動詞句也可成為被動句。自動詞表示被動時，受到該動作影響的人物成為主語，常用於當事人受到不好的影響、被打擾或受損的情況，也稱為「迷惑の受身／受害被動」。被打擾或受到損害的間接被動也可用於他動詞。",
@@ -90,7 +92,13 @@
     "notes": [
       "例①～③參考：『みんなの日本語 II』第37課。",
       "參考「～（さ）せられる・される（使役被動）」：太郎君は先生に掃除をさせられた。（→『みんなの日本語中級 I』第4課）"
-    ]
+    ],
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "例1譯文": "老師提醒了我 → 我受到老師提醒。",
+      "例2譯文": "部長託我辦事 → 我受部長所託辦事。",
+      "例3譯文": "小偷偷走了我的錢包 → 我的錢包被小偷偷走了。"
+    }
   },
   {
     "id": "y4-l12-g003",
@@ -101,13 +109,14 @@
     "pattern": "～たり～たり",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_12.pdf"
+      "filename": "g_2_12.pdf",
+      "page": 3
     },
     "section": "文法・練習",
     "meaningZh": "「～たり～たり」表示在若干動作當中選出2個左右適當的例子進行示例。若V1和V2是兩個相反意思的動詞，可表示兩個相反事項反覆出現、交替進行。也可以接形容詞以表示許多種類存在。",
     "table": [
       "Vたり",
-      "いA→－いかったり",
+      "いA：去掉「い」＋かったり",
       "なA→－だったり",
       "N→－だったり"
     ],
@@ -131,7 +140,12 @@
     ],
     "notes": [
       "例①參考：『みんなの日本語初級 I』第19課。"
-    ]
+    ],
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "explanationZh": "い形容詞要去掉「い」再加「かったり」。例如「暑かったり寒かったりします」（時冷時熱）。",
+      "例1譯文": "放假時，我會洗衣服、打掃等。"
+    }
   },
   {
     "id": "y4-l12-g004",
@@ -142,7 +156,8 @@
     "pattern": "～っぱなし",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_12.pdf"
+      "filename": "g_2_12.pdf",
+      "page": 3
     },
     "section": "文法・練習",
     "meaningZh": "「Vます形＋っぱなし」表示做了V之後，再也沒有發生本來應該接著做的相關動作，而該狀態本來不應長時間持續。",
@@ -198,7 +213,12 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_12.pdf"
+      "filename": "g_2_12.pdf",
+      "page": 4
+    },
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "explanationZh": "「おかげで」通常表示感謝。「先生のおかげで、合格しました」是「多虧老師，我合格了」。把不理想的結果歸因於某人或某事時，常用「せいで」。"
     }
   },
   {
@@ -210,7 +230,8 @@
     "pattern": "…せいで、…・…せいだ",
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_12.pdf"
+      "filename": "g_2_12.pdf",
+      "page": 4
     },
     "section": "文法・練習",
     "meaningZh": "與「おかげで」相反，產生不良的結果時使用「～せいで」。",
@@ -265,7 +286,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_12.pdf"
+      "filename": "g_2_12.pdf",
+      "page": 5
     }
   },
   {
@@ -306,7 +328,12 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_12.pdf"
+      "filename": "g_2_12.pdf",
+      "page": 5
+    },
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "explanationZh": "練習時用正文的「どちらかといえば」。例④的「食事ながら」漏了動詞部分，較自然的說法是「食事をしながらお酒を飲みますか」（你吃飯時會喝酒嗎？）。"
     }
   },
   {
@@ -334,7 +361,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_12.pdf"
+      "filename": "g_2_12.pdf",
+      "page": 6
     }
   }
 ]

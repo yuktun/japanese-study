@@ -138,7 +138,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_27.pdf"
+      "filename": "g_1_27.pdf",
+      "page": 1
     }
   }
 ]

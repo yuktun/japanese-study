@@ -32,6 +32,8 @@ export function parseCourseRoute(hash) {
       route.year = Number(parameters.get('year'));
       if (parameters.has('lesson')) route.lesson = parameters.get('lesson');
     }
+    if (path === '/library' && parameters.get('tab') === 'grammar') route.tab = 'grammar';
+    if (path === '/conjugation' && ['basic','quick','keigo','plain'].includes(parameters.get('section'))) route.section = parameters.get('section');
     if (path === '/library' && parameters.get('search') === '1') route.focusSearch = true;
     return route;
   }

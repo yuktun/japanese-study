@@ -33,7 +33,12 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_08.pdf"
+      "filename": "g_2_08.pdf",
+      "page": 1
+    },
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "explanationZh": "「留守のあいだ」強調整段不在家的時間。「留守のあいだに、荷物が届きました」指包裹在我不在家期間某一刻送到。"
     }
   },
   {
@@ -75,7 +80,15 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_08.pdf"
+      "filename": "g_2_08.pdf",
+      "page": 1
+    },
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "explanationZh": "「までに」表示期限。「まで」表示持續到某個時間。",
+      "例1譯文": "我會留在這裏到三點。",
+      "例2譯文": "每天由九點工作到五點。",
+      "例4譯文": "我會在三點或之前回來。"
     }
   },
   {
@@ -112,7 +125,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_08.pdf"
+      "filename": "g_2_08.pdf",
+      "page": 2
     }
   },
   {
@@ -140,7 +154,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_08.pdf"
+      "filename": "g_2_08.pdf",
+      "page": 2
     }
   },
   {
@@ -167,7 +182,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_08.pdf"
+      "filename": "g_2_08.pdf",
+      "page": 2
     }
   },
   {
@@ -197,7 +213,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_08.pdf"
+      "filename": "g_2_08.pdf",
+      "page": 3
     }
   },
   {
@@ -226,7 +243,8 @@
     "notes": [],
     "source": {
       "type": "school_pdf",
-      "filename": "g_2_08.pdf"
+      "filename": "g_2_08.pdf",
+      "page": 3
     }
   }
 ]

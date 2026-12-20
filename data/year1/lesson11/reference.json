@@ -75,7 +75,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_11.pdf"
+      "filename": "g_1_11.pdf",
+      "page": 1
     }
   }
 ]

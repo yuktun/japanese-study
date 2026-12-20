@@ -8,7 +8,8 @@
     "pattern": "｛Ｖ(ます形)\n　い形：～い（削除）\n　な形：[な]（削除）｝\n→ すぎます。",
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_44.pdf"
+      "filename": "g_1_44.pdf",
+      "page": 1
     },
     "explanationZh": "｢～すぎます｣表示某行為或狀態的程度超出了允許的範圍或超過了限度。一般用於不是讓人感覺良好時。",
     "notes": [
@@ -51,7 +52,8 @@
     "pattern": "Ｖ(ます形)＋｛やすいです／にくいです｝",
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_44.pdf"
+      "filename": "g_1_44.pdf",
+      "page": 1
     },
     "explanationZh": "「Ｖ(ます形)｣是｢意志動詞｣時，｢～やすい｣表示該動作很容易，｢～にくい｣表示該動作很難。[如例 1)和 2)] 「Ｖ(ます形)｣是｢無意志動詞｣時，｢～やすい｣表示該情況容易發生，｢～にくい｣表示該情況很難發生。[如例 3)和 4)]",
     "notes": [
@@ -94,7 +96,8 @@
     "pattern": "Ｎ1を｛い形：～い→く／な形：[な]（削除）＋に／Ｎ2に｝します",
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_44.pdf"
+      "filename": "g_1_44.pdf",
+      "page": 2
     },
     "explanationZh": "第19課學過的｢～くなります｣｢～になります｣是表示主體自然變化成另一狀態。而這課的｢～くします｣｢～にします｣是表示某人使某對象(Ｎ1)發生變化而成另一狀態。",
     "examples": [
@@ -122,7 +125,8 @@
     "pattern": "Ｎにします。",
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_44.pdf"
+      "filename": "g_1_44.pdf",
+      "page": 2
     },
     "explanationZh": "這個句型表示選擇和決定。",
     "examples": [

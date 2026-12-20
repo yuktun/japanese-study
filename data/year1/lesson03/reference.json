@@ -39,7 +39,8 @@
     ],
     "source": {
       "type": "school_pdf",
-      "filename": "g_1_03.pdf"
+      "filename": "g_1_03.pdf",
+      "page": 2
     }
   }
 ]
