@@ -1,3 +1,6 @@
+:root { --grammar-accent: #0065b5; }
+html[data-theme="dark"] { --grammar-accent: #64c0ff; }
+
 .grammar-notes-toggle {
   padding: .45rem .8rem;
   color: var(--book-primary,var(--purple));
@@ -13,9 +16,12 @@
   border-color: var(--book-primary,var(--purple));
   background: var(--book-tint,var(--purple-soft));
 }
-[data-grammar-hit] {
+[data-grammar-hit],
+.jpy5-focus-phrase[data-grammar-hit],
+.listening-focus-phrase[data-grammar-hit] {
   cursor: pointer;
-  text-decoration: underline dotted var(--book-primary,var(--purple));
+  color: var(--grammar-accent);
+  text-decoration: underline dotted currentColor;
   text-decoration-thickness: 1px;
   text-underline-offset: .22em;
   border-radius: .12em;
@@ -25,8 +31,12 @@
   outline: 2px solid var(--book-primary,var(--purple));
   outline-offset: 2px;
 }
-[data-grammar-open], [data-grammar-hit]:hover {
+[data-grammar-hit][data-grammar-open],
+.jpy5-focus-phrase[data-grammar-hit][data-grammar-open] {
   background: var(--book-tint,var(--purple-soft));
+}
+@media (hover: hover) {
+  [data-grammar-hit]:hover { background: var(--book-tint,var(--purple-soft)); }
 }
 .grammar-note-dialog {
   position: fixed;
@@ -71,11 +81,12 @@
 .grammar-note-content { padding: 12px 14px 16px; overflow-wrap: anywhere; }
 .grammar-note-analysis + .grammar-note-analysis { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--book-line,var(--line)); }
 .grammar-note-analysis p { margin: 6px 0; white-space: pre-line; }
-.grammar-note-term { font: 600 1.22rem/1.45 var(--book-ja,serif); margin: 3px 0 6px; }
-.grammar-note-source { color: var(--book-primary,var(--purple)); text-decoration: underline; font-size: .78rem; }
+.grammar-note-term { color: var(--grammar-accent); font: 700 1.22rem/1.45 var(--book-ja,serif); margin: 3px 0 6px; }
+.grammar-note-analysis strong { font-weight: 700; }
+.grammar-note-source { color: var(--grammar-accent); text-decoration: underline; font-size: .78rem; }
 .grammar-note-attribution { display: block; color: var(--book-muted,var(--muted)); font-size: .72rem; margin-top: 8px; }
 .grammar-note-details { margin-top: 8px; border-top: 1px solid var(--book-line,var(--line)); padding-top: 7px; }
-.grammar-note-details summary { color: var(--book-primary,var(--purple)); cursor: pointer; font-weight: 650; }
+.grammar-note-details summary { color: var(--grammar-accent); cursor: pointer; font-weight: 700; }
 .grammar-note-dialog::backdrop { background: transparent; }
 .practice-grammar-tools {
   display: flex;

@@ -39,6 +39,44 @@ const snapshot = root => root.locator('.reader-body').evaluate(node => {
   return { text:copy.textContent,ruby:[...copy.querySelectorAll('ruby')].map(el=>el.textContent) };
 });
 
+async function checkNoteColours() {
+  const original = await page.locator('html').getAttribute('data-theme');
+  try {
+    for (const [theme,blue] of [['light','rgb(0, 101, 181)'],['dark','rgb(100, 192, 255)']]) {
+      const result = await page.evaluate(theme => {
+        document.documentElement.dataset.theme = theme;
+        const hit = document.querySelector('[data-grammar-open]');
+        const style = getComputedStyle(hit);
+        const panel = document.getElementById('grammar-note-dialog');
+        const accents = [...panel.querySelectorAll('.grammar-note-term,.grammar-note-source,summary')];
+        const luminance = rgb => {
+          const linear = rgb.match(/\d+/g).slice(0,3).map(n => n/255)
+            .map(c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
+          return linear[0]*.2126 + linear[1]*.7152 + linear[2]*.0722 + .05;
+        };
+        const contrast = (fg,bg) => {
+          const ratio = luminance(fg)/luminance(bg);
+          return Math.max(ratio,1/ratio);
+        };
+        const text = [panel,...accents,...panel.querySelectorAll('p,strong,small,h2')];
+        const bg = getComputedStyle(panel).backgroundColor;
+        return {
+          colours:[style.color,...accents.map(el => getComputedStyle(el).color)],
+          line:style.textDecorationStyle, tint:style.backgroundColor,
+          minimum:Math.min(contrast(style.color,style.backgroundColor),
+            ...text.map(el => contrast(getComputedStyle(el).color,bg)))
+        };
+      },theme);
+      assert.deepEqual([...new Set(result.colours)],[blue]);
+      assert.equal(result.line,'dotted');
+      assert.equal(result.tint,theme === 'light' ? 'rgb(234, 240, 248)' : 'rgb(41, 62, 88)');
+      assert.ok(result.minimum >= 4.5,theme + ' contrast ' + result.minimum);
+    }
+  } finally {
+    await page.evaluate(theme => document.documentElement.dataset.theme = theme,original);
+  }
+}
+
 async function openAndClose(hit) {
   await hit.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   const before = await page.evaluate(() => scrollY);
@@ -48,6 +86,7 @@ async function openAndClose(hit) {
   await page.evaluate(() => document.dispatchEvent(new Event('grammar-records-ready')));
   assert.ok(await dialog.isVisible());
   assert.ok(await dialog.locator('.grammar-note-analysis').count());
+  await checkNoteColours();
   const detail = dialog.locator('details').first();
   if (await detail.count()) {
     await detail.locator('summary').click();
@@ -139,6 +178,9 @@ async function checkListening(key) {
   const hits = root.locator('[data-listening-dialogue] [data-grammar-hit]');
   await hits.first().waitFor();
   await openAndClose(hits.first());
+  const underlines = root.locator('[data-toggle-underlines]');
+  if (await underlines.getAttribute('aria-pressed') === 'true') await underlines.click();
+  await openAndClose(root.locator('.jpy5-focus-phrase[data-grammar-hit]').first());
   assert.ok(await root.locator('[data-play-line]:visible').count());
   assert.ok(await root.locator('.jpy5-line-tools [data-focus-id],.listening-line-actions [data-focus-id]').count());
   await root.locator('[data-listen-tab="activities"]').click();
