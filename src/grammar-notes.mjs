@@ -1,8 +1,7 @@
 import { analyzeGrammar, grammarReference } from './grammar-analysis.mjs';
-import { loadGrammarContext } from './grammar-context.mjs';
+import { loadGrammarContext, hasGrammarNotes } from './grammar-context.mjs';
 
 const instances = new WeakMap();
-const isIntermediate = key => /^(?:y3-intermediate-1-l0[1-4]|y4-intermediate-1-l(?:0[5-9]|1[0-2]))$/.test(key || '');
 const element = (doc, tag, className, value) => {
   const node = doc.createElement(tag);
   if (className) node.className = className;
@@ -195,7 +194,7 @@ function indexText(scope) {
 }
 
 export function annotateGrammar(scope, lessonKey, context = {}, sequence = { index:0 }) {
-  if (!scope || !isIntermediate(lessonKey)) return () => {};
+  if (!scope || !hasGrammarNotes(lessonKey)) return () => {};
   const { text, parts } = indexText(scope);
   const notes = analyzeGrammar(text, lessonKey, context).filter(note =>
     Number.isInteger(note.start) && Number.isInteger(note.end) && note.start >= 0 &&
@@ -313,7 +312,7 @@ export function readerGrammarTargets(root, kind = 'reading') {
 export function mountGrammarNotes(root, lessonKey, {
   toggle, toggleHost, targets, selector = '[data-grammar-context]', onChange, enabled = false, signal
 } = {}) {
-  if (!root || lessonKey && !isIntermediate(lessonKey)) return { refresh(){}, setEnabled(){}, close(){}, destroy(){}, enabled:false };
+  if (!root || lessonKey && !hasGrammarNotes(lessonKey)) return { refresh(){}, setEnabled(){}, close(){}, destroy(){}, enabled:false };
   const doc = root.ownerDocument;
   const created = !toggle;
   const button = toggle || element(doc,'button','grammar-notes-toggle','文法註釋');
@@ -350,7 +349,7 @@ export function mountGrammarNotes(root, lessonKey, {
       const el = item.element || item;
       if (!el?.isConnected || el.closest('[hidden],[aria-hidden="true"],details:not([open])')) continue;
       const key = item.lessonKey || el.dataset.grammarLessonKey || lessonKey;
-      if (!isIntermediate(key)) continue;
+      if (!hasGrammarNotes(key)) continue;
       if (!requestedKeys.has(key)) {
         requestedKeys.add(key);
         void loadGrammarContext(key).then(loaded => { if (loaded) refreshWhenIdle(); });

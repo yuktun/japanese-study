@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile, realpath, lstat } from 'node:fs/promises';
 import { resolve, relative, sep, extname, join, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hasGrammarNotes, isBeginner } from '../src/grammar-context.mjs';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -146,14 +147,15 @@ export async function createLocalServer({
       } else if (path.startsWith('/__local/dialogue/')) {
         const match = /^\/__local\/dialogue\/(y(?:[123]-beginner-[12]|[34]-intermediate-1)-l(\d{2}))\.json$/.exec(path);
         if (!match) return deny(404);
-        const kind = match[1].includes('intermediate') ? 'listening' : 'dialogue';
-        // Some local manifests have no registered dialogue asset. Resolve
-        // only the standard Intermediate I paths and verify the embedded key.
-        const localLesson = /^y(?:3-intermediate-1-l0[1-4]|4-intermediate-1-l(?:0[5-9]|1[0-2]))$/.test(match[1]);
-        if (!dialogueRoot && !(sourceRoot && localLesson)) return deny(404);
+        if (!hasGrammarNotes(match[1]) || !(dialogueRoot || sourceRoot)) return deny(404);
+        const year = match[1][1];
+        const beginner = isBeginner(match[1]);
+        const name = `lesson-${match[2]}-${beginner ? 'dialogue' : 'listening'}.json`;
+        const localPath = beginner ? `year${year}/${year === '3' ? 'b2' : 'dialogues'}/${name}`
+          : `year${year}/l${match[2]}/listening-v1.json`;
         const file = dialogueRoot
-          ? await safeFile(resolve(dialogueRoot), `lesson-${match[2]}-${kind}.json`)
-          : await safeFile(sourceRoot, `year${match[1][1]}/l${match[2]}/listening-v1.json`);
+          ? await safeFile(resolve(dialogueRoot), name)
+          : await safeFile(sourceRoot, localPath);
         data = await readFile(file);
         const payload = JSON.parse(data);
         if ((payload.key ?? payload.lessonKey) !== match[1]) return deny(404);

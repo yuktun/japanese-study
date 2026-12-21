@@ -1,9 +1,8 @@
 import { intermediateRules } from './grammar-analysis-intermediate.mjs';
 import { foundationRules } from './grammar-analysis-foundations.mjs';
-import { grammarTokens, sentenceNotes, applySentenceFocus } from './grammar-context.mjs';
+import { grammarTokens, sentenceNotes, applySentenceFocus, beginnerNotes, isBeginner, hasGrammarNotes } from './grammar-context.mjs';
 import { wordUsageNote } from './grammar-word-usage.mjs';
 
-const intermediateLesson = /^y(?:3-intermediate-1-l0[1-4]|4-intermediate-1-l(?:0[5-9]|1[0-2]))$/;
 const recordsById = new Map();
 const rules = [...intermediateRules, ...foundationRules].map(row => {
   const [
@@ -566,7 +565,8 @@ function looksLikeJapaneseFragment(text) {
 }
 
 export function analyzeGrammar(text, lessonKey, context = {}) {
-  if (typeof text !== 'string' || !intermediateLesson.test(lessonKey)) return [];
+  if (typeof text !== 'string' || !hasGrammarNotes(lessonKey)) return [];
+  if (isBeginner(lessonKey)) return beginnerNotes(text,lessonKey,context,grammarReference);
   const automatic = !context.annotationsOnly && !context.annotations?.length;
   const word = automatic && wordUsageNote(text, context.kind === 'listening-focus' ? lessonKey : context.sourceId);
   if (word) return [word];

@@ -132,11 +132,69 @@ try {
     await fits();
   }
   await page.setViewportSize({ width: 320, height: 812 });
+  const toggle = el('.practice-grammar-tools .grammar-notes-toggle');
+  const hits = el('#y13-study-entry [data-grammar-hit]');
+  for (const section of ['grammar', 'vocab']) {
+    await lesson(1, section === 'grammar' ? 'grammar' : 'vocabulary');
+    await toggle.click();
+    const target = el(section === 'grammar' ? '#source-y1-l01-g001 [data-grammar-hit]' : '#source-y1-l01-v016 [data-grammar-hit]').first();
+    await target.evaluate(e => e.scrollIntoView({ block:'center', behavior:'instant' }));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await target.click();
+    await el('#grammar-note-dialog[open] .grammar-note-source').waitFor();
+    await page.keyboard.press('Escape');
+    await el(`[data-${section}-view="cards"]`).click();
+    if (section === 'vocab') {
+      for (let n = 0; n < 31 && !(await el('.y13-card-word').innerText()).includes('さん'); n++) {
+        await el('[data-card-next]').click();
+      }
+    }
+    assert.equal(await hits.count(), 0);
+    await el('[data-card-flip]').click();
+    if (await toggle.getAttribute('aria-pressed') === 'false') await toggle.click();
+    await hits.first().click();
+    await el('#grammar-note-dialog[open]').waitFor();
+    assert.equal(await el('.y13-flashcard.is-flipped').count(), 1);
+    await page.keyboard.press('Escape');
+    await el('[data-card-next]').click();
+    assert.equal(await hits.count(), 0);
+    await fits();
+  }
+  await lesson(1, 'reading');
+  await el('[data-reader-grammar]').click();
+  await el('.reader-block [data-grammar-hit]').first().waitFor();
+  assert.equal(await el('.reader-block:has([data-grammar-hit])').count(), 3);
+  await fits();
   for (let n = 1; n <= 50; n++) {
     for (const mod of ['vocabulary', 'grammar', 'listening', 'exercises']) {
       await lesson(n, mod);
+      if (mod === 'grammar') {
+        await toggle.click();
+        await hits.first().waitFor();
+        await el('.y13-grammar-list details.y13-subpattern').evaluateAll(nodes => {
+          for (const node of nodes) node.open = true;
+        });
+        await page.waitForFunction(() => !document.querySelector('.y13-example-ja:not(:has([data-grammar-hit]))'));
+        await fits();
+        await toggle.click();
+      }
       if (mod === 'listening' && dialogueRoot) {
         await el('.y13-dialogue-card').first().waitFor();
+        const notes = el('[data-y13-dialogue-stage] .grammar-notes-toggle');
+        await notes.click();
+        await hits.first().waitFor();
+        if (n === 1) {
+          assert.equal(await el('.y13-dialogue-ja').first().locator('[data-grammar-hit]').count(), 0);
+          await el('[data-dlg-furigana]').click();
+          await el('[data-dlg-zh]').click();
+          await hits.first().click();
+          await el('#grammar-note-dialog[open]').waitFor();
+          assert.match(await el('#grammar-note-dialog').innerText(), /本句/);
+          await page.keyboard.press('Escape');
+        }
+        await fits();
+        await notes.click();
+        assert.equal(await hits.count(), 0);
         const line = { 31: '調職後暫時獨居', 40: '每天都有漢字小測', 42: '我倒沒怎麼想過要存錢' }[n];
         if (line) assert.ok((await el('.y13-dialogue-zh').allTextContents()).some(s => s.includes(line)));
       }
@@ -163,6 +221,16 @@ try {
     await page.waitForURL(`${base}#/lesson/${keys[n]}/grammar`);
   }
   await page.route('**/__local/dialogue/**', route => route.abort());
+  if (dialogueRoot) {
+    await lesson(1, 'listening');
+    await el('.y13-dialogue-card').first().waitFor();
+    await page.goto(`${base}#/courses`);
+    await el('#tools-button').click();
+    page.once('dialog', dialog => dialog.accept());
+    await el('#clear-private-cache').click();
+    await page.waitForFunction(async () => !(await caches.has('jp-study-private-v1')));
+    await page.keyboard.press('Escape');
+  }
   await lesson(1, 'listening');
   await el('[data-y13-dialogue-stage]').getByText(/未能載入/).waitFor();
   await el('.y13-dialogue-nav a').nth(1).click();

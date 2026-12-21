@@ -142,7 +142,7 @@ export function createGrammarLookup(root, records) {
     if (body.hasChildNodes()) return;
     const row = byId.get(entry.dataset.point);
     body.innerHTML = detail(row);
-    if (row.item.book === '中級 I') {
+    if (row.item.type === 'grammar') {
       const examples = new Set((row.item.examples || []).map(example => example.ja));
       for (const cell of body.querySelectorAll('td,dd,li,p')) {
         if ((!cell.hasAttribute('data-grammar-context') && !examples.has(cell.textContent)) || cell.querySelector('td,dd,li,p')) continue;

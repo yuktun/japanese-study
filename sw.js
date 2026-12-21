@@ -1,7 +1,7 @@
 /* Bump CACHE_VERSION and check ESTIMATED_BYTES when releasing app or lesson changes. */
 importScripts('./assets/reader-manifest.js');
-const CACHE_VERSION='intermediate-grammar-notes-3';
-const ESTIMATED_BYTES=4200000;
+const CACHE_VERSION='beginner-grammar-notes-1';
+const ESTIMATED_BYTES=4300000;
 const LEGACY_CACHE_PREFIX='jp-study-offline-';
 const SCOPED_PACKAGE_PREFIX=`${LEGACY_CACHE_PREFIX}package-`;
 const PACKAGE_PREFIX=`${SCOPED_PACKAGE_PREFIX}${encodeURIComponent(self.registration.scope)}-`;
@@ -23,6 +23,12 @@ const CORE_ASSETS=[
   './data/manifest.json',
   './data/course-boot.json',
   './data/course-map.json',
+  ...Array.from({length:50},(_,index)=>{
+    const number=index+1;
+    const year=number<=20?1:number<=40?2:3;
+    const book=number<=25?1:2;
+    return `./data/grammar-notes/y${year}-beginner-${book}-l${String(number).padStart(2,'0')}.json`;
+  }),
   ...Array.from({length:12},(_,index)=>{
     const number=index+1;
     const year=number<=4?3:4;

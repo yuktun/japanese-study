@@ -109,6 +109,7 @@ html[data-theme="dark"] {
 .grammar-note-details { margin-top: 8px; border-top: 1px solid var(--book-line,var(--line)); padding-top: 7px; }
 .grammar-note-details summary { color: var(--grammar-accent); cursor: pointer; font-weight: 700; }
 .grammar-note-dialog::backdrop { background: transparent; }
+.practice-grammar-tools[hidden] { display: none; }
 .practice-grammar-tools {
   display: flex;
   justify-content: flex-end;

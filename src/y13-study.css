@@ -687,6 +687,7 @@ body:has(#lesson-view.active [data-y13-study="true"]) .topbar {
 }
 
 .y13-grammar-card {
+  min-width: 0;
   padding: 18px 16px;
   background: var(--book-surface);
   border: 1px solid var(--book-line);

@@ -1,8 +1,8 @@
 import { mountGrammarNotes } from './grammar-notes.mjs';
+import { hasGrammarNotes, isBeginner, loadGrammarContext, beginnerEntries } from './grammar-context.mjs';
 
 const controllers = new WeakMap();
 const preferences = new WeakMap();
-const intermediate = key => /^y(?:3-intermediate-1-l0[1-4]|4-intermediate-1-l(?:0[5-9]|1[0-2]))$/.test(key ?? '');
 
 export function clearPracticeGrammar(root) {
   const previous = controllers.get(root);
@@ -21,7 +21,7 @@ export function updatePracticeGrammar(root, lessonKey, selector, options = {}) {
   if (!root) return;
   clearPracticeGrammar(root);
   const enabled = preferences.get(root) ?? false;
-  if ((!lessonKey && !options.keyFor) || (lessonKey && !intermediate(lessonKey))) return;
+  if ((!lessonKey && !options.keyFor) || (lessonKey && !hasGrammarNotes(lessonKey))) return;
   const targets = () => [...root.querySelectorAll(selector)].map(element => ({
     element,
     lessonKey: options.keyFor?.(element) ?? lessonKey,
@@ -31,14 +31,27 @@ export function updatePracticeGrammar(root, lessonKey, selector, options = {}) {
         || element.closest('[id^="source-"]')?.id.slice(7)
         || options.sourceId
     }
-  })).filter(target => intermediate(target.lessonKey));
-  if (!targets().length) return;
+  })).filter(({lessonKey:key,context}) => hasGrammarNotes(key) && (!isBeginner(key)
+    || /-[gv]\d+$/.test(context.sourceId) || ['reading','evidence'].includes(context.kind)));
+  const initial = targets();
+  if (!initial.length) return;
   const host = root.ownerDocument.createElement('div');
   host.className = 'practice-grammar-tools';
   if (options.toggleHost) options.toggleHost.prepend(host);
   else root.prepend(host);
   const details = new AbortController();
-  const controller = mountGrammarNotes(root, lessonKey, { targets, toggleHost: host, enabled, signal: details.signal });
+  // A card containing only an ordinary word should have no empty toggle.
+  if (initial.every(t => isBeginner(t.lessonKey) && !['reading','evidence'].includes(t.context.kind))) {
+    host.hidden = true;
+    const keys = new Set(initial.map(t=>t.lessonKey));
+    Promise.all([...keys].map(loadGrammarContext)).then(() => {
+      if (!details.signal.aborted) host.hidden = !initial.some(t =>
+        beginnerEntries(t.element.textContent,t.lessonKey,t.context).length);
+    });
+  }
+  const controller = mountGrammarNotes(root, lessonKey, {
+    targets, toggleHost:host, enabled, signal:details.signal, onChange:options.onChange
+  });
   const dispose = () => {
     if (controllers.get(root)?.controller === controller) clearPracticeGrammar(root);
   };

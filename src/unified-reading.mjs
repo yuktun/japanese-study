@@ -341,7 +341,7 @@ export function renderUnifiedReading(host, {
         <button type="button" data-reader-furigana aria-pressed="true" disabled>假名</button>
         <button type="button" data-reader-translation aria-pressed="false" disabled>全文翻譯</button>
         <button type="button" data-reader-sentences aria-pressed="true" disabled>逐句點讀</button>
-        ${isIntermediate ? '<button type="button" data-reader-grammar aria-pressed="false" disabled>文法註釋</button>' : ''}
+        <button type="button" data-reader-grammar aria-pressed="false" disabled>文法註釋</button>
       </div>
       <p class="intermediate-reader-status" data-audio-loading role="status">正在載入課文…</p>
       <article id="unified-reading-text" class="reader-body" lang="ja" hidden></article>

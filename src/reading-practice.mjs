@@ -330,7 +330,7 @@ export function renderReadingPractice(root, data, options = {}) {
       ${!word ? '<p class="rp-muted">這課暫時未有單字可供練習。</p>' : `
         <p class="rp-muted" aria-live="polite">第 ${cardIndex + 1} 張，共 ${cards.length} 張</p>
         <${showCard ? 'div role="button" tabindex="0"' : 'button type="button"'} class="rp-flashcard" data-practice-action="flip" aria-pressed="${showCard}">
-          <b lang="ja" data-grammar-context="flashcard">${html(word.kanji || word.kana)}</b>
+          <b lang="ja" data-grammar-context="flashcard" data-grammar-source-id="${html(word.id || '')}">${html(word.kanji || word.kana)}</b>
           ${showCard && word.kanji && word.kana && word.kana !== word.kanji ? `<span lang="ja">${html(word.kana)}</span>` : ''}
           ${showCard ? `<span>${html(word.meaningZh)}</span>` : ''}
           <small>${showCard ? '翻回單字' : '翻卡顯示意思'}</small>

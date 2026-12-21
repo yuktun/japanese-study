@@ -16,13 +16,24 @@ All 62 lessons have a guest-accessible **App 原創閱讀** with three original 
 
 Year 4 Intermediate I lessons 5–12 use the same reading layout with textbook recording, display options and app-authored extension reading. Lesson 5 loads its checked text, translations and three comprehension questions from a public JSON file while the rest of the course loads. Lessons 6–12 retain account-only online access to the textbook text and public full-passage recordings from 天天日文. The Windows preview loads the locally available translations, textbook exercises and verified recording segments. Lesson 12 displays both source pages together. The standard offline package includes the public app-authored passages, translations and questions alongside the directory, vocabulary, grammar and practice.
 
+### 初級 I / II 文法註釋
+
+In lessons 1–50, turn on **文法註釋** and tap an underlined phrase in 會話, App 原創延伸閱讀, 文法筆記 or 詞表. The same control appears for supported examples after answering or flipping a card. The school link opens the source lesson where available. **AI 補充說明** identifies contextual explanations that still need editorial review.
+
+The first pass covers 201 of 491 dialogue turns and all 150 original reading paragraphs, with 389 contextual notes. Routine greetings and repetitions are deliberately sparse. There are also 69 selected vocabulary entries and 1,069 annotated example occurrences including repeated examples in nested sections. The conflicting time particle in lesson 4 is marked **待校對**. Two incorrect-only examples in lesson 35 have no annotation.
+
+Each beginner file in `data/grammar-notes/` is edited directly. Match the exact Japanese text without ruby readings using `fingerprint(Array.from(text))`. Dialogue rows contain the fingerprint followed by zero or more notes. Reading paragraphs and school examples use the fingerprint as a key. Each note stores a UTF-16 start, exclusive end, school grammar ID or null, and an optional Traditional Chinese hint. Word entries use the vocabulary ID and store the headword fingerprint, grammar ID or null, and hint. Never include private dialogue transcripts or media. The offline pack includes the indexes. Locally opened dialogues are cached separately and can be removed in 工具.
+
+- Run `node scripts/test-beginner-grammar.mjs` to check public material and review feedback. Set `JP_STUDY_PRIVATE_TEST_ROOT` to the local private root or `JP_STUDY_DIALOGUE_ROOT` to a flat dialogue directory to verify the private turns too.
+- Run `node scripts/test-beginner-browser.mjs` with Playwright. Set `JP_STUDY_DIALOGUE_ROOT` for dialogue interaction and private cache tests.
+
 ### 中級 I 文法註釋
 
 In Year 3 lessons 1–4 and Year 4 lessons 5–12, switch on **文法註釋** and tap underlined Japanese to see its use in context. Open **詳細解釋** where available for examples, school notes, contrasts and common errors. The source link opens the relevant lesson separately. Turn notes off to restore the previous sentence playback setting. Paragraph audio remains available.
 
 Practice exposes notes after answering, submitting an exam or revealing a card. School wording stays in the existing records. Context explanations and supplementary examples are labelled **AI 補充說明** and still need editorial review.
 
-For maintenance, each file in `data/grammar-notes/` has a hand-edited `focus` section keyed by the exact sentence without ruby. Each entry holds the start and exclusive end in UTF-16, a Traditional Chinese explanation and an optional school grammar ID. Keep these files when rebuilding. The local indexer checks the keys against the private originals and stops if a sentence changed. Review the affected entry alongside the local source before rebuilding. Never copy the source text or private media into the index.
+For maintenance, each intermediate file in `data/grammar-notes/` has a hand-edited `focus` section keyed by the exact sentence without ruby. Each entry holds the start and exclusive end in UTF-16, a Traditional Chinese explanation and an optional school grammar ID. Keep these files when rebuilding. The local indexer checks the keys against the private originals and stops if a sentence changed. Review the affected entry alongside the local source before rebuilding. Never copy the source text or private media into the index.
 
 - Run `node scripts/test-grammar-analysis.mjs` for the grammar records, examples and five-question bank.
 - Run `node scripts/test-practice-grammar.mjs` for answer visibility, retry and exam behaviour.

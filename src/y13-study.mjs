@@ -4,6 +4,7 @@ import { bindJpy5Header, readPilotTextSize } from './jpy5-pilot.mjs';
 import { escapeHtml as html, renderStudyValue, cardExample } from './study-content.mjs';
 import { Y13_DIRECTORY_META } from './y13-directory-meta.mjs';
 import { updatePracticeGrammar, clearPracticeGrammar } from './practice-grammar.mjs';
+import { mountGrammarNotes } from './grammar-notes.mjs';
 
 const Y13_VOCAB_VIEW_KEY = 'jp-study-y13-vocab-view-v1';
 
@@ -412,6 +413,7 @@ export function renderY13Study(host, {
   speak,
   startLessonExercises,
   localPreview,
+  privateFetch,
   mountListening
 }) {
   const controller = new AbortController();
@@ -499,6 +501,9 @@ export function renderY13Study(host, {
         }
         bodyEl.querySelector('[data-vocab-clear]').hidden = !query;
         bodyEl.querySelector('[data-vocab-results]').innerHTML = rowsHtml;
+        if (!isIntermediateBook(lesson)) updatePracticeGrammar(bodyEl,lesson.key,'.y13-vocab-term',{
+          toggleHost:bodyEl.querySelector('[data-vocab-results]'),signal
+        });
       } else {
         const total = records.length;
         const card = records[cardIndex] || null;
@@ -533,6 +538,11 @@ export function renderY13Study(host, {
               <button type="button" class="y13-secondary-btn" data-open-lesson-cards>本課溫習卡</button>
             </div>
           </div>` : '<p class="y13-empty">本課暫無生字卡片。</p>'}`;
+        if (cardFlipped && card && !isIntermediateBook(lesson)) {
+          updatePracticeGrammar(bodyEl,lesson.key,'.y13-card-word',{
+            toggleHost:bodyEl.querySelector('.y13-card-controls'),sourceId:card.id,kind:'flashcard',signal
+          });
+        } else clearPracticeGrammar(bodyEl);
       }
     };
 
@@ -716,8 +726,16 @@ export function renderY13Study(host, {
           : '<div class="lesson-references"></div>';
 
         bodyEl.innerHTML = `${segHtml}${toolbarHtml}<div class="y13-grammar-list">${cardsHtml}</div>${refHtml}`;
-        updatePracticeGrammar(bodyEl, lesson.key, '.y13-grammar-list .y13-example-ja, .y13-grammar-list .y13-grammar-title', {
-          toggleHost: bodyEl.querySelector('.y13-grammar-toolbar'), signal
+        updatePracticeGrammar(bodyEl, lesson.key, '.y13-grammar-list .y13-example-ja, .y13-grammar-list .y13-grammar-title, .y13-grammar-list td[data-grammar-context]', {
+          toggleHost: bodyEl.querySelector('.y13-grammar-toolbar'), signal,
+          onChange(active) {
+            if (!active || isIntermediateBook(lesson)) return;
+            // Some lessons group every example inside a collapsed usage section.
+            const examples = [...bodyEl.querySelectorAll('.y13-grammar-list .y13-example-ja')];
+            if (examples.length && examples.every(el => el.closest('details:not([open])'))) {
+              examples[0].closest('details').open = true;
+            }
+          }
         });
       } else {
         const total = records.length;
@@ -844,6 +862,14 @@ export function renderY13Study(host, {
       let showAllZh = false;
       const peeked = new Set();
       let dialogueData = null;
+      const grammar = mountGrammarNotes(stageEl,lesson.key,{
+        signal,
+        toggleHost:stageEl,
+        targets:() => [...stageEl.querySelectorAll('.y13-dialogue-ja')].map((element,line) =>
+          ({element, context:{kind:'dialogue',line}}))
+      });
+      const noteButton = stageEl.querySelector('.grammar-notes-toggle');
+      noteButton.hidden = true;
 
       const renderDialogueStage = () => {
         if (!dialogueData || !stageEl) return;
@@ -876,6 +902,9 @@ export function renderY13Study(host, {
             }).join('')}
           </div>
           ${dialogueData.printedPage ? `<p class="y13-dialogue-page-note">來源：大家的日本語 ${html(dialogueData.book || lesson.book)}（第二版）第 ${dialogueData.lesson} 課「会話」・原書第 ${dialogueData.printedPage} 頁</p>` : ''}`;
+        stageEl.querySelector('.y13-dialogue-pills').append(noteButton);
+        noteButton.hidden = false;
+        grammar.refresh();
       };
 
       stageEl?.addEventListener('click', event => {
@@ -908,8 +937,10 @@ export function renderY13Study(host, {
 
       const loadDialogue = async () => {
         if (localPreview) {
-          const response = await fetch(`/__local/dialogue/${lesson.key}.json`, { cache: 'no-store', signal });
-          if (response.ok) return response.json();
+          const path = `/__local/dialogue/${lesson.key}.json`;
+          const response = await privateFetch(path,'application/json',signal).catch(() => null);
+          if (response?.ok) return response.json();
+          signal.throwIfAborted();
         }
         const response = await fetch(dialogueUrl, { cache: 'no-cache', mode: 'cors', credentials: 'omit', signal });
         return response.ok ? response.json() : null;

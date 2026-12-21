@@ -155,14 +155,15 @@ export function prepareIntermediateReader(localPreview, getAccountId, onlineRead
 
 function initialisePrivateTools(lessons) {
   const panel = document.querySelector('#private-tools');
-  if (!Object.values(lessons || {}).some(lesson => lesson.reading?.assetId || lesson.listening?.audioId)) return;
-  panel.hidden = false;
+  const hasMaterials = Object.values(lessons || {}).some(lesson => lesson.reading?.assetId || lesson.listening?.audioId);
+  panel.hidden = !hasMaterials;
   const status = panel.querySelector('#private-cache-summary');
   const remove = panel.querySelector('#clear-private-cache');
   async function refresh() {
     try {
       const keys = (await caches.has(PRIVATE_CACHE)) ? await (await caches.open(PRIVATE_CACHE)).keys() : [];
-      const count = keys.filter(key => new URL(key.url).pathname.startsWith('/__local/asset/')).length;
+      const count = keys.filter(key => /^\/__local\/(asset|dialogue)\//.test(new URL(key.url).pathname)).length;
+      panel.hidden = !hasMaterials && count === 0;
       status.textContent = count ? `已儲存 ${count} 個私人教材檔案。` : '未有私人教材檔案下載。';
       remove.disabled = count === 0;
     } catch {
@@ -979,6 +980,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         speak,
         startLessonExercises: () => start({ lessonKey: lesson.key }),
         localPreview,
+        privateFetch,
         mountListening
       });
       return studyController.focusTarget;
@@ -1136,9 +1138,9 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
           const question = questionsById.get(id);
           return `<li data-grammar-lesson-key="${question.lessonKey}" data-grammar-source-id="${html(question.sourceId)}">${active.answers[id].correct ? '答對' : '答錯'} · <span data-grammar-context="question">${html(question.prompt)}</span>
           <p>正確答案 · <span data-grammar-context="answer">${html(question.options.find(option => option.id === question.answerId)?.text)}</span></p>
-          ${isIntermediateLesson(byKey.get(question.lessonKey)) ? `<p data-grammar-context="feedback">${html(question.explanationZh)}</p>
+          <p data-grammar-context="feedback">${html(question.explanationZh)}</p>
             <p lang="ja" data-grammar-context="example" data-grammar-source-id="${html(question.exampleSourceId)}">${html(question.example.ja)}</p>
-            <p>${html(question.example.zh)}</p>` : ''}
+            <p>${html(question.example.zh)}</p>
           <a href="${lessonUrl(question.lessonKey, question.module, question.sourceId)}">${html(lessonLabel(byKey.get(question.lessonKey)))}</a></li>`;
         }).join('')}</ol></article>` : '';
       remedialPanel.innerHTML = `${heading}${results}<div class="remedial-start">
