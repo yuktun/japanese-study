@@ -1,5 +1,17 @@
-:root { --grammar-accent: #0065b5; }
-html[data-theme="dark"] { --grammar-accent: #64c0ff; }
+/* JPY5 reading and listening palette. The colours separate adjacent targets. */
+:root {
+  --grammar-accent: #174478;
+  --grammar-alternate: #942b3d;
+  --grammar-border: #779cc7;
+}
+html[data-theme="dark"] {
+  --grammar-accent: #92c5ff;
+  --grammar-alternate: #7de0c0;
+  --grammar-border: #a7c2e8;
+}
+[data-grammar-hit="alternate"], .grammar-note-dialog[data-grammar-tone="alternate"] {
+  --grammar-ink: var(--grammar-alternate);
+}
 
 .grammar-notes-toggle {
   padding: .45rem .8rem;
@@ -20,12 +32,19 @@ html[data-theme="dark"] { --grammar-accent: #64c0ff; }
 .jpy5-focus-phrase[data-grammar-hit],
 .listening-focus-phrase[data-grammar-hit] {
   cursor: pointer;
-  color: var(--grammar-accent);
+  color: var(--grammar-ink,var(--grammar-accent));
   text-decoration: underline dotted currentColor;
   text-decoration-thickness: 1px;
   text-underline-offset: .22em;
   border-radius: .12em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   -webkit-tap-highlight-color: transparent;
+}
+#intermediate-reader-entry .reader-body [data-grammar-hit] rt,
+#unified-reading-entry .reader-body [data-grammar-hit] rt,
+[data-grammar-hit] ruby rt {
+  color: inherit;
 }
 [data-grammar-hit]:focus-visible,.grammar-note-close:focus-visible {
   outline: 2px solid var(--book-primary,var(--purple));
@@ -34,9 +53,11 @@ html[data-theme="dark"] { --grammar-accent: #64c0ff; }
 [data-grammar-hit][data-grammar-open],
 .jpy5-focus-phrase[data-grammar-hit][data-grammar-open] {
   background: var(--book-tint,var(--purple-soft));
+  background: color-mix(in srgb, currentColor 16%, var(--book-surface,var(--paper)));
+  box-shadow: 0 0 0 1px currentColor;
 }
 @media (hover: hover) {
-  [data-grammar-hit]:hover { background: var(--book-tint,var(--purple-soft)); }
+  [data-grammar-hit]:not([data-grammar-open]):hover { background: var(--book-tint,var(--purple-soft)); }
 }
 .grammar-note-dialog {
   position: fixed;
@@ -49,7 +70,7 @@ html[data-theme="dark"] { --grammar-accent: #64c0ff; }
   overscroll-behavior: contain;
   color: var(--book-ink,var(--ink));
   background: var(--book-surface,var(--paper));
-  border: 1px solid var(--book-line,var(--line));
+  border: 1px solid var(--grammar-border);
   border-radius: 12px;
   box-shadow: 0 9px 38px rgb(0 0 0 / 18%);
   font: .92rem/1.6 var(--book-sans,system-ui);
@@ -81,7 +102,7 @@ html[data-theme="dark"] { --grammar-accent: #64c0ff; }
 .grammar-note-content { padding: 12px 14px 16px; overflow-wrap: anywhere; }
 .grammar-note-analysis + .grammar-note-analysis { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--book-line,var(--line)); }
 .grammar-note-analysis p { margin: 6px 0; white-space: pre-line; }
-.grammar-note-term { color: var(--grammar-accent); font: 700 1.22rem/1.45 var(--book-ja,serif); margin: 3px 0 6px; }
+.grammar-note-term { color: var(--grammar-ink,var(--grammar-accent)); font: 700 1.22rem/1.45 var(--book-ja,serif); margin: 3px 0 6px; }
 .grammar-note-analysis strong { font-weight: 700; }
 .grammar-note-source { color: var(--grammar-accent); text-decoration: underline; font-size: .78rem; }
 .grammar-note-attribution { display: block; color: var(--book-muted,var(--muted)); font-size: .72rem; margin-top: 8px; }

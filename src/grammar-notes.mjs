@@ -104,6 +104,7 @@ function notesPanel(doc) {
     previous?.removeAttribute('data-grammar-open');
     previous?.setAttribute('aria-expanded', 'false');
     hit = target;
+    dialog.dataset.grammarTone = target.dataset.grammarHit;
     body.replaceChildren(...matches.map(render));
     target.dataset.grammarOpen = '';
     target.setAttribute('aria-expanded', 'true');
@@ -193,7 +194,7 @@ function indexText(scope) {
   return { text, parts };
 }
 
-export function annotateGrammar(scope, lessonKey, context = {}) {
+export function annotateGrammar(scope, lessonKey, context = {}, sequence = { index:0 }) {
   if (!scope || !isIntermediate(lessonKey)) return () => {};
   const { text, parts } = indexText(scope);
   const notes = analyzeGrammar(text, lessonKey, context).filter(note =>
@@ -232,7 +233,8 @@ export function annotateGrammar(scope, lessonKey, context = {}) {
   const handler = (hit, matches) => {
     const attrs = ['role','tabindex','aria-haspopup','aria-controls','aria-expanded','aria-label','data-grammar-hit','data-grammar-open'];
     const previous = Object.fromEntries(attrs.map(attr => [attr, hit.getAttribute(attr)]));
-    hit.dataset.grammarHit = '';
+    // Alternate actual tap targets, including existing listening buttons.
+    hit.dataset.grammarHit = sequence.index++ % 2 ? 'alternate' : 'primary';
     if (hit.tagName !== 'BUTTON' && hit.tagName !== 'A') {
       hit.setAttribute('role','button');
       hit.tabIndex = 0;
@@ -343,6 +345,7 @@ export function mountGrammarNotes(root, lessonKey, {
     cleanups = [];
     if (!enabled || destroyed) return;
     const selected = typeof targets === 'function' ? targets() : root.querySelectorAll(targets || selector);
+    const sequence = { index:0 };
     for (const item of selected || []) {
       const el = item.element || item;
       if (!el?.isConnected || el.closest('[hidden],[aria-hidden="true"],details:not([open])')) continue;
@@ -353,7 +356,7 @@ export function mountGrammarNotes(root, lessonKey, {
         void loadGrammarContext(key).then(loaded => { if (loaded) refreshWhenIdle(); });
       }
       const context = { kind:el.dataset.grammarContext, sourceId:el.dataset.grammarSourceId, ...item.context };
-      cleanups.push(annotateGrammar(el,key,context));
+      cleanups.push(annotateGrammar(el,key,context,sequence));
     }
   }
   function setEnabled(next) {

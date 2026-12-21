@@ -42,15 +42,22 @@ const snapshot = root => root.locator('.reader-body').evaluate(node => {
 async function checkNoteColours() {
   const original = await page.locator('html').getAttribute('data-theme');
   try {
-    for (const [theme,blue] of [['light','rgb(0, 101, 181)'],['dark','rgb(100, 192, 255)']]) {
+    for (const [theme,blue,alternate] of [
+      ['light','rgb(23, 68, 120)','rgb(148, 43, 61)'],
+      ['dark','rgb(146, 197, 255)','rgb(125, 224, 192)']
+    ]) {
       const result = await page.evaluate(theme => {
         document.documentElement.dataset.theme = theme;
         const hit = document.querySelector('[data-grammar-open]');
         const style = getComputedStyle(hit);
         const panel = document.getElementById('grammar-note-dialog');
-        const accents = [...panel.querySelectorAll('.grammar-note-term,.grammar-note-source,summary')];
+        const terms = [...panel.querySelectorAll('.grammar-note-term')];
+        const links = [...panel.querySelectorAll('.grammar-note-source,summary')];
+        // color-mix() computes to color(srgb ...) rather than rgb(...) in Chromium.
+        const channels = colour => colour.match(/[\d.]+/g).slice(0,3)
+          .map(n => colour.startsWith('color(srgb') ? Number(n) : n/255);
         const luminance = rgb => {
-          const linear = rgb.match(/\d+/g).slice(0,3).map(n => n/255)
+          const linear = channels(rgb)
             .map(c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
           return linear[0]*.2126 + linear[1]*.7152 + linear[2]*.0722 + .05;
         };
@@ -58,18 +65,26 @@ async function checkNoteColours() {
           const ratio = luminance(fg)/luminance(bg);
           return Math.max(ratio,1/ratio);
         };
-        const text = [panel,...accents,...panel.querySelectorAll('p,strong,small,h2')];
+        const text = [panel,...terms,...links,...panel.querySelectorAll('p,strong,small,h2')];
         const bg = getComputedStyle(panel).backgroundColor;
+        const swatches = [...document.querySelectorAll('[data-grammar-hit]')].filter(el=>el.getClientRects().length);
         return {
-          colours:[style.color,...accents.map(el => getComputedStyle(el).color)],
-          line:style.textDecorationStyle, tint:style.backgroundColor,
+          colours:[...new Set(swatches.map(el => getComputedStyle(el).color))],
+          termMatches:terms.every(el=>getComputedStyle(el).color === style.color),
+          links:links.map(el => getComputedStyle(el).color),
+          line:style.textDecorationStyle, outline:style.boxShadow,
+          tint:channels(style.backgroundColor).map(n=>Math.round(n*255)),
+          alternate:hit.dataset.grammarHit === 'alternate',
           minimum:Math.min(contrast(style.color,style.backgroundColor),
             ...text.map(el => contrast(getComputedStyle(el).color,bg)))
         };
       },theme);
-      assert.deepEqual([...new Set(result.colours)],[blue]);
+      assert.deepEqual(new Set(result.colours),new Set([blue,alternate]));
+      assert.ok(result.termMatches && result.links.every(colour=>colour===blue));
       assert.equal(result.line,'dotted');
-      assert.equal(result.tint,theme === 'light' ? 'rgb(234, 240, 248)' : 'rgb(41, 62, 88)');
+      assert.ok(result.outline.includes(result.alternate ? alternate : blue));
+      const tints = theme === 'light' ? [[218,225,233],[238,221,224]] : [[51,64,82],[48,69,72]];
+      assert.deepEqual(result.tint,tints[Number(result.alternate)]);
       assert.ok(result.minimum >= 4.5,theme + ' contrast ' + result.minimum);
     }
   } finally {
@@ -230,6 +245,8 @@ async function checkAllLessons() {
         return lines.length && lines.every(line => line.querySelector('[data-grammar-hit]'));
       },block);
       totals[mode] += await page.locator(block).count();
+      const tones = await page.locator(block+' [data-grammar-hit]').evaluateAll(hits=>hits.map(el=>el.dataset.grammarHit));
+      assert.ok(tones.every((tone,i)=>!i || tone !== tones[i-1]),key+' '+mode+' alternating annotation colours');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),key + ' ' + mode);
       await button.click();
     }
