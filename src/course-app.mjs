@@ -1,3 +1,4 @@
+import { courseReview } from './course-review.mjs';
 import { buildCatalog, courseUrl, lessonKey, lessonUrl, MODULES, moduleStatus, parseCourseRoute, readerBlocks, statusLabel } from './course-catalog.mjs';
 import { buildQuestionBank, REMEDIAL_KEY, normalizeRemedial, startSession, submitAnswer, nextQuestion } from './remedial.mjs';
 import { escapeHtml as html, studyDetailsHtml } from './study-content.mjs';
@@ -629,13 +630,18 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
     if (bank) return bank;
     bank = buildQuestionBank(catalog, items);
     questionsById = new Map(bank.map(question => [question.id, question]));
-    const counts = new Map();
-    for (const q of bank) counts.set(q.lessonKey, (counts.get(q.lessonKey) || 0) + 1);
+    const byLesson = new Map();
+    for (const q of bank) {
+      if (!byLesson.has(q.lessonKey)) byLesson.set(q.lessonKey, []);
+      byLesson.get(q.lessonKey).push(q);
+    }
     for (const lesson of catalog) {
-      const count = counts.get(lesson.key) || 0;
+      const questions = byLesson.get(lesson.key) || [];
+      const count = questions.length;
       Object.assign(lesson.modules.exercises, {
         available: count >= 5, count, review: count >= 5 ? 'unverified' : 'missing',
-        evidence: '原創練習（AI 輔助），依據本課的學校詞彙、文法與例句編製。'
+        evidence: '原創練習（AI 輔助），依據本課的學校詞彙、文法與例句編製。',
+        ...courseReview(lesson.key, 'exercises', questions)
       });
     }
     return bank;
@@ -980,6 +986,7 @@ export async function initialiseCourseApp({ manifest, items, references, switchV
         speak,
         startLessonExercises: () => start({ lessonKey: lesson.key }),
         localPreview,
+        assetUrl,
         privateFetch,
         mountListening
       });

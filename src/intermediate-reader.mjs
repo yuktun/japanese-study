@@ -61,6 +61,7 @@ function enhanceReader(root, metadata, options, early) {
   const audioEntry = find('#intermediate-audio-entry');
   const body = find('.reader-body');
   const practiceBody = find('[data-intermediate-practice]');
+  const extension = find('[data-reader-extension]');
   const status = find('.intermediate-reader-status');
   const retry = find('[data-reader-retry]');
   const signIn = find('[data-reader-sign-in]');
@@ -104,6 +105,7 @@ function enhanceReader(root, metadata, options, early) {
   let official;
   let rendered = false;
   let practiceController;
+  let extensionController;
   let segmentController;
   let translations = [];
   let peekedBlocks = new Set();
@@ -471,6 +473,27 @@ function enhanceReader(root, metadata, options, early) {
     segmentController.showSentenceControls(showSentences && !grammar.enabled, { keepParagraphs: true });
   }
 
+  // The extension has its own questions, history and source label. Never
+  // attach the textbook recording or its timing data to this passage.
+  function showExtension() {
+    if (!extension) return;
+    const data = options.getReading(metadata.extension);
+    if (!validateReadingPractice(data, metadata.key)) return;
+    extension.hidden = false;
+    const primary = !rendered && (!retry.hidden || protectedArticle);
+    root.toggleAttribute('data-extension-primary', primary);
+    if (primary) extension.open = true;
+    if (!extension.open || extensionController) return;
+    extensionController = renderReadingPractice(find('[data-extension-content]'), data, {
+      accountId, vocabulary: options.getVocabulary(metadata.key), bilingualTranslation: true,
+      hideSpeech: true, compactToolbar: true
+    });
+  }
+  if (extension) listen(extension, 'toggle', () => {
+    if (extension.open) showExtension();
+    else extensionController?.stop();
+  });
+
   function loadArticle() {
     if (articleRequest) return articleRequest;
     const request = new AbortController();
@@ -503,6 +526,8 @@ function enhanceReader(root, metadata, options, early) {
           throw new Error('Missing reader');
         }
         render({ pages, activities: value.activities }, signal);
+        root.removeAttribute('data-extension-primary');
+        if (extension) extension.open = false;
         await loadSegmentControls(pages, signal).catch(() => {});
       } catch {
         if (signal.aborted) return;
@@ -511,6 +536,7 @@ function enhanceReader(root, metadata, options, early) {
         articleRequest = undefined;
       } finally {
         if (startRequest) signal.removeEventListener('abort', startRequest.cancel);
+        if (!signal.aborted) showExtension();
       }
     })();
     return articleRequest;
@@ -537,6 +563,8 @@ function enhanceReader(root, metadata, options, early) {
     const next = options.getAccountId();
     if (next === accountId) return;
     accountId = next;
+    extensionController?.dispose();
+    extensionController = undefined;
     setDisplayOpen(false);
     clearPractice();
     if (protectedArticle) {
@@ -554,6 +582,7 @@ function enhanceReader(root, metadata, options, early) {
       shadowing.setAttribute('aria-pressed', 'false');
     }
     selectMode(mode);
+    showExtension();
     if (root.dataset.view !== 'reading') return;
     if (protectedArticle) void loadArticle();
   }
@@ -702,6 +731,8 @@ function enhanceReader(root, metadata, options, early) {
     updateVocabulary() {
       const vocabulary = options.getVocabulary(metadata.key);
       practiceController?.setVocabulary(vocabulary);
+      extensionController?.setVocabulary(vocabulary);
+      showExtension();
     },
     dispose() {
       stop();
@@ -709,6 +740,7 @@ function enhanceReader(root, metadata, options, early) {
       articleAbort?.abort();
       early?.cancel();
       clearPractice();
+      extensionController?.dispose();
       segmentController?.dispose();
       sourceCleanup?.();
       removeReaderShell(root);

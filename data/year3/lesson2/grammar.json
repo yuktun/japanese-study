@@ -145,6 +145,10 @@
       "type": "school_pdf",
       "filename": "g_2_02.pdf",
       "page": 2
+    },
+    "supplementary": {
+      "contentSource": "ai_derived",
+      "explanationZh": "「食べないように注意する」是提醒對方不要吃。否定句保留ない，再接ように。"
     }
   },
   {

@@ -486,6 +486,12 @@ try {
       if (index) {
         await previousEntry.locator(`.lesson-neighbours a[href="${sharedRoute(key)}"]`).click();
         await entry.locator('[data-reader-sign-in]').waitFor();
+        const extension = entry.locator('[data-reader-extension] [data-reading-practice="' + key + '"]');
+        await extension.locator('.rp-paragraphs').waitFor();
+        assert.equal(await extension.locator('.rp-paragraphs li').count(), 3);
+        assert.equal(await extension.locator('audio,[data-speak-para]').count(), 0);
+        await extension.locator('[data-practice-mode="translation"]').click();
+        assert.equal(await extension.locator('.rp-paragraphs p[lang="ja"] + p[lang="zh-Hant"]').count(), 3);
         assert.equal(await entry.locator('.reader-body').isVisible(), false, 'account-gated text is invisible to guests');
         assert.equal(await entry.locator('[data-intermediate-practice] [data-practice-embedded]').count(), 0);
         assert.equal(await entry.locator('#intermediate-audio-entry audio').getAttribute('src'),

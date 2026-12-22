@@ -9,7 +9,7 @@ else styles.media = 'all';
 
 if (initial?.route.module !== 'reading' || !initial.metadata.publicReader || local) {
   const boot = document.createElement('link');
-  Object.assign(boot, { rel: 'preload', href: './data/course-boot.json?v=grammar-lookup-1', as: 'fetch', crossOrigin: 'anonymous' });
+  Object.assign(boot, { rel: 'preload', href: './data/course-boot.json?v=course-release-1', as: 'fetch', crossOrigin: 'anonymous' });
   document.head.append(boot);
 }
 

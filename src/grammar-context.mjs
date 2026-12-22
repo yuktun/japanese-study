@@ -69,7 +69,7 @@ export function beginnerNotes(text, key, context, reference) {
     if (!school && !hint) return [];
     const section = school && exampleSection(school,text) || school;
     const sample = section?.examples?.find(e => e.ja && e.ja !== text && !e.ja.includes('×')
-      && !e.ja.includes('あしたに休みます') && e.zh && !e.zh.includes('未提供'));
+      && e.zh && !e.zh.includes('未提供'));
     const meaning = section?.meaningZh || school?.meaningZh || '';
     const notes = section?.notes || school?.notes;
     const explanation = section?.explanationZh || school?.explanationZh

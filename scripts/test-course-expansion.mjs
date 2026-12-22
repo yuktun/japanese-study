@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { courseReview } from '../src/course-review.mjs';
 import { readFile } from 'node:fs/promises';
 import { buildCatalog, courseUrl, isOnlineReaderPage, lessonKey, materialUrl, MODULES, moduleStatus, parseCourseRoute, readerBlocks, statusLabel } from '../src/course-catalog.mjs';
 import { getIntermediateReadingLesson, isIntermediateReaderRoute, publicIntermediateReaders } from '../src/intermediate-reading-lessons.mjs';
@@ -28,8 +29,8 @@ assert.deepEqual(['vocabulary', 'grammar', 'reference'].map(type => records.filt
 assert.equal(new Set(records.map(item => item.id)).size, 3449);
 for (const lesson of catalog) {
   assert.deepEqual(Object.keys(lesson.modules), Object.keys(MODULES));
-  assert.equal(statusLabel(lesson.modules.vocabulary), '未核對');
-  assert.equal(statusLabel(lesson.modules.grammar), '未核對');
+  assert.equal(statusLabel(lesson.modules.vocabulary), '讀音及詞義已核對', lesson.key);
+  assert.equal(statusLabel(lesson.modules.grammar), '例句已核對', lesson.key);
   const { reading, listening } = lesson.modules;
   const year4 = lesson.schoolYear === 4;
   assert.equal(statusLabel(reading), '原創練習');
@@ -80,6 +81,10 @@ for (const item of records) {
     view: 'lesson', key: lessonKey(item), module: item.type === 'reference' ? 'grammar' : item.type, itemId: item.id
   });
 }
+const changed = buildCatalog(manifest, [{ ...records[0], meaningZh: '改動' }, ...records.slice(1)]);
+assert.equal(statusLabel(changed[0].modules.vocabulary), '未核對');
+assert.equal(statusLabel(changed[0].modules.grammar), '例句已核對');
+assert.equal(statusLabel(buildCatalog(manifest, [])[0].modules.vocabulary), '未有資料');
 const storage = new Map();
 let account;
 const recent = recentLessonStore(() => account, () => ({
@@ -109,6 +114,11 @@ assert.equal(readerBlocks({ ...reader, blocks: [{ id: 'a', text: '   ' }] }, dem
 const bank = buildQuestionBank(catalog, records);
 const items = new Map(records.map(item => [item.id, item]));
 const questions = new Map(bank.map(question => [question.id, question]));
+for (const {key} of catalog) {
+  const pool = bank.filter(q => q.lessonKey === key);
+  assert.equal(courseReview(key, 'exercises', pool)?.scopeLabel, '答案已核對', key);
+  assert.equal(courseReview(key, 'exercises', pool.slice(1)), null);
+}
 assert.equal(questions.size, bank.length, 'question IDs are unique');
 const allExamples = node => [
   ...(node.examples || []), ...(node.subpatterns || []).flatMap(allExamples),
@@ -126,8 +136,14 @@ for (const question of bank) {
   assert.doesNotMatch(question.prompt, /食事ながら|どちらかというば/);
   if (question.translationSource === 'ai_derived') {
     const index = exampleSource.examples.findIndex(line => line.ja === question.example.ja);
-    assert.equal(exampleSource.examples[index].zh, '原文未提供中文翻譯。');
-    assert.equal(question.example.zh, exampleSource.supplementary[`例${index+1}譯文`]);
+    if (exampleSource.id === 'y4-l12-g008') {
+      assert.equal(index, 3);
+      assert.equal(question.example.zh, exampleSource.supplementary['例4參考譯文']);
+      assert.doesNotMatch(question.example.zh, /能喝/);
+    } else {
+      assert.equal(exampleSource.examples[index].zh, '原文未提供中文翻譯。');
+      assert.equal(question.example.zh, exampleSource.supplementary[`例${index+1}譯文`]);
+    }
     assert.match(question.explanationZh, /AI 補充說明/);
   } else if (question.evidenceType === 'word') {
     assert.equal(exampleSource.type, 'vocabulary');
@@ -139,12 +155,20 @@ for (const question of bank) {
     'feedback preserves the translated school example');
     if (question.example.ja.includes('×')) assert.match(question.explanationZh, /錯誤示範/);
   }
+  const answer = question.options.find(o => o.id === question.answerId).text;
   if (question.id.startsWith('cloze-')) {
-    const answer = question.options.find(o => o.id === question.answerId).text;
     assert.ok(question.example.ja.includes(question.prompt.split('\n')[0].slice('依教材原句填空。'.length).replace('（　）', answer)));
+  } else if (question.id.startsWith('kana-')) {
+    assert.equal(answer, source.kana.normalize('NFKC').replace(/\s+/g, ''), question.id);
+  } else if (question.id.startsWith('original-v1-')) {
+    assert.equal(answer, source.meaningZh, question.id);
+  } else {
+    assert.equal(answer, question.example.zh, question.id);
   }
 }
 assert.equal(bank.filter(q => q.id.startsWith('cloze-')).length, 17);
+assert.equal(questions.get('original-v1-y1-l01-v019').options.filter(o => o.text.includes('誰')).length, 1,
+  'politeness information does not make a second correct translation into a distractor');
 assert.equal(questions.get('original-v1-y1-l01-v007').example.ja, '社員');
 assert.equal(questions.get('original-v1-y1-l02-v037').example.ja, 'あ');
 assert.equal(questions.get('original-v1-y2-l30-v040').example.ja, '雨がまだ降っています。');

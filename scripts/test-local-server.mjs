@@ -64,6 +64,7 @@ test('local preview serves only its public files and registered private media', 
     writeFile(join(root, '.git', 'config'), 'not public'),
     writeFile(join(privateFiles, 'fixture-original.pdf'), pdf),
     writeFile(join(privateFiles, 'fixture-audio.mp3'), audio),
+    writeFile(join(privateFiles, 'mislabeled.mp3'), Buffer.from('0000ftypM4A ')),
     writeFile(join(privateFiles, 'fixture-aac.m4a'), audio),
     writeFile(join(privateFiles, 'fixture-page.png'), Buffer.from([137, 80, 78, 71])),
     writeFile(join(privateFiles, 'fixture-reader.json'), '{}'),
@@ -80,9 +81,11 @@ test('local preview serves only its public files and registered private media', 
     assets: {
       'fixture-pdf': { file: 'files/fixture-original.pdf' },
       'fixture-audio': { file: 'files/fixture-audio.mp3' },
+      'mislabeled': { file: 'files/mislabeled.mp3' },
       'fixture-aac': { file: 'files/fixture-aac.m4a' },
       'page-one': { file: 'files/fixture-page.png' },
       'reader-one': { file: 'files/fixture-reader.json' },
+      'dialogue-one': { path: 'files/fixture-reader.json', contentType: 'application/json' },
       'study-one': { file: 'files/fixture-study.json' },
       'linked-copy': { file: 'linked/outside.pdf' },
       'parent-copy': { file: '../outside/outside.pdf' },
@@ -92,8 +95,10 @@ test('local preview serves only its public files and registered private media', 
     },
     lessons: {
       [lessonKey]: {
+        dialogueAudioId: 'fixture-audio',
         reading: {
           assetId: 'fixture-pdf',
+          audioId: 'mislabeled',
           review: 'verified',
           evidence: 'Synthetic evidence.',
           file: 'files/fixture-original.pdf',
@@ -112,10 +117,10 @@ test('local preview serves only its public files and registered private media', 
             page: 4, printedPage: 3, assetId: 'page-one', readerId: 'reader-one', studyId: 'fixture-pdf'
           }]
         },
-        listening: { audioId: 'fixture-audio', file: 'files/fixture-audio.mp3' },
+        listening: { audioId: 'fixture-audio', review: 'verified', file: 'files/fixture-audio.mp3' },
         guide: { assetId: 'fixture-pdf', sourcePath: privateRoot }
       },
-      'y4-intermediate-1-l05': { listening: { audioId: 'fixture-aac', file: 'files/fixture-aac.m4a' } },
+      'y4-intermediate-1-l05': { listening: { audioId: 'fixture-aac', dialogueId: 'dialogue-one', review: 'verified', file: 'files/fixture-aac.m4a' } },
       [invalidLessonKey]: { reading: { assetId: '../files/fixture-original.pdf' } }
     }
   }));
@@ -203,9 +208,15 @@ test('local preview serves only its public files and registered private media', 
     assert.equal(catalog.privateRoot, undefined);
     const lesson = catalog.lessons[lessonKey];
     assert.equal(lesson.reading.assetId, 'fixture-pdf');
+    assert.equal(lesson.reading.audioId, 'mislabeled');
+    assert.equal(lesson.dialogueAudioId, 'fixture-audio');
     assert.equal(lesson.reading.review, 'verified');
     assert.equal(lesson.reading.evidence, 'Synthetic evidence.');
     assert.equal(lesson.listening.audioId, 'fixture-audio');
+    assert.equal(lesson.listening.review, 'unverified');
+    assert.equal(catalog.lessons['y4-intermediate-1-l05'].listening.review, 'verified');
+    assert.equal(catalog.lessons['y4-intermediate-1-l05'].listening.dialogueId, 'dialogue-one');
+    assert.equal((await request(server, '/__local/asset/dialogue-one')).body.toString(), '{}');
     assert.equal(catalog.lessons['y4-intermediate-1-l05'].listening.audioId, 'fixture-aac');
     assert.equal(lesson.guide.assetId, 'fixture-pdf');
     assert.deepEqual(lesson.reading.pages, [{
@@ -232,6 +243,7 @@ test('local preview serves only its public files and registered private media', 
     for (const [id, bytes, mime] of [
       ['fixture-pdf', pdf, 'application/pdf'],
       ['fixture-audio', audio, 'audio/mpeg'],
+      ['mislabeled', Buffer.from('0000ftypM4A '), 'audio/mp4'],
       ['fixture-aac', audio, 'audio/mp4']
     ]) {
       const path = `/__local/asset/${id}`;

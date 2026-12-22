@@ -41,9 +41,15 @@ export async function safeFile(root, file) {
   return actual;
 }
 
+function assetFile(entry) {
+  // Earlier listening indexes register dialogue JSON under "path".
+  return entry?.file ?? (entry?.contentType === 'application/json'
+    && typeof entry.path === 'string' && entry.path.endsWith('.json') ? entry.path : undefined);
+}
+
 function assetId(manifest, id, types) {
   if (typeof id !== 'string' || !ASSET_ID.test(id) || !Object.hasOwn(manifest.assets ?? {}, id)) return undefined;
-  const file = manifest.assets[id]?.file;
+  const file = assetFile(manifest.assets[id]);
   return typeof file === 'string' && types.includes(extname(file).toLowerCase()) ? id : undefined;
 }
 
@@ -69,6 +75,9 @@ function projectCatalog(manifest) {
     const audio = assetId(manifest, lesson.listening?.audioId, ['.mp3', '.m4a']);
     const dialogueId = assetId(manifest, lesson.listening?.dialogueId, ['.json']);
     const result = {};
+    // A listening dialogue and a reading narration are distinct recordings.
+    const dialogueAudio = assetId(manifest, lesson.dialogueAudioId, ['.mp3', '.m4a']);
+    if (dialogueAudio) result.dialogueAudioId = dialogueAudio;
     if (reading) {
       const pages = Array.isArray(lesson.reading.pages) ? lesson.reading.pages.flatMap(page => {
         const id = assetId(manifest, page?.assetId, ['.png', '.jpg']);
@@ -83,11 +92,13 @@ function projectCatalog(manifest) {
       }) : [];
       const learningId = assetId(manifest, lesson.reading.learningId, ['.json']);
       result.reading = { assetId: reading, ...displayFields(lesson.reading), pages, learningId,
+        audioId: assetId(manifest, lesson.reading.audioId, ['.mp3', '.m4a']),
         kind: lesson.reading.kind === 'dialogue' ? 'dialogue' : undefined };
       if (!pages.length) result.reading.review = 'unverified';
     }
     if (guide) result.guide = { assetId: guide, ...displayFields(lesson.guide), review: 'unverified' };
-    if (audio || dialogueId) result.listening = { audioId: audio, dialogueId, ...displayFields(lesson.listening), review: 'unverified',
+    if (audio || dialogueId) result.listening = { audioId: audio, dialogueId, ...displayFields(lesson.listening),
+      ...(!audio || !dialogueId ? { review: 'unverified' } : {}),
       kind: lesson.listening.kind === 'dialogue' ? 'dialogue' : undefined };
     if (Object.keys(result).length) lessons[key] = result;
   }
@@ -168,11 +179,14 @@ export async function createLocalServer({
         if (!ASSET_ID.test(id)) return deny(404);
         const { assets } = await readManifest();
         if (!Object.hasOwn(assets ?? {}, id)) return deny(404);
-        const file = await safeFile(sourceRoot, assets[id].file);
+        const file = await safeFile(sourceRoot, assetFile(assets[id]));
         const extension = extname(file).toLowerCase();
         if (!PRIVATE_TYPES.has(extension) || relative(sourceRoot, file) === 'manifest.json') return deny(404);
         data = await readFile(file);
-        type = TYPES[extension];
+        // Some local narration files have an .mp3 name but an M4A container.
+        // Use the same MIME type on full responses and on byte-range requests.
+        type = extension === '.mp3' && data.toString('ascii', 4, 12) === 'ftypM4A '
+          ? TYPES['.m4a'] : TYPES[extension];
         asset = true;
       } else {
         const name = path === '/' ? 'index.html' : path.slice(1);

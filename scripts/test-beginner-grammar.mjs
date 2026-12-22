@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { analyzeGrammar, configureGrammarRecords } from '../src/grammar-analysis.mjs';
 import { fingerprint, isBeginner, loadGrammarContext } from '../src/grammar-context.mjs';
+import { dialogueTranslation } from '../src/y13-study.mjs';
 import { buildCatalog, lessonKey } from '../src/course-catalog.mjs';
 import { buildQuestionBank } from '../src/remedial.mjs';
 
@@ -15,6 +16,10 @@ const grammar = new Map(all.filter(r => r.type === 'grammar').map(r => [r.id, r]
 configureGrammarRecords([...grammar.values()]);
 globalThis.fetch = async path => ({ ok: true, json: async () => json(path) });
 const hash = text => fingerprint(Array.from(text));
+const revised = dialogueTranslation('y3-beginner-2-l42', '我不太想過存錢的事呢。');
+assert.equal(revised, '我倒沒怎麼想過要存錢。');
+assert.equal(dialogueTranslation('y3-beginner-2-l42', revised), revised);
+assert.equal(dialogueTranslation('y3-beginner-2-l42', '新譯文'), '新譯文');
 const dialogueRoot = process.env.JP_STUDY_DIALOGUE_ROOT;
 const privateRoot = process.env.JP_STUDY_PRIVATE_TEST_ROOT;
 const totals = { lessons:0, turns:0, annotatedTurns:0, paragraphs:0, notes:0, words:0, examples:0, skipped:0 };
@@ -90,7 +95,9 @@ for (const lesson of manifest.lessons.filter(l => l.book.startsWith('初級'))) 
       const skip = record.id === 'y2-l35-g002' && ja.includes('×') && !ja.includes('○');
       const [note] = check(ja, { sourceId:record.id }, skip ? 0 : 1);
       if (skip) { totals.skipped++; continue; }
-      if (ja.includes('あしたに休みます')) assert.match(note.context, /待校對/);
+      assert.doesNotMatch(ja, /あしたに休みます|この手帳はだれの手帳ですか/);
+      if (ja === 'わたしはあした休みます。') assert.equal(note.term, 'あした');
+      if (ja.startsWith('この手帳はだれのですか')) assert.equal(note.term, 'だれの');
       assert.equal(note.sourceId, record.id);
       seen.add(hash(ja));
       totals.examples++;

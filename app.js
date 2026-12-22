@@ -31,7 +31,7 @@ async function loadCourseBoot(){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),16000);
   try{
-    const bundle=await publicJson('./data/course-boot.json?v=grammar-lookup-1',controller.signal);
+    const bundle=await publicJson('./data/course-boot.json?v=course-release-1',controller.signal);
     if(bundle?.version!==1||!Array.isArray(bundle.manifest?.lessons)||!bundle.manifest.lessons.length||!bundle.groups){
       throw new Error('課程資料格式無效');
     }

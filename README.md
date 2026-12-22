@@ -1,26 +1,26 @@
 # Japanese Study
 
-Live prototype: **https://yuktun.github.io/japanese-study/**
+[Published site](https://yuktun.github.io/japanese-study/) · [Local release checks](docs/course-review.md)
 
 Personal Japanese revision archive based on **大家的日本語 (Minna no Nihongo)** and school materials.
 
 ## Year 1–4 course app
 
-The course directory contains 62 lessons in the order defined by [the course map](data/course-map.json). Open any lesson to reach vocabulary, grammar, reading, listening, and exercises. The five-question practice draws from all four years or a selected lesson. Answers show a Traditional Chinese explanation, a translated Japanese sentence from the school material, and a link to the relevant item in the lesson. The 1,846 original questions were compiled with AI assistance and are marked **未核對**. They leave the existing 3,122 vocabulary items, 319 grammar points, and 8 school references in place.
+The course directory contains 62 lessons in the order defined by [the course map](data/course-map.json). Open any lesson to reach vocabulary, grammar, reading, listening, and exercises. The five-question practice draws from all four years or a selected lesson. Answers show a Traditional Chinese explanation, a translated Japanese sentence from the school material, and a link to the relevant item in the lesson. The 3,896 AI-assisted practice questions have been checked against their source items. See the [lesson-by-lesson review](docs/course-review.md) for coverage, corrections and remaining limits.
 
 The directory shows four year cards and opens one year at a time. Use **跨年搜尋** to search the existing Library, then **回原課** to jump to the source item. Browser Back restores the search and the selected result. Previous and next lesson links follow school order and keep the current module. **繼續上次** returns to a recently opened lesson and its saved reading position. Each browser keeps up to five recent lessons per guest or signed-in account.
 
 Practice stores its sessions and wrong answers in the current browser. It uses eligible wrong flashcards to help choose questions. Answering a practice question correctly clears that mistake from the practice queue and keeps the flashcard record and bookmark intact.
 
-All 62 lessons have a guest-accessible **App 原創閱讀** with three original paragraphs, Traditional Chinese translations, hiragana that can be hidden, three comprehension questions, evidence finding, vocabulary cards, a resumable exam, and mistake review. The Listening tab offers clearly labelled device-synthesized practice with an optional transcript in 61 lessons. Year 4 lesson 5 **地図** opens directly to the checked Japanese text, with Traditional Chinese translations and five practice modes in the reader. Guests can play the full textbook recording, three paragraphs, and 15 individual sentences. The app's original reading is available below the textbook reader. Reading and listening practice histories are separate from the existing five-question remedial practice and are saved by lesson and account on the device.
+All 62 lessons have a guest-accessible **App 原創閱讀** with three original paragraphs, Traditional Chinese translations, hiragana that can be hidden, three comprehension questions, evidence finding, vocabulary cards, a resumable exam, and mistake review. The 50 beginner lessons offer conversation text and a separate synthetic listening exercise. All 12 Intermediate I lessons have dedicated listening scripts and audio. Year 4 lesson 5 **地図** opens directly to the checked Japanese text, with Traditional Chinese translations and five practice modes in the reader. Guests can play the full textbook recording, three paragraphs, and 15 individual sentences. The app's original reading is available below the textbook reader. Reading and listening practice histories are separate from the existing five-question remedial practice and are saved by lesson and account on the device.
 
-Year 4 Intermediate I lessons 5–12 use the same reading layout with textbook recording, display options and app-authored extension reading. Lesson 5 loads its checked text, translations and three comprehension questions from a public JSON file while the rest of the course loads. Lessons 6–12 retain account-only online access to the textbook text and public full-passage recordings from 天天日文. The Windows preview loads the locally available translations, textbook exercises and verified recording segments. Lesson 12 displays both source pages together. The standard offline package includes the public app-authored passages, translations and questions alongside the directory, vocabulary, grammar and practice.
+Year 4 Intermediate I lessons 5–12 use the same reading layout with textbook recording, display options and app-authored extension reading. Lesson 5 starts loading its public text and questions while the rest of the course loads. Lessons 6–12 retain account-only online access to the textbook text and public full-passage recordings from 天天日文. The Windows preview loads the locally available translations, textbook exercises and verified recording segments. Lesson 12 displays both source pages together. Guests see the separate app-authored reading and questions when the textbook passage is unavailable. The optional HTTPS offline download includes the core lessons, 50 public conversation scripts, 12 listening transcripts and 5 public reading texts. The package excludes recordings, restricted material and private files.
 
 ### 初級 I / II 文法註釋
 
 In lessons 1–50, turn on **文法註釋** and tap an underlined phrase in 會話, App 原創延伸閱讀, 文法筆記 or 詞表. The same control appears for supported examples after answering or flipping a card. The school link opens the source lesson where available. **AI 補充說明** identifies contextual explanations that still need editorial review.
 
-The first pass covers 201 of 491 dialogue turns and all 150 original reading paragraphs, with 389 contextual notes. Routine greetings and repetitions are deliberately sparse. There are also 69 selected vocabulary entries and 1,069 annotated example occurrences including repeated examples in nested sections. The conflicting time particle in lesson 4 is marked **待校對**. Two incorrect-only examples in lesson 35 have no annotation.
+The first pass covers 201 of 491 dialogue turns and all 150 original reading paragraphs, with 389 contextual notes. Routine greetings and repetitions are deliberately sparse. There are also 69 selected vocabulary entries and 1,069 annotated example occurrences including repeated examples in nested sections. Lesson 4 now reflects the crossed-out particle in the school notes. Two incorrect-only examples in lesson 35 have no annotation.
 
 Each beginner file in `data/grammar-notes/` is edited directly. Match the exact Japanese text without ruby readings using `fingerprint(Array.from(text))`. Dialogue rows contain the fingerprint followed by zero or more notes. Reading paragraphs and school examples use the fingerprint as a key. Each note stores a UTF-16 start, exclusive end, school grammar ID or null, and an optional Traditional Chinese hint. Word entries use the vocabulary ID and store the headword fingerprint, grammar ID or null, and hint. Never include private dialogue transcripts or media. The offline pack includes the indexes. Locally opened dialogues are cached separately and can be removed in 工具.
 
@@ -52,14 +52,14 @@ On Windows, the server looks for the private source manifest under `%LOCALAPPDAT
 
 | Material | Current coverage in the local preview |
 | --- | --- |
-| Reading | Thirteen lessons have source-checked Japanese readers (2 Year 1, 1 Year 2, 2 Year 3, 8 Year 4), with 97 translated blocks and 39 original comprehension questions based on the textbook. The Year 1–3 readers include zoomable scans under their collapsed reference controls. The other 49 original textbook readings are awaiting transcription and review. |
-| Listening | Thirteen local lessons have authentic recordings, including three beginner conversations. Local **播放本段** controls use the matching original recordings for 89 blocks. Eight blocks have no segment control because their boundaries remain uncertain. Independent dialogue recordings are distinguished from reading recordings and the public synthesized exercises. |
+| Reading | Fifteen local lessons have checked text or conversation pages (2 Year 1, 1 Year 2, 4 Year 3, 8 Year 4). The other 47 original textbook readings still need full review. |
+| Listening | The local index distinguishes the 12 intermediate reading recordings from the 12 listening tracks. Three beginner conversations also have local recordings. The local server identifies M4A containers even when a filename ends in .mp3. |
 | Study guides | 50 private beginner study-guide PDFs are linked separately and marked **未核對**. |
-| Vocabulary and grammar | Existing school PDF data is available across all 62 lessons and marked **未核對** in the directory. |
+| Vocabulary and grammar | All 62 lessons have scoped checks for vocabulary readings and meanings, grammar examples and remedial answers. Changes invalidate the affected check. |
 
 The original and textbook readers show hiragana pronunciation. The display toggle remembers your choice and keeps the Japanese text as printed.
 
-Select **準備本課閱讀離線副本** in a lesson to cache its available reading materials. For Year 4 lessons 6–12, this control is under **資料來源** and saves the reader, exercises and recording. Opening a private listening page also attempts to save its audio for offline play. The private media cache is separate from the basic package. In **工具 → 離線使用**, **移除私人教材副本** clears downloaded PDFs, images, readers, and audio while retaining school data and study progress.
+On the local preview, the optional private manifest can register a lesson-level `dialogueAudioId` for a separate conversation recording and `reading.audioId` for narration. IDs resolve only to registered audio files. Private copies are stored separately from the basic download. **工具 → 離線使用 → 移除私人教材副本** removes them while keeping school data and study progress.
 
 ### Course regression checks
 

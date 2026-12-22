@@ -1,4 +1,5 @@
 import { mountGrammarNotes, readerGrammarTargets } from './grammar-notes.mjs';
+import { showRecordingError } from './recording-status.mjs';
 import { courseUrl, lessonUrl, MODULES } from './course-catalog.mjs';
 import { hiraganaReading } from './lesson-reader.mjs';
 import { renderReadingPractice } from './reading-practice.mjs';
@@ -22,6 +23,7 @@ export const Y3_TTRW_READING_AUDIO = Object.freeze({
     url: 'https://ttrw.jp/static/sound/sound202406111718097792.mp3',
     label: '課本原聲 · MP3 2（ttrw.jp）',
     publicReader: 'https://japanese-study-sync-readers.web.app/lesson-01.json',
+    sourcePageId: 'intermediate-01-page11-v1',
     ranges: [[7.94, 31.6], [33.7, 66.3], [68.62, 90.22], [92.66, 118.3]],
     sentences: [[7.94, 14.14], [14.9, 19.04], [20.16, 31.6], [33.7, 38.5], [39.18, 45.94], [47.16, 50.62], [52.12, 58.46], [60.24, 66.3], [68.62, 84.76], [86.66, 90.22], [92.66, 101.26], [103.48, 109.18], [110.24, 118.3]]
   },
@@ -29,6 +31,7 @@ export const Y3_TTRW_READING_AUDIO = Object.freeze({
     url: 'https://ttrw.jp/static/sound/sound202406111718098447.mp3',
     label: '課本原聲 · MP3 6（ttrw.jp）',
     publicReader: 'https://japanese-study-sync-readers.web.app/lesson-02.json',
+    sourcePageId: 'y3-intermediate-1-l02-p11-reading-v1',
     ranges: [[5.74, 24.24], [24.24, 42.76], [42.76, 73.08], [75.26, 98.58], [100.58, 111.64], [111.64, 122.56]],
     sentences: [[5.74, 10.7], [11.8, 15.38], [15.88, 21.44], [21.44, 24.24], [24.24, 28.24], [29.48, 34.62], [36.32, 42.76], [42.76, 47.68], [48.96, 54.5], [56.02, 60.56], [62.62, 66.08], [67.78, 73.08], [75.26, 79.52], [80.7, 83.52], [84.84, 88.12], [90.44, 98.58], [100.58, 104.2], [105.5, 111.64], [111.64, 117.06], [118.02, 122.56]]
   },
@@ -36,6 +39,7 @@ export const Y3_TTRW_READING_AUDIO = Object.freeze({
     url: 'https://ttrw.jp/static/sound/sound202406111718099311.mp3',
     label: '課本原聲 · MP3 11（ttrw.jp）',
     publicReader: 'https://japanese-study-sync-readers.web.app/lesson-03.json',
+    sourcePageId: 'y3-intermediate-1-l03-p11',
     ranges: [[10.08, 26.04], [27.74, 68.42], [70.3, 88.2]],
     sentences: [[10.08, 26.04], [27.74, 31.3], [32.4, 41.94], [42.22, 56.24], [57.88, 68.42], [70.3, 78.06], [78.92, 88.2]]
   },
@@ -43,6 +47,7 @@ export const Y3_TTRW_READING_AUDIO = Object.freeze({
     url: 'https://ttrw.jp/static/sound/sound202406121718175868.mp3',
     label: '課本原聲 · MP3 15（ttrw.jp）',
     publicReader: 'https://japanese-study-sync-readers.web.app/lesson-04.json',
+    sourcePageId: 'y3-intermediate-1-l04-p11',
     ranges: [[4.8, 28.88], [30.62, 46.84], [48.4, 61.8], [64.34, 90.7], [92.76, 113.9]],
     sentences: [[4.8, 9.12], [10.28, 20.92], [22.46, 28.88], [30.62, 37.68], [38.66, 44.58], [44.58, 46.84], [48.4, 54.4], [54.4, 61.8], [64.34, 72.08], [72.08, 83.62], [84.88, 90.7], [92.76, 102.38], [104.04, 113.9]]
   }
@@ -242,8 +247,8 @@ export function renderUnifiedReading(host, {
     : previousLesson;
   const readingNext = nextLesson;
   const ttrwAudio = Y3_TTRW_READING_AUDIO[lesson.key] || null;
-  const localAudioId = isIntermediate ? lesson.local?.listening?.audioId : null;
-  const audioUrl = ttrwAudio?.url || (localAudioId ? assetUrl(localAudioId) : '');
+  const localAudioId = isIntermediate ? lesson.local?.reading?.audioId || lesson.local?.listening?.audioId : null;
+  const audioUrl = localAudioId ? assetUrl(localAudioId) : ttrwAudio?.url;
   const audioLabel = ttrwAudio?.label
     || (localAudioId ? '課本原聲 · 點擊段落或播放全文' : '');
   const hasRealAudio = Boolean(audioUrl);
@@ -392,6 +397,7 @@ export function renderUnifiedReading(host, {
       </select>
       <button type="button" class="dock-pill" data-dock-loop aria-pressed="false" title="單句重播">🔁 句</button>
     </div>
+    <p data-audio-status role="status"></p>
   </div>`;
 
   host.replaceChildren(root);
@@ -816,7 +822,9 @@ export function renderUnifiedReading(host, {
         syncActiveHighlights();
       }
     });
+    const audioStatus = find('[data-audio-status]');
     listen(dockAudio, 'play', () => { dockPlay.textContent = '⏸'; });
+    listen(dockAudio, 'playing', () => { audioStatus.replaceChildren(); });
     listen(dockAudio, 'pause', () => {
       dockPlay.textContent = '▶';
       if (!activeSegment) syncActiveHighlights();
@@ -869,9 +877,10 @@ export function renderUnifiedReading(host, {
       dockAudio.currentTime = ratio * dockAudio.duration;
     });
     listen(dockAudio, 'error', () => {
-      if (ttrwAudio && localAudioId && dockAudio.src !== assetUrl(localAudioId)) {
-        dockAudio.src = assetUrl(localAudioId);
-        dockLabel.textContent = '本機離線原聲';
+      if (ttrwAudio && localAudioId && dockAudio.getAttribute('src') === assetUrl(localAudioId)) {
+        dockAudio.src = ttrwAudio.url;
+      } else {
+        showRecordingError(audioStatus, dockAudio);
       }
     });
   }
@@ -920,7 +929,7 @@ export function renderUnifiedReading(host, {
           const cloudRes = await fetch(ttrwAudio.publicReader, { cache: 'no-cache', mode: 'cors', credentials: 'omit', signal: lifecycle.signal });
           if (cloudRes.ok) {
             const cloud = await cloudRes.json();
-            if (!lifecycle.signal.aborted && cloud?.version === 1) {
+            if (!lifecycle.signal.aborted && cloud?.version === 1 && cloud.reader?.sourcePageId === ttrwAudio.sourcePageId) {
               readingData = normalizePrivateReading(cloud.reader, cloud.study, cloud, { printedPage: cloud.printedPage, label: cloud.title }, lesson);
             }
           }

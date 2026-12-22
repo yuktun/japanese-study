@@ -68,10 +68,23 @@ const Y3_INTERMEDIATE_LISTENING = Object.freeze({
 
 export const getY3IntermediateListeningMeta = key => Y3_INTERMEDIATE_LISTENING[key] || null;
 
-const Y13_BEGINNER_DIALOGUE_URL = key => {
+export const beginnerDialogueUrl = key => {
   const m = /^y[123]-beginner-[12]-l(\d{2})$/.exec(key || '');
   return m ? `https://japanese-study-sync-readers.web.app/lesson-${m[1]}-dialogue.json` : '';
 };
+
+// Previously downloaded transcripts can predate these three translation edits.
+// Match only the old wording so later editorial changes always take precedence.
+const dialogueCorrections = new Map([
+  ['y2-beginner-2-l31', ['所以你們才要分開住啊。', '所以你們才要分開住啊。（開頭說的「單身」，是指調職後暫時獨居。）']],
+  ['y2-beginner-2-l40', ['我們每天都有考漢字小考，漢斯考得成績很不錯喔。', '我們每天都有漢字小測，漢斯的成績很不錯。']],
+  ['y3-beginner-2-l42', ['我不太想過存錢的事呢。', '我倒沒怎麼想過要存錢。']]
+]);
+
+export function dialogueTranslation(key, translation) {
+  const correction = dialogueCorrections.get(key);
+  return correction && translation === correction[0] ? correction[1] : translation;
+}
 
 export function dialogueNav(lesson, active) {
   const sections = [
@@ -413,6 +426,7 @@ export function renderY13Study(host, {
   speak,
   startLessonExercises,
   localPreview,
+  assetUrl,
   privateFetch,
   mountListening
 }) {
@@ -843,21 +857,32 @@ export function renderY13Study(host, {
     }
   } else if (type === 'listening') {
     const hasTextbookAudio = Boolean(module?.audioId || module?.online);
-    const dialogueUrl = Y13_BEGINNER_DIALOGUE_URL(lesson.key);
+    const dialogueUrl = beginnerDialogueUrl(lesson.key);
     const showExtendedReading = !isIntermediateBook(lesson) && Boolean(lesson.reading);
 
     if (dialogueUrl && itemId === 'practice') {
       bodyEl.innerHTML = `${dialogueNav(lesson, 'practice')}
         <div id="lesson-module-content" class="y13-listening-mount" data-audio-origin="tts"></div>`;
     } else if (dialogueUrl) {
-      bodyEl.innerHTML = `${dialogueNav(lesson, 'dialogue')}<div class="y13-source-banner" data-audio-origin="textbook-text-tts">
-          <p>課本原文 · 點按喇叭使用合成朗讀</p>
+      const localRecording = localPreview && module?.kind === 'dialogue' && module.audioId;
+      bodyEl.innerHTML = `${dialogueNav(lesson, 'dialogue')}<div class="y13-source-banner" data-audio-origin="${localRecording ? 'textbook' : 'textbook-text-tts'}">
+          ${localRecording ? '<p>課本會話原聲</p><audio controls preload="none" aria-label="播放課本會話原聲"></audio>'
+            : '<p>課本會話 · 喇叭按鈕提供合成朗讀</p>'}
         </div>
         <div class="y13-dialogue-stage" data-y13-dialogue-stage>
           <p class="y13-notice" role="status">正在載入課本會話…</p>
         </div>`;
 
       const stageEl = bodyEl.querySelector('[data-y13-dialogue-stage]');
+      if (localRecording) {
+        const audio = bodyEl.querySelector('audio');
+        const url = assetUrl(localRecording);
+        audio.src = url;
+        audio.addEventListener('play', () => {
+          void privateFetch(url, 'audio/', signal).catch(() => {});
+        }, {signal, once:true});
+        signal.addEventListener('abort', () => audio.pause(), {once:true});
+      }
       let showFurigana = true;
       let showAllZh = false;
       const peeked = new Set();
@@ -892,12 +917,12 @@ export function renderY13Study(host, {
                 <div class="y13-dialogue-card-top">
                   <span class="y13-speaker-pill" lang="ja">${speakerHtml}</span>
                   <div class="y13-vocab-actions">
-                    ${speak ? `<button type="button" class="y13-icon-btn" data-dlg-speak="${html(plain)}" aria-label="朗讀此句" title="合成朗讀">${SPEAKER_ICON_SVG}</button>` : ''}
+                    ${speak && !localRecording ? `<button type="button" class="y13-icon-btn" data-dlg-speak="${html(plain)}" aria-label="合成朗讀此句" title="合成朗讀">${SPEAKER_ICON_SVG}</button>` : ''}
                     ${ln.zh ? `<button type="button" class="y13-mini-btn" data-dlg-peek="${idx}" aria-pressed="${showZh}">譯</button>` : ''}
                   </div>
                 </div>
                 <p class="y13-dialogue-ja" lang="ja">${renderDialogueTokens(ln.tokens, showFurigana)}</p>
-                ${ln.zh ? `<p class="y13-dialogue-zh"${showZh ? '' : ' hidden'}>${html(ln.zh)}</p>` : ''}
+                ${ln.zh ? `<p class="y13-dialogue-zh"${showZh ? '' : ' hidden'}>${html(dialogueTranslation(lesson.key, ln.zh))}</p>` : ''}
               </article>`;
             }).join('')}
           </div>
@@ -998,6 +1023,7 @@ export function renderY13Study(host, {
   } else if (type === 'exercises') {
     bodyEl.innerHTML = `<article class="y13-exercise-card">
         <p class="y13-exercise-meta">原創練習 · 可選題目 ${module?.count ?? 0} 題</p>
+        ${renderSourceDisclosure([], module)}
         <p class="y13-exercise-desc">作答後可查看繁中解說、詞表或例句，再返回原課重溫。</p>
         <div class="y13-exercise-actions">
           <button type="button" class="y13-primary-btn" id="start-lesson-exercises" ${module?.available ? '' : 'disabled'}>開始本課五題</button>

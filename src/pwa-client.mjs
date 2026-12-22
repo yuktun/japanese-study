@@ -51,7 +51,7 @@ export function initialisePwa(){
     const {ready,state,downloading,updateAvailable,readerMissing,completed=0,total=0,bytes,estimatedBytes,error,cancelled}=pack||{};
     const previous=ready?'舊版基本教材仍可離線使用。':'';
     let text=labels[state]||'正在檢查基本教材的離線狀態…';
-    if(readerMissing&&ready)text='基本教材已可離線使用。公開課文尚未下載。';
+    if(readerMissing&&ready)text=`基本教材已可離線使用。公開課文及會話已下載 ${pack.readerCount}／${pack.readerTotal} 份，可重新下載補齊。`;
     if(updateAvailable&&ready)text='有新版基本教材可下載，現有副本仍可離線使用。';
     if(cancelled)text=`已取消下載。${previous}`;
     if(error)text=`${errors[error]||errors.storage}${previous}`;

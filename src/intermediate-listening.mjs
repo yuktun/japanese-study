@@ -5,10 +5,17 @@ import { bindJpy5Header, isJpy5PilotLesson, mountJpy5Directory, readPilotTextSiz
 import { hiraganaReading } from './lesson-reader.mjs';
 import { escapeHtml as html } from './study-content.mjs';
 import { renderY13Header } from './y13-study.mjs';
+import { showRecordingError } from './recording-status.mjs';
 
 const TEXT_SIZE_KEY = 'jp-study-intermediate-reader-text-size-v1';
 const STAR_KEY_PREFIX = 'jp-study-listening-stars-v1:';
 const ANSWERS_KEY_PREFIX = 'jp-study-listening-answers-v1:';
+
+function matchingDialogue(value, key) {
+  return value?.version === 1 && (value.lessonKey ?? value.key) === key
+    && Array.isArray(value.scenes) && value.scenes.length > 0
+    && value.scenes.every(scene => Array.isArray(scene?.lines) && scene.lines.length);
+}
 const DOCK_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const SPEAKER_RUBY = {
   '池田': '<ruby>池田<rt>いけだ</rt></ruby>',
@@ -1082,7 +1089,8 @@ function renderJpy5PilotListening(host, {
 }) {
   const { key, course, lesson: lessonNumber, previousKey, nextKey } = metadata;
   const listeningMeta = metadata.listening;
-  const audioUrl = listeningMeta?.url || metadata.recording?.url || '';
+  const localId = localPreview && lesson?.local?.dialogueAudioId;
+  const audioUrl = localId ? assetUrl(localId) : listeningMeta?.url || metadata.recording?.url || '';
   const audioLabel = listeningMeta?.trackLabel ? `課本原聲 · ${listeningMeta.trackLabel}` : '課本原聲';
   const initialTitle = listeningMeta?.title || metadata.title;
   const initialTitleTokens = listeningMeta?.titleTokens || metadata.titleTokens;
@@ -1363,6 +1371,9 @@ function renderJpy5PilotListening(host, {
     audioEl.setAttribute('aria-label', audioLabel);
     find('.intermediate-player').append(audioEl);
     if (getRate) applyRate?.(audioEl);
+    if (localId) audioEl.addEventListener('play', () => {
+      void privateFetch(audioUrl, 'audio/', lifecycle.signal).catch(() => {});
+    }, { once:true, signal:lifecycle.signal });
     listen(audioEl, 'play', syncDock);
     listen(audioEl, 'pause', () => {
       syncDock();
@@ -1409,7 +1420,11 @@ function renderJpy5PilotListening(host, {
     });
     listen(audioEl, 'ratechange', syncDock);
     listen(audioEl, 'playing', () => { audioStatus.textContent = ''; });
-    listen(audioEl, 'error', () => { audioStatus.textContent = '暫時播唔到原聲，請檢查連線後重試。'; });
+    listen(audioEl, 'error', () => {
+      if (localId && listeningMeta?.url && audioEl.getAttribute('src') === audioUrl) {
+        audioEl.src = listeningMeta.url;
+      } else showRecordingError(audioStatus, audioEl);
+    });
     syncDock();
   }
 
@@ -1799,13 +1814,13 @@ function renderJpy5PilotListening(host, {
         loaded = null;
       }
     }
-    if (!loaded && localPreview && !lifecycle.signal.aborted) {
+    if (!matchingDialogue(loaded, key) && localPreview && !lifecycle.signal.aborted) {
       try {
         const response = await privateFetch(`/__local/dialogue/${key}.json`, 'application/json', lifecycle.signal);
         if (response.ok) loaded = await response.json();
       } catch { /* A preview without local scripts can still use public listening. */ }
     }
-    if ((!loaded || loaded.version !== 1) && cloudUrl && !lifecycle.signal.aborted) {
+    if (!matchingDialogue(loaded, key) && cloudUrl && !lifecycle.signal.aborted) {
       try {
         const res = await fetch(cloudUrl, { cache: 'no-cache', mode: 'cors', credentials: 'omit', signal: lifecycle.signal });
         if (res.ok) loaded = await res.json();
@@ -1814,23 +1829,32 @@ function renderJpy5PilotListening(host, {
       }
     }
     if (lifecycle.signal.aborted) return;
-    if (loaded?.version !== 1 || !Array.isArray(loaded.scenes)) {
+    const actTab = root.querySelector('[data-listen-tab="activities"]');
+    if (!matchingDialogue(loaded, key)) {
+      selectTab('dialogue');
       statusEl.hidden = true;
       pillsEl.hidden = true;
       dialogueEl.hidden = false;
-      const actTab = root.querySelector('[data-listen-tab="activities"]');
       if (actTab) actTab.hidden = true;
       if (moreDetails) moreDetails.hidden = true;
       dialogueEl.innerHTML = `<article class="jpy5-empty-card">
-        <h2 style="margin:0 0 8px;font-size:1.1rem">第 ${lessonNumber} 課「話す・聞く」腳本整理中</h2>
-        <p style="margin:0 0 14px;color:var(--book-muted)">${audioUrl ? '你可先使用下方播放器聆聽本課課本原聲，或切換至本課閱讀、生字、文法與練習。' : '本課音訊整理中。'}</p>
+        <h2 style="margin:0 0 8px;font-size:1.1rem">暫時未能載入第 ${lessonNumber} 課會話</h2>
+        <p>請檢查連線後重試，或先溫習本課閱讀。</p>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
-          <a class="jpy5-primary-btn" href="${lessonUrl(key, 'reading')}">前往本課閱讀 →</a>
-          <a class="jpy5-secondary-btn" href="${lessonUrl('y4-intermediate-1-l05', 'listening')}">查看第 5 課完整聽力範例</a>
+          <button class="jpy5-primary-btn" type="button" data-retry-dialogue>重新載入會話</button>
+          <a class="jpy5-secondary-btn" href="${lessonUrl(key, 'reading')}">前往本課閱讀 →</a>
         </div>
       </article>`;
+      const retry = dialogueEl.querySelector('[data-retry-dialogue]');
+      retry.addEventListener('click', () => {
+        retry.disabled = true;
+        retry.textContent = '載入中…';
+        void loadDialogue();
+      }, { once:true, signal:lifecycle.signal });
       return;
     }
+    if (actTab) actTab.hidden = false;
+    if (moreDetails) moreDetails.hidden = false;
     data = normaliseListening(loaded);
     statusEl.hidden = true;
     pillsEl.hidden = false;

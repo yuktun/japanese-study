@@ -1,7 +1,7 @@
 /* Bump CACHE_VERSION and check ESTIMATED_BYTES when releasing app or lesson changes. */
 importScripts('./assets/reader-manifest.js');
-const CACHE_VERSION='beginner-grammar-notes-1';
-const ESTIMATED_BYTES=4300000;
+const CACHE_VERSION='course-release-1';
+const ESTIMATED_BYTES=4750000;
 const LEGACY_CACHE_PREFIX='jp-study-offline-';
 const SCOPED_PACKAGE_PREFIX=`${LEGACY_CACHE_PREFIX}package-`;
 const PACKAGE_PREFIX=`${SCOPED_PACKAGE_PREFIX}${encodeURIComponent(self.registration.scope)}-`;
@@ -115,8 +115,19 @@ async function storeAsset(cache,url,signal){
 async function validatedReaderResponse(response,reader){
   if(!response?.ok||!response.headers.get('Content-Type')?.startsWith('application/json'))throw new Error('Invalid reader response.');
   const body=await response.clone().json();
+  if(body?.version!==1)throw new Error('Unsupported text version.');
+  const linesPresent=lines=>Array.isArray(lines)&&lines.length>0;
+  if(reader.dialogueKey){
+    if(body.key!==reader.dialogueKey||!linesPresent(body.lines))throw new Error('Invalid lesson dialogue.');
+    return response;
+  }
+  if(reader.listeningKey){
+    if((body.lessonKey??body.key)!==reader.listeningKey||!linesPresent(body.scenes)
+        ||!body.scenes.every(scene=>linesPresent(scene?.lines)))throw new Error('Invalid listening transcript.');
+    return response;
+  }
   const pages=Array.isArray(body?.pages)?body.pages.map(page=>page.reader):[body?.reader];
-  if(body?.version!==1||pages.length!==reader.sourcePageIds.length||reader.sourcePageIds.some((id,index)=>{
+  if(pages.length!==reader.sourcePageIds.length||reader.sourcePageIds.some((id,index)=>{
     const page=pages[index];
     return page?.sourcePageId!==id||!Array.isArray(page.blocks)||!page.blocks.length;
   }))throw new Error('Invalid reader pages.');
@@ -235,6 +246,8 @@ function statusMessage({pack,state},job,outcome={}){
     availableVersion:CACHE_VERSION,
     updateAvailable:Boolean(pack&&pack.version!==CACHE_VERSION),
     readerMissing:Boolean(pack&&pack.readerCount<PUBLIC_READERS.length),
+    readerCount:pack?.readerCount??0,
+    readerTotal:PUBLIC_READERS.length,
     estimatedBytes:ESTIMATED_BYTES,
     bytes:pack?.bytes??null,
     total:job?.total??pack?.total??0,
@@ -292,12 +305,12 @@ async function downloadPackage(job){
             .some(type=>lesson[type]&&!Object.hasOwn(bundle.groups,lesson[type])))){
         throw new Error('Incomplete offline course data.');
       }
-      for(const reader of PUBLIC_READERS){
+      await downloadAssets(PUBLIC_READERS,job.controller,async reader=>{
         const readerBytes=await storeReaderAsset(cache,reader,previous.pack&&previous.cacheName,signal).catch(()=>signal.throwIfAborted());
         job.bytes+=readerBytes??0;
         job.completed++;
         await progress();
-      }
+      });
       await cache.put(MARKER_URL,jsonResponse({version:CACHE_VERSION,core:CORE_URLS,assets:CORE_URLS.length,bytes:job.bytes}));
       if(!await inspectPackage(cacheName))throw new Error('Incomplete offline package.');
       if(self.serviceWorker?.state==='redundant')job.controller.abort();

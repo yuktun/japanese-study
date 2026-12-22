@@ -6,8 +6,16 @@ import {runInNewContext} from 'node:vm';
 
 const root=resolve(import.meta.dirname,'..');
 const workerSource=await readFile(resolve(root,'sw.js'),'utf8');
+const bootRequest=async filename=>(await readFile(resolve(root,filename),'utf8')).match(/\.\/data\/course-boot\.json\?v=[\w-]+/)?.[0];
+assert.ok(await bootRequest('app.js'));
+assert.equal(await bootRequest('src/reader-start.mjs'),await bootRequest('app.js'),'startup must reuse the preloaded course bundle');
 const readerManifestPath='./assets/reader-manifest.js';
 const readerManifestSource=await readFile(resolve(root,readerManifestPath),'utf8');
+const publicTexts=runInNewContext(`${readerManifestSource};self.intermediatePublicReaders`,{self:{}});
+assert.equal(publicTexts.filter(t=>t.dialogueKey).length,50);
+assert.equal(publicTexts.filter(t=>t.listeningKey).length,12);
+assert.equal(publicTexts.filter(t=>t.sourcePageIds).length,5);
+assert.equal(new Set(publicTexts.map(t=>t.url)).size,67);
 const scope='https://example.test/study/';
 const manifestUrl=`${scope}data/manifest.json`;
 const bootUrl=`${scope}data/course-boot.json`;
@@ -65,7 +73,7 @@ async function fetch(request){
         pauseStarted?.();
       });
     }
-    return new Response(payloads.get(request.url)??`online ${request.url}`,request.url===readerUrl
+    return new Response(payloads.get(request.url)??`online ${request.url}`,publicTexts.some(t=>t.url===request.url)
       ?{headers:{'Content-Type':'application/json'}}:undefined);
   }finally{inFlight--;}
 }
@@ -123,8 +131,18 @@ for(const asset of [...first.core,'./app.js','./styles.css',...legacyLessonAsset
 }
 const readerFixture=Buffer.from(JSON.stringify({version:1,reader:{sourcePageId:'y4-intermediate-1-l05-p-11',blocks:[{text:'試験。'}]}}));
 payloads.set(readerUrl,readerFixture);
-const payloadBytes=currentUrls.reduce((sum,url)=>sum+payloads.get(url).byteLength,readerFixture.byteLength);
-assert.ok(Math.abs(first.estimate-payloadBytes)/payloadBytes<0.05,'the displayed estimate tracks the public inventory');
+for(const text of publicTexts){
+  if(text.url===readerUrl)continue;
+  const content=text.dialogueKey?{key:text.dialogueKey,lines:[{tokens:['例']}]}
+    :text.listeningKey?{lessonKey:text.listeningKey,scenes:[{lines:[{tokens:['例']}]}]}
+    :{reader:{sourcePageId:text.sourcePageIds[0],blocks:[{text:'例'}]}};
+  payloads.set(text.url,Buffer.from(JSON.stringify({version:1,...content})));
+}
+const coreBytes=currentUrls.reduce((sum,url)=>sum+payloads.get(url).byteLength,0);
+const payloadBytes=publicTexts.reduce((sum,t)=>sum+payloads.get(t.url).byteLength,coreBytes);
+// Public JSON takes roughly 460 kB on the host, not the size of the synthetic fixtures.
+const estimatedInventory=coreBytes+460000;
+assert.ok(Math.abs(first.estimate-estimatedInventory)/estimatedInventory<0.05,'the displayed estimate tracks the public inventory');
 
 await first.dispatch('install');
 await first.dispatch('activate');
@@ -147,17 +165,24 @@ assert.ok(!(await caches.keys()).some(name=>name.includes(first.version)),'faile
 unavailableUrl=undefined;
 
 unavailableUrl=readerUrl;
+const dialogueUrl=publicTexts.find(t=>t.dialogueKey).url;
+const listeningUrl=publicTexts.find(t=>t.listeningKey).url;
+const dialogueFixture=payloads.get(dialogueUrl);
+payloads.set(dialogueUrl,Buffer.from(JSON.stringify({version:1,key:'wrong-lesson',lines:[{}]})));
 await first.send('DOWNLOAD_OFFLINE');
 assert.equal((await first.status()).ready,true,'an unreachable public reader leaves core lessons available');
 assert.equal((await first.status()).readerMissing,true,'a failed public reader download can be retried');
+assert.equal((await first.status()).readerCount,65,'a different lesson must not be saved as a matching dialogue');
+payloads.set(dialogueUrl,dialogueFixture);
 unavailableUrl=undefined;
 await first.send('DOWNLOAD_OFFLINE');
 const downloaded=await first.status();
 assert.equal(downloaded.ready,true);
 assert.equal(downloaded.version,first.version);
 assert.equal(downloaded.bytes,payloadBytes);
-assert.equal(downloaded.completed,currentUrls.length+1);
-assert.equal(downloaded.total,currentUrls.length+1);
+assert.equal(downloaded.completed,currentUrls.length+publicTexts.length);
+assert.equal(downloaded.total,currentUrls.length+publicTexts.length);
+assert.equal(downloaded.readerCount,67);
 assert.equal(downloaded.updateAvailable,false);
 assert.equal(downloaded.readerMissing,false);
 assert.ok(maxInFlight>1&&maxInFlight<=4,'the full inventory downloads at bounded concurrency');
@@ -232,6 +257,9 @@ offline=true;
 assert.equal(await (await next.request(`${appScript}?release=old`)).text(),originalScript.toString(),'offline requests read the selected package');
 assert.equal(await (await next.request(`${scope}index.html#/review`,{mode:'navigate'})).text(),payloads.get(scope).toString(),'offline navigation with a hash reads the original app shell');
 assert.equal(await (await next.request(readerUrl,{mode:'cors'})).text(),readerFixture.toString(),'the opted-in public reader opens offline');
+for(const url of [dialogueUrl,listeningUrl]){
+  assert.equal(await (await next.request(url,{mode:'cors'})).text(),payloads.get(url).toString());
+}
 assert.equal(await next.request(`${readerUrl}?other=1`,{mode:'cors'}),undefined,'the worker only handles the exact reader URL');
 assert.equal(await next.request(nonPublicReaderUrl,{mode:'cors'}),undefined,'the worker leaves gated readers outside the public cache');
 for(const asset of readerStartAssets){

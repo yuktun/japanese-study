@@ -272,8 +272,8 @@ export function renderReadingPractice(root, data, options = {}) {
       }
       return `<li${!listening && !official ? ` data-reading-position="practice-p${index + 1}"` : ''}${withPlayback ? ` data-practice-paragraph="${index}"${index === selectedParagraph ? ' data-selected' : ''}` : ''}>
         <span class="rp-paragraph-label">${label}</span>
-        ${translation ? `<p lang="zh-Hant">${html(paragraph.zh)}</p>` : ''}
         ${!translation || options.bilingualTranslation ? `<p lang="ja" data-grammar-context="reading">${japanese}</p>` : ''}
+        ${translation ? `<p lang="zh-Hant">${html(paragraph.zh)}</p>` : ''}
       </li>`;
     }).join('')}</ol>`;
   }
@@ -319,7 +319,7 @@ export function renderReadingPractice(root, data, options = {}) {
     return `<section class="rp-panel">
       <h4 tabindex="-1">${modes[mode]}</h4>
       ${mode === 'translation' ? paragraphs({ translation: true }) : `${official || options.hideSpeech ? '' : playback()}
-        ${showTranscript ? paragraphs({ withPlayback: true }) : '<p class="rp-muted">選擇一段聆聽，可以隨時顯示原文核對。</p>'}`}
+        ${showTranscript ? paragraphs({ withPlayback: !options.hideSpeech }) : '<p class="rp-muted">選擇一段聆聽，可以隨時顯示原文核對。</p>'}`}
     </section>`;
   }
 
@@ -415,7 +415,7 @@ export function renderReadingPractice(root, data, options = {}) {
   }
 
   function revealActiveMode() {
-    if (!embedded) return;
+    if (!embedded && !options.compactToolbar) return;
     const view = root.ownerDocument.defaultView;
     function reveal() {
       if (modeGroup.scrollWidth <= modeGroup.clientWidth) return;
@@ -447,7 +447,8 @@ export function renderReadingPractice(root, data, options = {}) {
       || (!['original', 'translation', 'vocabulary'].includes(mode) && session &&
         (session.complete || (mode !== 'exam' && Object.hasOwn(session.answers, session.current))));
     if (reviewable) {
-      updatePracticeGrammar(instance, data.key, '[data-grammar-context]', { toggleHost: workspace, signal: events.signal });
+      const toggleHost = options.compactToolbar ? instance.querySelector('.rp-toolbar') : workspace;
+      updatePracticeGrammar(instance, data.key, '[data-grammar-context]', { toggleHost, signal: events.signal });
     } else {
       clearPracticeGrammar(instance);
     }

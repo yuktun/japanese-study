@@ -11,6 +11,8 @@ const validId = value => typeof value === 'string' && /^[a-z0-9-]+$/i.test(value
 // Keep school wording and original array positions intact for saved question IDs.
 function quizExample(source, example, index) {
   const extra = source.supplementary;
+  const alternative = extra?.contentSource === 'ai_derived' && extra[`例${index+1}參考譯文`];
+  if (alternative) return {...example, zh: alternative, translated: true, source};
   const translation = extra?.contentSource === 'ai_derived' && extra[`例${index+1}譯文`];
   if (translation && example.zh === '原文未提供中文翻譯。') {
     return {...example, zh: translation, translated: true, source};
@@ -70,12 +72,24 @@ export function validQuestion(question) {
     && question.options.filter(option => option.id === question.answerId).length === 1);
 }
 
-function optionsFor(answer, alternatives) {
+// Glosses can differ only in a politeness note, or share one of several senses.
+// Do not offer another translation of the right answer as a distractor.
+function glosses(value) {
+  return compact(value).replace(/\([^()]*\)|\[[^\]]*\]|【[^】]*】|[。!?~〜]/g, '')
+    .split(/[、,/]/).filter(Boolean);
+}
+
+function optionsFor(answer, alternatives, checkMeanings = false) {
   const options = new Map();
+  const senses = checkMeanings ? new Set(glosses(answer)) : null;
   for (const value of [answer, ...alternatives]) {
-    if (normalize(value) && !options.has(normalize(value))) options.set(normalize(value), value);
+    const key = normalize(value);
+    if (!key || options.has(key)) continue;
+    if (options.size && senses && glosses(value).some(s => senses.has(s))) continue;
+    options.set(key, value);
+    if (options.size === 4) break;
   }
-  return [...options.values()].slice(0, 4).map((text, index) => ({ id: `o${index}`, text }));
+  return [...options.values()].map((text, index) => ({ id: `o${index}`, text }));
 }
 
 export function buildQuestionBank(catalog, items) {
@@ -105,7 +119,7 @@ export function buildQuestionBank(catalog, items) {
         prompt = prompt.replaceAll('どちらかというば', 'どちらかといえば').replace('食事ながら','食事をしながら');
         explanationZh = 'AI 補充說明 · ' + source.supplementary.explanationZh;
       }
-      if (example.translated) explanationZh = 'AI 補充說明 · 例句譯文由 AI 補上。' + explanationZh;
+      if (example.translated && source.id !== 'y4-l12-g008') explanationZh = 'AI 補充說明 · 例句譯文由 AI 補上。' + explanationZh;
       const question = {
         id, lessonKey: lesson.key, schoolYear: lesson.schoolYear, sourceId: source.id,
         exampleSourceId: example.source.id, exampleModule: example.source.type,
@@ -142,7 +156,7 @@ export function buildQuestionBank(catalog, items) {
         id: `original-v1-${item.id}`,
         prompt: `「${cue}」在本課詞彙表中的中文意思是甚麼？`,
         options: optionsFor(item.meaningZh, vocabulary.slice(vocabulary.indexOf(item) + 1)
-          .concat(vocabulary).map(other => other.meaningZh)),
+          .concat(vocabulary).map(other => other.meaningZh), true),
         explanationZh: `本課詞彙表把「${term}」列作「${item.meaningZh}」。`
           + (item.kana && item.kana !== term ? `讀作「${item.kana}」。` : '')
           + (item.id === 'y2-l30-v040' ? '例句是肯定句，意思是雨還在下。' : '')

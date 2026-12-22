@@ -1,4 +1,5 @@
 import { orderCurriculumLessons } from './curriculum-order.mjs';
+import { courseReview } from './course-review.mjs';
 import { getIntermediateReadingLesson, intermediateReadingLessons } from './intermediate-reading-lessons.mjs';
 
 export const MODULES = {
@@ -55,11 +56,12 @@ function onlineMaterials(key) {
 export function buildCatalog(manifest, items, privateLessons = {}) {
   const lessons = [1, 2, 3, 4].flatMap(year =>
     orderCurriculumLessons(manifest.lessons.filter(lesson => lesson.schoolYear === year), year));
-  const counts = new Map();
+  const records = new Map();
   for (const item of items) {
     const lesson = lessonKey(item);
     const key = `${lesson}/${item.type}`;
-    counts.set(key, (counts.get(key) || 0) + 1);
+    if (!records.has(key)) records.set(key, []);
+    records.get(key).push(item);
   }
 
   return lessons.map(lesson => {
@@ -69,14 +71,15 @@ export function buildCatalog(manifest, items, privateLessons = {}) {
     const modules = Object.fromEntries(Object.keys(MODULES).map(type => {
       const source = ['reading', 'listening'].includes(type) ? local[type] : null;
       const isSchoolData = type === 'vocabulary' || type === 'grammar';
-      const count = isSchoolData ? (counts.get(`${key}/${type}`) || 0) : (source?.pages?.length || 0);
+      const rows = records.get(`${key}/${type}`);
+      const count = isSchoolData ? (rows?.length || 0) : (source?.pages?.length || 0);
       const available = count > 0 || Boolean(source?.assetId || source?.audioId);
       const review = available && source?.review === 'verified' ? 'verified' : available ? 'unverified' : 'missing';
       const evidence = source?.evidence || (isSchoolData && available ? '沿用學校 PDF 的遷移資料。' : '');
       const practice = Boolean(lesson.reading && (type === 'reading'
         || (type === 'listening' && !online.listening?.shared && !online.listening?.dedicated)));
       return [type, { ...source, count, available: available || Boolean(online[type]) || practice,
-        review, evidence, online: online[type], practice }];
+        review, evidence, online: online[type], practice, ...(isSchoolData && courseReview(key, type, rows)) }];
     }));
     return { ...lesson, key, modules, local };
   });
@@ -85,6 +88,7 @@ export function buildCatalog(manifest, items, privateLessons = {}) {
 export const moduleStatus = module => module.review === 'missing' && module.practice ? 'practice'
   : module.review === 'missing' && module.online ? 'online' : module.review;
 export const statusLabel = module => ({
+  checked: module.scopeLabel,
   verified: '已核對', unverified: '未核對', practice: '原創練習',
   online: module.online?.requiresAccount ? '登入閱讀' : '線上可用', missing: '未有資料'
 }[moduleStatus(module)]);

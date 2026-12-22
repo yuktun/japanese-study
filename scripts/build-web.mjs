@@ -1,7 +1,10 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 import { build, transform } from 'esbuild';
-import { publicIntermediateReaders } from '../src/intermediate-reading-lessons.mjs';
+import { intermediateReadingLessons, publicIntermediateReaders } from '../src/intermediate-reading-lessons.mjs';
+import { lessonKey } from '../src/course-catalog.mjs';
+import { beginnerDialogueUrl, getY3IntermediateListeningMeta } from '../src/y13-study.mjs';
+import { Y3_TTRW_READING_AUDIO } from '../src/unified-reading.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const target = ['es2020', 'safari16.4'];
@@ -37,7 +40,19 @@ const bundleReaderStart = build({
   platform: 'browser',
   write: false
 });
-const bundleReaderManifest = transform(`self.intermediatePublicReaders = ${JSON.stringify(publicIntermediateReaders)};`, options);
+// The public package lists URLs and expected identities only. Restricted
+// readers and recordings must never be inferred from a lesson number.
+const publicTexts = [...publicIntermediateReaders];
+for (const lesson of JSON.parse(await readSource('data/manifest.json')).lessons) {
+  const key = lessonKey(lesson);
+  const dialogue = beginnerDialogueUrl(key);
+  const reading = Y3_TTRW_READING_AUDIO[key];
+  const metadata = getY3IntermediateListeningMeta(key) || intermediateReadingLessons.find(l => l.key === key);
+  if (dialogue) publicTexts.push({url: dialogue, dialogueKey: key});
+  if (reading) publicTexts.push({url: reading.publicReader, sourcePageIds: [reading.sourcePageId]});
+  if (metadata?.listening?.publicListening) publicTexts.push({url: metadata.listening.publicListening, listeningKey: key});
+}
+const bundleReaderManifest = transform(`self.intermediatePublicReaders = ${JSON.stringify(publicTexts)};`, options);
 const [script, styles, readerStart, readerManifest] = await Promise.all([
   bundleScript, bundleStyles, bundleReaderStart, bundleReaderManifest
 ]);

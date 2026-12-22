@@ -3,6 +3,7 @@ import { getIntermediateReadingLesson, intermediateReadingLessons, isIntermediat
 import { hiraganaReading } from './lesson-reader.mjs';
 import { isJpy5PilotLesson, renderJpy5Header, REPEAT_ICON_SVG } from './jpy5-pilot.mjs';
 import { escapeHtml as html } from './study-content.mjs';
+import { showRecordingError } from './recording-status.mjs';
 
 export function intermediateReaderRoute(hash) {
   const route = parseCourseRoute(hash);
@@ -71,6 +72,10 @@ export function mountReaderShell(host, metadata, module) {
       <button type="button" class="jpy5-secondary-btn" data-reader-retry hidden>重新載入課文</button>
       <button type="button" class="jpy5-primary-btn" data-reader-sign-in hidden>用 Google 登入</button>
       <article id="intermediate-reading-text" class="reader-body" lang="ja" aria-label="${html(title)}" hidden></article>
+      <details data-reader-extension hidden>
+        <summary>App 原創延伸閱讀及練習</summary>
+        <div data-extension-content></div>
+      </details>
     </div>
 
     <aside class="jpy5-reading-companion" aria-label="閱讀練習">
@@ -243,7 +248,7 @@ export function prepareReaderRecording(root, source, preload = 'metadata') {
     audio.controls = true;
     audio.setAttribute('aria-label', '課本原聲');
     audio.textContent = '此瀏覽器未支援音訊播放。';
-    audio.onerror = () => { status.textContent = '暫時播唔到原聲，請檢查連線後重試。'; };
+    audio.onerror = () => showRecordingError(status, audio);
     audio.onplaying = () => { status.textContent = ''; };
     entry.querySelector('.intermediate-player').append(audio);
   }
